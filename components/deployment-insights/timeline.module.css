@@ -1,0 +1,71 @@
+/* Open Backup UI v1.4.0 */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: stretch;
+}
+.main { padding: 16px 19px; }
+.period, .legend, .legend > span, .details a { display: flex; align-items: center; }
+.period { gap: 4px; margin-block: 14px 10px; }
+.period button, .period select {
+  height: 28px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.period button { padding-inline: 5px; }
+.period select { min-width: 0; max-width: 75%; padding-inline: 7px; font-size: 12px; }
+.period > span { font-size: 10px; color: var(--secondary); margin-inline-start: 3px; }
+.legend { gap: 6px 14px; flex-wrap: wrap; margin-bottom: 12px; font-size: 11px; color: var(--secondary); }
+.legend > span { gap: 5px; }
+.targetKey { width: 3px; height: 12px; border-inline-start: 3px solid var(--amber); }
+.actualKey { width: 14px; height: 6px; background: var(--cyan); border-radius: 2px; }
+.noEndKey { width: 7px; height: 7px; border: 1.5px solid var(--cyan); border-radius: 50%; }
+.plot { --label-column: minmax(78px, 30%); }
+.plotHead, .row { display: grid; grid-template-columns: var(--label-column) minmax(0,1fr); align-items: center; gap: 8px; }
+.plotHead { padding-block: 4px; color: var(--secondary); font-size: 10px; }
+.axis { position: relative; height: 15px; margin-inline: 1px; }
+.axis span { position: absolute; top: 0; line-height: 15px; }
+.axis span:nth-child(2) { left: 25%; transform: translateX(-50%); }
+.axis span:nth-child(3) { left: 50%; transform: translateX(-50%); }
+.axis span:nth-child(4) { left: 75%; transform: translateX(-50%); }
+.axis span:last-child { right: 0; }
+.row { min-height: 44px; border-block-start: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
+.name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 540;
+  color: var(--ink);
+}
+.name:hover, .details a { color: var(--cyan); }
+.bands {
+  position: relative;
+  display: grid;
+  align-content: center;
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 25%);
+  border-inline-end: 1px solid var(--line);
+  min-width: 0;
+}
+.outside { position: absolute; inset-block: 0; background: repeating-linear-gradient(125deg, transparent 0 3px, var(--line) 3px 4px); opacity: .45; pointer-events: none; }
+.track { position: relative; min-width: 0; height: 18px; overflow: hidden; background: transparent; }
+.track:disabled { background: transparent; }
+.track:not(:disabled):hover, .track[aria-pressed=true] { background: color-mix(in srgb, var(--cyan) 7%, transparent); }
+.mark { position: absolute; top: 50%; transform: translateY(-50%); height: 8px; min-width: 3px; border-radius: 2px; background: var(--cyan); }
+.track[data-lane=scheduled] .mark { min-width: 2px; height: 11px; background: var(--amber); border-radius: 0; }
+.track[data-lane=actual] .mark[data-point=true] { min-width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--cyan); background: var(--surface); }
+.details { margin: 8px 0 0; padding: 0; list-style: none; }
+.details li { display: flex; padding-block: 6px; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid color-mix(in srgb,var(--line) 65%,transparent); font-size: 11px; }
+.details strong, .details li span { display: block; }
+.details strong { font-weight: 550; }
+.details li[data-picked=true] strong { color: var(--cyan); }
+.details li span { color: var(--secondary); }
+.details a { flex: none; gap: 3px; }
+@media(max-width:1030px) { .main { padding-inline: 14px; } }

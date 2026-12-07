@@ -1,11 +1,12 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { defaultSectionNames, useSectionNames } from '@/lib/context/section-names-context'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { breadcrumbsForPath } from '@/lib/navigation/breadcrumbs'
+import { bottlenecksUrl, deploymentLensUrl, deploymentParentHref } from '@/lib/deployment-insights/bottlenecks'
 import styles from './app-breadcrumbs.module.css'
 
 export function AppBreadcrumbs() {
@@ -17,6 +18,12 @@ export function AppBreadcrumbs() {
   if(!items.length)return null
   return <nav className={styles.trail} aria-label={t('Breadcrumb')}><ol>{items.map((item,index)=><li key={`${index}-${item.label}`}>
     {index>0 && <span className={styles.separator} aria-hidden="true">/</span>}
-    {item.href ? <Link href={item.href}>{label(item.label,index)}</Link>:<span aria-current={index===items.length-1 ? 'page':undefined}>{label(item.label,index)}{item.reference && ` · ${item.reference}`}</span>}
+    {pathname===bottlenecksUrl && item.href===deploymentLensUrl ? <DeploymentParent label={label(item.label,index)}/>
+      : item.href ? <Link href={item.href}>{label(item.label,index)}</Link>:<span aria-current={index===items.length-1 ? 'page':undefined}>{label(item.label,index)}{item.reference && ` · ${item.reference}`}</span>}
   </li>)}</ol></nav>
+}
+
+function DeploymentParent({label}:{label:string}) {
+  const query = useSearchParams()
+  return <Link href={deploymentParentHref(query)}>{label}</Link>
 }

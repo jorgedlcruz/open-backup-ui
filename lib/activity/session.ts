@@ -1,6 +1,7 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { PublishedRecoveryReader, VbrReader, VmPowerReader } from '../server/vbr-read'
-import { investigationSessionSchema, taskSchema, validId, revisionForBuild, type Evidence, type Logs, type Session, type Task } from '../investigation/model'
+import { investigationSessionSchema, taskSchema, validId, knownReadRevision, type Evidence, type Logs, type Session, type Task } from '../investigation/model'
+import { supportsVbrRevision } from '../vbr/view-requirements'
 import { loadLogs } from '../investigation/load'
 import { readOperationsCollection } from '../operations/load'
 import { TopologyRequestError } from '../topology/load'
@@ -37,7 +38,8 @@ export async function loadActivitySession(raw: VbrReader, sourceName: string, so
   hint?: MountHint, published?: PublishedRecoveryReader, vmPower?: VmPowerReader, appExplorer?: ActivityDetail['appExplorer']): Promise<ActivityDetail> {
   if (!validId(id)) throw new TopologyRequestError('Select a valid session.', 400)
   const version = await raw('/api/v1/serverInfo').catch(error => { authError(error); return null })
-  const revision = revisionForBuild((version as {buildVersion?:string} | null)?.buildVersion)
+  const knownRevision = knownReadRevision((version as {buildVersion?:string} | null)?.buildVersion)
+  const revision = knownRevision ?? '1.3-rev1'
   const read = (path: string) => raw(path, revision)
   const path = '/api/v1/sessions/' + id
   let session: Session | null = null, sessionError: unknown
@@ -45,6 +47,7 @@ export async function loadActivitySession(raw: VbrReader, sourceName: string, so
   if (session && session.id !== id) throw new TopologyRequestError('VBR returned a different session than requested.', 502)
   const checkMounts = !appExplorer && (!!hint || !session || mayHaveMount.test(session.sessionType || ''))
   const type = session?.sessionType || ''
+  const readChildren = (appExplorer || isApplicationBrowse(type)) && (!knownRevision || supportsVbrRevision(knownRevision,'1.3-rev2'))
   const kinds: Mount['kind'][] | undefined = hint ? [hint.kind] :
     /FileLevelRestore/.test(type) ? ['flr'] : /FirstClassDisk/.test(type) ? ['fcd'] :
       /PublishBackupContent/.test(type) ? ['publish'] : type === 'InstantRecovery' ? ['vSphere', 'hyperV'] : undefined
@@ -52,7 +55,7 @@ export async function loadActivitySession(raw: VbrReader, sourceName: string, so
     checkMounts ? loadActivityMounts(raw, published, kinds) : { mounts: [], warnings: [] as string[] },
     session ? loadLogs(read, path + '/logs') : { ...unavailable(), total: null } as Logs,
     session ? readOperationsCollection(read, path + '/taskSessions', taskSchema, 4000).catch(error => { authError(error); return unavailable<Task>() }) : unavailable<Task>(),
-    appExplorer || isApplicationBrowse(session?.sessionType) ? readOperationsCollection(read, '/api/v1/restore/applicationItems/' + id + '/childSessions', investigationSessionSchema, 1000)
+    readChildren ? readOperationsCollection(read, '/api/v1/restore/applicationItems/' + id + '/childSessions', investigationSessionSchema, 1000)
       .catch(error => { authError(error); return unavailable<Session>() }) : null,
   ])
   const mounts = inventory.mounts.filter(m => (session ? mountBelongsToSession(m, session) : m.sessionId === id) && m.state !== 'Unmounted' && (!hint || m.id === hint.id && m.kind === hint.kind))

@@ -1,6 +1,7 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
+import { applicationApiUrl } from '@/lib/api/application-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ interface InventoryItem {
 
 /**
  * Parse URN to extract component IDs
- * Example URN: "vc:vcsa.jorgedelacruz.es;datacenter:datacenter-2;cluster:domain-c7;vm:vm-132701"
+ * Example URN: "vc:vcenter.example.test;datacenter:datacenter-2;cluster:domain-c7;vm:vm-42"
  */
 function parseUrn(urn: string): { datacenterId?: string; clusterId?: string; esxHostId?: string } {
     const result: { datacenterId?: string; clusterId?: string; esxHostId?: string } = {};
@@ -46,15 +47,6 @@ function parseUrn(urn: string): { datacenterId?: string; clusterId?: string; esx
  */
 export async function POST(request: NextRequest) {
     try {
-        // Get the host from the request headers to build absolute URLs for internal calls
-        const headersList = await headers();
-        const host = headersList.get('host') || 'localhost:3000';
-
-        // Determine protocol: default to https in production unless running locally
-        const isLocal = host.includes('localhost') || host.includes('127.0.0.1') || host.startsWith('192.168.') || host.startsWith('10.');
-        const protocol = (process.env.NODE_ENV === 'production' && !isLocal) ? 'https' : 'http';
-        const baseInternalUrl = `${protocol}://${host}`;
-
         // Forward cookies for authentication
         const cookieStore = await cookies();
         const cookieHeader = cookieStore.getAll()
@@ -75,13 +67,14 @@ export async function POST(request: NextRequest) {
         console.log(`[Inventory Lookup] Searching for workload: "${name}"`);
 
         // Call our internal inventory proxy to get the inventory root
-        const inventoryUrl = `${baseInternalUrl}/api/veeam/inventory`;
+        const inventoryUrl = applicationApiUrl('/api/veeam/inventory');
         console.log(`[Inventory Lookup] Calling internal proxy: ${inventoryUrl}`);
 
         let inventoryResponse;
         try {
             inventoryResponse = await fetch(inventoryUrl, {
                 method: 'POST',
+                redirect: 'error',
                 headers: {
                     'Content-Type': 'application/json',
                     'Cookie': cookieHeader,
@@ -124,7 +117,7 @@ export async function POST(request: NextRequest) {
 
         // Try each vCenter to find the workload by name
         for (const vCenter of vCenters) {
-            const searchUrl = `${baseInternalUrl}/api/veeam/inventory/${vCenter.hostName}`;
+            const searchUrl = applicationApiUrl('/api/veeam/inventory/' + encodeURIComponent(vCenter.hostName));
             console.log(`[Inventory Lookup] Searching vCenter: ${vCenter.hostName} for "${name}"`);
 
             // Build filter to search VMs by name
@@ -152,6 +145,7 @@ export async function POST(request: NextRequest) {
             try {
                 const searchResponse = await fetch(searchUrl, {
                     method: 'POST',
+                    redirect: 'error',
                     headers: {
                         'Content-Type': 'application/json',
                         'Cookie': cookieHeader,
@@ -209,6 +203,7 @@ export async function POST(request: NextRequest) {
                             try {
                                 const resolveResponse = await fetch(searchUrl, {
                                     method: 'POST',
+                                    redirect: 'error',
                                     headers: {
                                         'Content-Type': 'application/json',
                                         'Cookie': cookieHeader,

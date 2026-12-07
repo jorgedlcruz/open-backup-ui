@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 // Repository Markdown stays portable; GitHub release bodies need absolute URLs.
 const fs = require('node:fs')
 const path = require('node:path')

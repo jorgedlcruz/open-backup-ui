@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { configStore } from '@/lib/server/config-store'
@@ -22,7 +22,8 @@ export type VbrInventoryReader = (host: string | null, skip: number, limit: numb
 // VBR exposes this read-only cross-platform mount list as a POST with query parameters.
 export type PublishedRecoveryReader = (skip: number, limit: number) => Promise<unknown>
 export type VmPowerReader = (manager: string, platform: 'VSphere'|'HyperV', vmName: string) => Promise<unknown>
-export async function withVbrRead(request: NextRequest, load: (read: VbrReader, sourceName: string, inventory: VbrInventoryReader, context: { cacheKey: string; sourceKey: string; getRevision: () => Promise<VbrRevision>; explorerPrincipalKey?: string; getExplorer: () => ReturnType<typeof explorerConnection>; serverCredentials: boolean; sourceId?: string; signal: AbortSignal; publishedRecoveries: PublishedRecoveryReader; vmPower: VmPowerReader }) => Promise<unknown>) {
+export type VmDiskReader = (vm:{id:string;name:string;host:string})=>Promise<unknown>
+export async function withVbrRead(request: NextRequest, load: (read: VbrReader, sourceName: string, inventory: VbrInventoryReader, context: { cacheKey: string; sourceKey: string; getRevision: () => Promise<VbrRevision>; explorerPrincipalKey?: string; getExplorer: (signal?:AbortSignal) => ReturnType<typeof explorerConnection>; serverCredentials: boolean; sourceId?: string; signal: AbortSignal; publishedRecoveries: PublishedRecoveryReader; vmPower: VmPowerReader;vmDisks:VmDiskReader }) => Promise<unknown>) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 60000)
   const abort = () => controller.abort()
@@ -56,7 +57,7 @@ export async function withVbrRead(request: NextRequest, load: (read: VbrReader, 
         token = await tokenManager.refreshToken(sourceId)
         if (token) response = await send()
       }
-      if (!response.ok && path==='/api/v1/serverInfo' && [400,406,501].includes(response.status) &&
+      if (!response.ok && (path==='/api/v1/serverInfo' || path.startsWith('/api/v1/sessions?')) && [400,406,501].includes(response.status) &&
           isVbrVersionRejection(response.status,await response.json().catch(()=>null))) throw new UnsupportedVbrRevision()
       if (!response.ok) throw new TopologyRequestError(
         response.status === 401 ? 'Your VBR session has expired. Reconnect your data source.'
@@ -102,7 +103,10 @@ export async function withVbrRead(request: NextRequest, load: (read: VbrReader, 
     let negotiation: Promise<VbrRevision> | undefined
     const getRevision=()=>negotiation ??= sourceRevision(readCacheScope(destination.origin+'/', 'Bearer '+token),
       (path,revision)=>requestJson(path,revision,undefined,false,undefined,true))
-    return NextResponse.json(await load(read, source?.host || destination.hostname, browse, { cacheKey, sourceKey, getRevision, explorerPrincipalKey:configuredPrincipal && source?.password ? explorerPrincipal(source):undefined, getExplorer:()=>explorerConnection(configuredPrincipal ? source:undefined,controller.signal), publishedRecoveries, vmPower, serverCredentials: configuredPrincipal && !!source?.password, sourceId: configuredPrincipal ? source?.id : undefined, signal: controller.signal }), { headers })
+    const vmDisks:VmDiskReader=async vm=>requestJson('/api/v1/inventory/retrieveMachineDetails',await getRevision(),JSON.stringify({
+      object:{platform:'VSphere',type:'VirtualMachine',hostName:vm.host,name:vm.name,objectId:vm.id},
+    }))
+    return NextResponse.json(await load(read, source?.host || destination.hostname, browse, { cacheKey, sourceKey, getRevision, explorerPrincipalKey:configuredPrincipal && source?.password ? explorerPrincipal(source):undefined, getExplorer:(signal)=>explorerConnection(configuredPrincipal ? source:undefined,signal ? AbortSignal.any([controller.signal,signal]):controller.signal), publishedRecoveries, vmPower, vmDisks, serverCredentials: configuredPrincipal && !!source?.password, sourceId: configuredPrincipal ? source?.id : undefined, signal: controller.signal }), { headers })
   } catch (error) {
     return NextResponse.json({ error: error instanceof TopologyRequestError ? error.message
       : controller.signal.aborted ? 'Loading took too long. Retry or narrow the source environment.'

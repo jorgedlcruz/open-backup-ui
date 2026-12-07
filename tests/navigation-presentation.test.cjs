@@ -1,11 +1,54 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports -- These tests run with Node's CommonJS test harness. */
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript'),{test}=require('node:test'),assert=require('node:assert/strict');
-require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,filename);
+const Module = require('node:module'), path = require('node:path');
+const resolve = Module._resolveFilename;
+Module._resolveFilename = function (id, ...args) {
+ return resolve.call(this, id.startsWith('@/') ? path.join(__dirname, '..', id.slice(2)) : id, ...args);
+};
+require.extensions['.ts'] = require.extensions['.tsx'] = (module, filename) => module._compile(
+ ts.transpileModule(fs.readFileSync(filename,'utf8'), {compilerOptions: {
+  module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
+ }}).outputText, filename);
+require.extensions['.css'] = module => { module.exports = {} };
 const {breadcrumbsForPath,navigationLabels}=require('../lib/navigation/breadcrumbs.ts');
 const {protectionColors,protectionTextColors,protectionStatusLabel}=require('../lib/protected-data/colors.ts');
 const labels=path=>breadcrumbsForPath(path).map(item=>item.label);
 const {sessionHomeFor,sessionHref}=require('../lib/navigation/recovery.ts');
+
+test('Kiosk Builder and Overview are separate Protection Pulse destinations for either backup platform', () => {
+ const {createElement} = require('react');
+ const {renderToStaticMarkup} = require('react-dom/server');
+ const {PathnameContext} = require('next/dist/shared/lib/hooks-client-context.shared-runtime');
+ const {parse} = require('next/dist/compiled/node-html-parser');
+ const {SectionNamesProvider} = require('../lib/context/section-names-context');
+ const {SidebarProvider} = require('../components/ui/sidebar');
+ const {AppSidebar} = require('../components/app-sidebar');
+ const builder = '/overview/kiosk-builder';
+ assert.deepEqual(breadcrumbsForPath(builder), [{label:'Protection Pulse'}, {label:'Kiosk Builder'}]);
+ function sidebar(pathname, configuredPlatforms) {
+  return parse(renderToStaticMarkup(createElement(PathnameContext.Provider, {value: pathname},
+   createElement(SectionNamesProvider, null, createElement(SidebarProvider, null,
+    createElement(AppSidebar, {configuredPlatforms}))))));
+ }
+ for (const platforms of [['vb365'], ['vbr'], ['vbr', 'vb365']]) {
+  const menu = sidebar(builder, platforms);
+  const pulse = menu.querySelector('#sidebar-workspace-pulse');
+  const links = pulse.querySelectorAll('a');
+  assert.deepEqual(links.map(link => link.getAttribute('href')), ['/overview', builder]);
+  assert.deepEqual(links.map(link => link.getAttribute('data-active')), ['false', 'true']);
+  assert.equal(links[1].getAttribute('aria-current'), 'page');
+  assert.equal(menu.querySelectorAll(`a[href="${builder}"]`).length, 1);
+  assert.equal(menu.querySelector('a[href="/vbr/kiosk-builder"]'), null);
+ }
+ for (const page of ['/overview', '/overview/workloads', '/overview/history']) {
+  const selected = sidebar(page, ['vb365']).querySelectorAll('#sidebar-workspace-pulse a[data-active="true"]');
+  assert.deepEqual(selected.map(link => link.getAttribute('href')), ['/overview']);
+  assert.equal(selected[0].getAttribute('aria-current'), page === '/overview' ? 'page' : 'location');
+ }
+ for (const platforms of [[], ['one', 'vro', 'kasten']]) {
+  assert.equal(sidebar('/overview', platforms).querySelector(`a[href="${builder}"]`), null);
+ }
+});
 
 test('session links and breadcrumbs preserve the entry section and source across related runs',()=>{
  for(const [root,tab] of [['/vbr/activity','Sessions'],['/vbr/recovery-center','Recovery Center']]){
@@ -55,6 +98,9 @@ test('saved report workspaces lead back to Saved Reports, not the catalog',()=>{
 });
 test('Lens views and job creation screens have specific names rather than generic Operations labels',()=>{
  assert.deepEqual(labels('/vbr/lens/capacity'),['Veeam Backup & Replication','Protection Lens','Capacity Watch']);
+ assert.deepEqual(labels('/overview'),['Protection Pulse','Overview']);
+ assert.deepEqual(breadcrumbsForPath('/overview/workloads'),[{label:'Protection Pulse'},{label:'Overview',href:'/overview'},{label:'Workloads'}]);
+ assert.equal(breadcrumbsForPath('/overview/history').at(-1).label,'Backup activity');
  assert.deepEqual(labels('/vbr/lens/operations'),['Veeam Backup & Replication','Protection Lens','Job Operations']);
  assert.equal(labels('/vbr/jobs/create-backup-copy').at(-1),'Create Backup Copy Job');
 });
@@ -81,8 +127,11 @@ test('settings sections link to the hub and Exit settings accepts only workspace
  const {isSettingsPath,settingsReturnPath}=require('../lib/navigation/settings.ts');
  assert.deepEqual(breadcrumbsForPath('/settings/licensing'),[{label:'Settings',href:'/settings'},{label:'Licensing'}]);
  assert.deepEqual(labels('/settings/updates'),['Settings','Updates']);
+ assert.deepEqual(breadcrumbsForPath('/settings/mcp'),[{label:'Settings',href:'/settings'},{label:'MCP'}]);
  for(const path of ['/settings','/settings/licensing'])assert.equal(isSettingsPath(path),true);
  assert.equal(isSettingsPath('/settings-other'),false);
  assert.equal(settingsReturnPath('/vbm/jobs/a?filter=active#results'),'/vbm/jobs/a?filter=active#results');
+ assert.equal(settingsReturnPath('/overview'),'/overview');
+ assert.equal(settingsReturnPath('/overview/workloads?status=overdue'),'/overview/workloads?status=overdue');
  for(const invalid of [null,'//other.example/vbm','/\\other.example/vbr','https://other.example','/settings/licensing','/api/settings','/vbr/../settings'])assert.equal(settingsReturnPath(invalid),'/dashboard');
 });

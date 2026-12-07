@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), ts = require('typescript'), vm = require('node:vm')
 const compile = filename => ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (module, filename) => module._compile(compile(filename), filename)
@@ -120,6 +119,16 @@ test('add, service mode, MFA reset and deletion use the documented payloads and 
     const result = await a.executeAction(async (path, verb, payload) => { if (verb) writes.push({ path, verb, payload }); return path.includes('/roles/') ? role() : user() }, input(action, patch))
     assert.deepEqual(result, { accepted: true }); assert.equal(writes.length, 1); assert.equal(writes[0].verb, method); assert.ok(writes[0].path.endsWith(suffix)); assert.deepEqual(writes[0].payload, body)
   }
+})
+test('a rev1 server retains custom role permissions without requesting rev2 scope details', async () => {
+  const result = await l.loadRole(async path => {
+    if (path.endsWith('/permissions')) return { roleId: id(1), permissions: ['ViewJobs'] }
+    assert.equal(path, '/api/v1/security/roles/' + id(1))
+    return role({ isBuiltIn: false })
+  }, id(1), key, async () => '1.3-rev1')
+  assert.deepEqual(result.permissions.data, ['ViewJobs'])
+  assert.match(result.scopes.error, /13\.1/)
+  assert.equal(result.scopes.complete, false)
 })
 test('server MFA policy changes require the reviewed current flag', async () => {
   await assert.rejects(a.executeAction(async () => ({ mfaEnabled: true }), input('mfa', { expectedEnabled: false, enabled: true })), error => error.status === 409)

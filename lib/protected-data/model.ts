@@ -1,18 +1,20 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { normalizeVbrPlatform } from '../vbr/platform'
 import { z } from 'zod'
 import { backupSchema as objectBase, backupKey } from '../virtual-infrastructure/model'
 import { backupSchema as baseBackupSchema, type Consumption } from '../repositories/model'
 import { validId, type Evidence } from '../investigation/model'
 import { knownSize } from '../restore-points/model'
+import { protectedType, providerLabel, resourceLabel } from './cloud-types'
 
 const text=z.string().nullish()
 export const objectSchema=objectBase.extend({
   restorePointsCount:z.number().finite().nullish(),
   backupId:text.transform(v=>v?.toLowerCase()), platformId:text, hostId:text, fileServerId:text,
   jobId:text, jobName:text, repositoryId:text, repositoryName:text,
+  cloud:z.object({workload:text,policyId:text,policyName:text}).optional(),
 })
-export const backupSchema=baseBackupSchema.extend({platformName:text.transform(normalizeVbrPlatform)})
+export const backupSchema=baseBackupSchema.extend({platformName:text.transform(normalizeVbrPlatform),objectsCount:z.number().int().nonnegative().nullish()})
 export type Backup=z.infer<typeof backupSchema>
 export { backupKey }
 export type ObjectRecord=z.infer<typeof objectSchema>
@@ -22,14 +24,16 @@ export type Snapshot={
   data:ObjectRecord[];objectsComplete:boolean;backups:Evidence<Backup>;consumption:Consumption;
   latest:Record<string,Latest>;recoveryTimesRequested:boolean;
   recoveryTimesFetchedAt?:string;cacheExpiresAt?:string;
+  previousInventoryAt?:string;
   backupLinks?:Record<string,string>;
+  cloudMetadataComplete?:boolean;
 }
 export type Row={
   object:ObjectRecord;key:string;name:string;backup:Backup|null;copies:number;
   coverage:'Restore points available'|'No restore points'|'Count not reported';
-  run:'Failed'|'Not failed'|'Not reported';size:number|null;points:number|null;latest:Latest|null;
+  run:'Failed'|'Not failed'|'Not reported';size:number|null;points:number|null;latest:Latest|null;resourceType:string;
 }
-export function rowsFrom(data:Snapshot):Row[] {
+export function rowsFrom(data:Pick<Snapshot,'data'|'backups'|'backupLinks'|'latest'>):Row[] {
   const objects=[...new Map(data.data.map(o=>[backupKey(o),o])).values()]
   const copies=new Map<string,number>(),backups=new Map(data.backups.data.map(b=>[b.id,b]))
   for(const o of objects)copies.set(o.id,(copies.get(o.id)||0)+1)
@@ -40,7 +44,7 @@ export function rowsFrom(data:Snapshot):Row[] {
     return {object,key,name:object.name || object.id,backup:backups.get(data.backupLinks?.[key] || object.backupId || '') || null,copies:copies.get(object.id)!,
       coverage:points===null ? 'Count not reported':points===0 ? 'No restore points':'Restore points available',
       run:object.lastRunFailed===true ? 'Failed':object.lastRunFailed===false ? 'Not failed':'Not reported',
-      size,points,latest:data.latest[key] || null}
+      size,points,latest:data.latest[key] || null,resourceType:protectedType(object)}
   })
 }
 export function restoreHref(row:Row) {
@@ -59,20 +63,21 @@ export function rpoStatus(row:Row,hours:number,now:number):Rpo {
   return 'Unknown'
 }
 export type Issue='all'|'failed'|'noPoints'|'unknown'|'sizeUnknown'|'copies'
-export type Filters={query:string;platforms:string[];types:string[];repository:string;coverage:string;run:string;issue:Issue;rpo:Rpo[]}
-export const defaults:Filters={query:'',platforms:[],types:[],repository:'all',coverage:'all',run:'all',issue:'all',rpo:[]}
+export type Filters={query:string;platforms:string[];types:string[];repository:string;cloudPolicy:string;coverage:string;run:string;issue:Issue;rpo:Rpo[]}
+export const defaults:Filters={query:'',platforms:[],types:[],repository:'all',cloudPolicy:'all',coverage:'all',run:'all',issue:'all',rpo:[]}
 export function issueMatch(row:Row,issue:Issue) {
   return issue==='all' || (issue==='failed' ? row.run==='Failed':issue==='noPoints' ? row.points===0:
     issue==='unknown' ? row.points===null || row.run==='Not reported':issue==='sizeUnknown' ? row.size===null:row.copies>1)
 }
 export function matches(row:Row,f:Filters,hours=24,now=Date.now()) {
   if(f.platforms.length && !f.platforms.some(p=>normalizeVbrPlatform(p)===(row.object.platformName || 'Not reported')) ||
-    f.types.length && !f.types.includes(row.object.type || 'Not reported') ||
+    f.types.length && !f.types.includes(row.resourceType) && !f.types.includes(row.object.type || 'Not reported') ||
+    f.cloudPolicy && f.cloudPolicy!=='all' && row.object.cloud?.policyId!==f.cloudPolicy ||
     f.repository!=='all' && (repositoryId(row)||'unknown')!==f.repository ||
     f.coverage!=='all' && row.coverage!==f.coverage || f.run!=='all' && row.run!==f.run || !issueMatch(row,f.issue) ||
     f.rpo.length && !f.rpo.includes(rpoStatus(row,hours,now)))return false
   return [row.name,row.object.id,row.object.type,row.object.platformName,row.object.path,row.object.objectId,row.object.backupId,
-    row.backup?.name,row.backup?.jobId,row.object.jobName,repositoryName(row)].join(' ').toLowerCase().includes(f.query.trim().toLowerCase())
+    row.backup?.name,row.backup?.jobId,row.object.jobName,row.object.cloud?.policyName,resourceLabel(row.resourceType),providerLabel(row.object.platformName),repositoryName(row)].join(' ').toLowerCase().includes(f.query.trim().toLowerCase())
 }
 export function sorted(rows:Row[],order:string) {
   return [...rows].sort((a,b)=>{

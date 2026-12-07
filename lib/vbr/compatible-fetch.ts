@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { readCacheScope } from '../server/read-cache-scope'
 import { cachedSourceRevision, sourceRevision, UnsupportedVbrRevision, type VbrRevision } from './revision'
 import { isVbrVersionRejection } from './version-response'
@@ -8,7 +8,7 @@ async function versionRejected(response: Response) {
   return isVbrVersionRejection(response.status, await response.clone().json().catch(()=>null))
 }
 
-function resolveForEndpoint(url: URL, authorization: string, signal?: AbortSignal | null) {
+export function resolveForEndpoint(url: URL, authorization: string, signal?: AbortSignal | null) {
   const deadline = AbortSignal.timeout(5000)
   const probeSignal = signal ? AbortSignal.any([signal,deadline]) : deadline
   return sourceRevision(readCacheScope(url.origin+'/', authorization), async (path, version) => {
@@ -29,6 +29,7 @@ export async function legacyMutationRevision(url:URL, authorization:string, requ
 
 /** Existing callers retain their original wire contract on servers that support it. */
 export async function fetchVbrCompatible(input: string | URL, init: RequestInit): Promise<Response> {
+  init = { ...init, redirect: 'error' }
   const headers = new Headers(init.headers)
   const requested = headers.get('x-api-version')
   const authorization = headers.get('authorization')

@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { getChunkedCookie, deleteChunkedCookie } from "@/lib/utils/cookie-manager"
@@ -30,8 +30,8 @@ export async function GET() {
                 const selectedId = cookieStore.get('veeam_source_id')?.value
                 sessions.vbr = {
                     authenticated: Boolean(url && (selectedId
-                        ? configStore.getById(selectedId, false)?.platform === 'vbr'
-                        : vbrBrowserToken(cookieStore, new URL(url)))),
+                        ? source?.id === selectedId
+                        : source?.authMethod !== 'application' && vbrBrowserToken(cookieStore, new URL(url)))),
                     url: url || undefined,
                 }
                 continue

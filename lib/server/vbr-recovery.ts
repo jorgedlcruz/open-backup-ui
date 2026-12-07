@@ -1,7 +1,8 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { createHash } from 'node:crypto'
 import { sendLongRestore } from './long-recovery-request'
-import { fetchVbrCompatible, legacyMutationRevision } from '../vbr/compatible-fetch'
+import { fetchVbrCompatible, legacyMutationRevision, resolveForEndpoint } from '../vbr/compatible-fetch'
+import { supportsVbrRevision, vbrRelease, type VbrRevision } from '../vbr/view-requirements'
 import { cookies } from 'next/headers'
 import { NextRequest, NextResponse } from 'next/server'
 import { configStore } from './config-store'
@@ -27,8 +28,9 @@ export async function withVbrRecovery(request: NextRequest, run: (context: {
   sourceKey: string
   cacheKey: string
   bearerOnly: boolean
+  getRevision: () => Promise<VbrRevision | undefined>
   getExplorer: () => ReturnType<typeof explorerConnection>
-}) => Promise<unknown>, options: {backgroundMigration?: boolean; backgroundRestore?:boolean; backgroundExplorerStart?:boolean} = {}) {
+}) => Promise<unknown>, options: {backgroundMigration?: boolean; backgroundRestore?:boolean; backgroundExplorerStart?:boolean; minimumRevision?:VbrRevision} = {}) {
   const headers = { 'Cache-Control': 'private, no-store' }
   try {
     if (request.method !== 'GET' && !isSameApplicationOrigin(request)) {
@@ -52,6 +54,15 @@ export async function withVbrRecovery(request: NextRequest, run: (context: {
     const cacheKey=readCacheScope(destination.href,token,configured?source:undefined)
     const readDeadline = AbortSignal.timeout(60000)
     const signal = options.backgroundMigration ? readDeadline : AbortSignal.any([request.signal, readDeadline])
+    let revisionRead: Promise<VbrRevision | undefined> | undefined
+    const getRevision = () => revisionRead ??= resolveForEndpoint(destination, 'Bearer ' + token, signal).catch(() => undefined)
+    if (options.minimumRevision) {
+      // A web-console operator may have permission to use the feature but not read serverInfo.
+      const revision = await getRevision()
+      if (revision && !supportsVbrRevision(revision, options.minimumRevision)) {
+        throw new VbrRecoveryError(`This workflow requires VBR ${vbrRelease[options.minimumRevision]} (REST API ${options.minimumRevision}) or later. The selected server supports ${revision}.`, 409)
+      }
+    }
     const send: RecoverySend = async (path, { method = 'GET', body, mutation = false, archive = false, iso = false } = {}) => {
       const url = new URL(path, destination)
       if (url.origin !== destination.origin || !url.pathname.startsWith('/api/v1/')) throw new VbrRecoveryError('Invalid VBR operation.')
@@ -115,7 +126,7 @@ export async function withVbrRecovery(request: NextRequest, run: (context: {
           transferSignal.aborted ? 504 : 502, mutation)
       } finally { if (timer) clearTimeout(timer) }
     }
-    const result = await run({ send, sourceKey, cacheKey, bearerOnly, getExplorer:()=>explorerConnection(configured ? source : undefined,
+    const result = await run({ send, sourceKey, cacheKey, bearerOnly, getRevision, getExplorer:()=>explorerConnection(configured ? source : undefined,
       options.backgroundExplorerStart||options.backgroundRestore?AbortSignal.timeout(5*60_000):request.signal) })
     return result instanceof Response ? result : NextResponse.json(result, { headers })
   } catch (error) {

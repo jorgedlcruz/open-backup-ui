@@ -1,0 +1,38 @@
+/* Open Backup UI v1.4.0 */
+.panel { grid-column:1 / -1; }
+.grid { display:grid; grid-template-columns:minmax(235px,.75fr) minmax(0,1.65fr); }
+.summary,.sessions { min-width:0; padding:18px 19px; }
+.summary { border-inline-end:1px solid var(--line); }
+.switcher { display:inline-flex; flex-wrap:wrap; gap:2px; border:1px solid var(--line); padding:2px; border-radius:6px; }
+.switcher button { padding:5px 9px; border:1px solid transparent; border-radius:4px; font-size:12px; color:var(--secondary); }
+.switcher button[aria-pressed=true] { background:color-mix(in srgb,var(--cyan) 12%,transparent); border-color:color-mix(in srgb,var(--cyan) 48%,transparent); color:var(--ink); }
+.bars { display:grid; align-content:start; gap:13px; padding:0; margin:17px 0; list-style:none; }
+.bars li>div { display:flex; align-items:baseline; gap:8px; margin-bottom:5px; }
+.bars strong,.tableHead h3 { font-size:13px; font-weight:600; }
+.bars small,.tableHead label,.pager { font-size:11px; color:var(--secondary); }
+.bars b { margin-inline-start:auto; font-size:13px; color:var(--ink); }
+.track { display:block; height:6px; border-radius:4px; overflow:hidden; background:color-mix(in srgb,var(--secondary) 16%,transparent); }
+.track i { display:block; height:100%; border-radius:inherit; background:var(--cyan); }
+.tableHead,.pager,.tableHead label { display:flex; align-items:center; gap:7px; }
+.tableHead { justify-content:space-between; margin-bottom:8px; }
+.tableHead label { cursor:pointer; }
+.tableHead input { accent-color:var(--cyan); }
+.scroll { overflow:auto; }
+.sessions table { width:100%; border-collapse:collapse; font-size:12px; }
+.sessions th,.sessions td { padding:6px 5px; text-align:center; font-weight:400; }
+.sessions thead th { font-size:11px; color:var(--secondary); }
+.sessions tr { border-bottom:1px solid var(--line); }
+.sessions th:first-child { text-align:start; padding-inline-start:0; }
+.sessions tr:last-child { border-bottom:0; }
+.sessions a { display:inline-block; color:var(--ink); }
+.sessions a svg { display:inline; vertical-align:middle; margin-inline-start:3px; color:var(--cyan); }
+.sessions time { display:block; font-size:11px; font-weight:400; color:var(--secondary); }
+.heat { display:block; min-width:38px; border-radius:4px; padding:4px; font-weight:600; color:var(--ink); background:color-mix(in srgb,var(--cyan) var(--intensity),transparent); }
+.missing { color:var(--secondary); }
+.pager { justify-content:flex-end; padding-top:8px; }
+.pager button { display:inline-flex; padding:4px; border:1px solid var(--line); border-radius:4px; }
+@media (max-width:1100px) {
+  .grid { grid-template-columns:1fr; }
+  .summary { border-inline-end:0; border-bottom:1px solid var(--line); }
+  .bars { grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); }
+}

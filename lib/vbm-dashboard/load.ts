@@ -1,27 +1,27 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 import { validId } from '../investigation/model'
 import { jobSchema, sessionSchema, repositorySchema, organizationSchema, usageSchema, protectedSchema, licensedSchema, licenseSchema, healthSchema, versionSchema, kinds, type Evidence, type Snapshot, type Kind } from './model'
 export type Reader = (path: string) => Promise<unknown>
 export class VbmRequestError extends Error { constructor(message: string, public status: number) { super(message) } }
 
-export async function collection<T>(read: Reader, path: string, schema: z.ZodType<T>, key: (row:T)=>string, max=5000): Promise<Evidence<T>> {
+export async function collection<T>(read: Reader, path: string, schema: z.ZodType<T>, key: (row:T)=>string, max=5000, pageSize=500): Promise<Evidence<T>> {
   const rows = new Map<string,T>(); let offset=0, available=false
   try {
     while(offset<max) {
-      const url = new URL(path,'https://source.invalid'); const limit=Math.min(500,max-offset)
+      const url = new URL(path,'https://source.invalid'); const limit=Math.min(pageSize,max-offset)
       url.searchParams.set('offset',String(offset)); url.searchParams.set('limit',String(limit))
       const raw = z.object({ results:z.array(z.unknown()),offset:z.coerce.number().optional(),limit:z.coerce.number().optional(),totalCount:z.coerce.number().optional(),
         _links:z.object({next:z.object({href:z.string()}).nullish()}).optional() }).parse(await read(url.pathname+url.search))
-      available=true
       if(raw.offset!==undefined && raw.offset!==offset) return {data:[...rows.values()],available,complete:false,error:'The server returned a different page offset.'}
       const parsed=raw.results.slice(0,limit).map(row=>schema.parse(row)); let added=0
+      available=true
       for(const row of parsed) if(!rows.has(key(row))) {rows.set(key(row),row);added++}
       if(raw.results.length>limit) return {data:[...rows.values()],available,complete:false,error:'The server exceeded the requested page size.'}
-      if(parsed.length && !added) return {data:[...rows.values()],available,complete:false,error:'A repeated page was returned.'}
+      if(added!==parsed.length) return {data:[...rows.values()],available,complete:false,error:'A repeated or overlapping page was returned.'}
       offset+=parsed.length
-      if(raw.totalCount!==undefined && offset>=raw.totalCount) return {data:[...rows.values()],available,complete:true}
-      if(!parsed.length || (!raw._links?.next && parsed.length<(raw.limit || limit))) return {data:[...rows.values()],available,complete:!raw._links?.next && (raw.totalCount===undefined || offset>=raw.totalCount)}
+      if(raw.totalCount!==undefined && offset>=raw.totalCount) return {data:[...rows.values()],available,complete:offset===raw.totalCount}
+      if(!parsed.length || (raw.totalCount===undefined && !raw._links?.next && parsed.length<(raw.limit || limit))) return {data:[...rows.values()],available,complete:!raw._links?.next && (raw.totalCount===undefined || offset>=raw.totalCount)}
     }
     return {data:[...rows.values()],available,complete:false,error:`Collection limited to ${max} records.`}
   } catch(error) {

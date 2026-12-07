@@ -1,10 +1,11 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { normalizeVbrPlatform } from '../vbr/platform'
 import { z } from 'zod'
 import type { Collection } from '../operations/model'
 import { TopologyRequestError } from '../topology/load'
 import type { RestorePoint } from './model'
 import { isAbortedRead } from '../recovery/catalog-cache'
+import { cacheRefreshMs } from '../server/cache-settings'
 
 const text = z.string().nullish()
 const strings = z.array(z.string()).nullish()
@@ -17,7 +18,6 @@ export const pointSchema = z.object({
 const responseSchema = z.object({ data: z.array(pointSchema), pagination: z.object({
   total: z.number().int().nonnegative().optional(), skip: z.number().int().nonnegative().optional(),
 }).optional() })
-export const restorePointCacheMs = 30 * 60_000
 export const initialPointLimit = 200
 export const maximumPointLimit = 20_000
 type Read = (path: string) => Promise<unknown>
@@ -25,13 +25,17 @@ export type PointWindow = Collection<RestorePoint> & {
   pointCount: number; pointLimit: number; pointTotal?: number; hasMorePoints: boolean; pointsFetchedAt: string; stale?: boolean
 }
 type Snapshot = { data: RestorePoint[]; skip: number; total?: number; exhausted: boolean; partial: boolean; fetchedAt: string }
-type Entry = { snapshot?: Snapshot; expires: number; depth: number; pending?: Promise<void>; stale: boolean }
+type Entry = { snapshot?: Snapshot; retryAt?: number; depth: number; pending?: Promise<void>; stale: boolean }
 const processCache = globalThis as typeof globalThis & { objectRestorePointWindows?: Map<string, Entry> }
 const entries = processCache.objectRestorePointWindows ??= new Map<string, Entry>()
 const unauthorized = (error: unknown) => error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403)
 const pointKey = (point: RestorePoint) => point.backupId.toLowerCase() + '/' + point.id.toLowerCase()
 const prefixFor = (identity: string, objectId: string) => JSON.stringify([identity, objectId.toLowerCase()]) + '/'
 class PointPageError extends TopologyRequestError {}
+function fresh(entry: Entry) {
+  if (entry.stale) return (entry.retryAt ?? 0) > Date.now()
+  return !!entry.snapshot && !entry.snapshot.partial && Date.parse(entry.snapshot.fetchedAt) + cacheRefreshMs() > Date.now()
+}
 function trimCache() {
   for (const [key, entry] of entries) {
     if (entries.size <= 128) break
@@ -103,13 +107,13 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
       if (isAbortedRead(error)) return readObjectRestorePointWindow(read, identity, objectId, options)
       throw error
     }
-    if (full.snapshot?.exhausted && !full.snapshot.partial && !full.stale && (readableDuringRefresh || full.expires > Date.now())) {
+    if (full.snapshot?.exhausted && !full.snapshot.partial && !full.stale && (readableDuringRefresh || fresh(full))) {
       const data = full.snapshot.data.filter(point => point.backupId.toLowerCase() === backupId)
       return { ...result(full), data: structuredClone(data), pointCount: data.length, pointTotal: data.length }
     }
   }
   let entry = entries.get(key)
-  if (!entry) { entry = { expires: 0, depth: requested, stale: false }; entries.set(key, entry) }
+  if (!entry) { entry = { depth: requested, stale: false }; entries.set(key, entry) }
   const query = new URLSearchParams({ orderColumn: 'CreationTime', orderAsc: 'false' })
   if (backupId) query.set('backupIdFilter', backupId)
   const path = '/api/v1/backupObjects/' + encodeURIComponent(objectId) + '/restorePoints?' + query
@@ -126,7 +130,7 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
       // resumed. Recheck pending before deciding whether to extend the window.
       continue
     }
-    const page = entry.snapshot, expired = entry.expires <= Date.now()
+    const page = entry.snapshot, expired = !fresh(entry)
     const needsSeed = !!options.restorePointId && !page?.data.some(point => point.id.toLowerCase() === options.restorePointId!.toLowerCase())
     const extend = !!page && !page.exhausted && !page.partial && !entry.stale &&
       (page.skip < requested || needsSeed && page.skip < maximumPointLimit)
@@ -136,7 +140,7 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
     const target = entry, previous = replace ? undefined : page
     const work = fetchWindow(read, path, backupId, previous, depth).then(snapshot => {
       target.snapshot = snapshot; target.stale = false; target.depth = depth
-      target.expires = snapshot.partial ? 0 : Date.parse(snapshot.fetchedAt) + restorePointCacheMs
+      target.retryAt = undefined
     }, error => {
       if (unauthorized(error)) { invalidateObjectRestorePointCache(identity); throw error }
       if (isAbortedRead(error)) { if (!target.snapshot && entries.get(key) === target) entries.delete(key); throw error }
@@ -144,7 +148,7 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
       if (!target.snapshot || target.snapshot.partial) { if (entries.get(key) === target) entries.delete(key); throw error }
       // Preserve the last authorized snapshot after a transient failure, with an
       // explicit stale flag and a short retry interval. Auth failures always evict.
-      target.stale = true; target.expires = Date.now() + 25_000
+      target.stale = true; target.retryAt = Date.now() + 25_000
     })
     target.pending = work
     try { await work } finally { if (target.pending === work) target.pending = undefined; trimCache() }

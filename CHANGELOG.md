@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0
+
+- Added **Protection Pulse** across VBR and Microsoft 365. Drill into protected workloads and IaaS resource types, review daily job or object outcomes against a configurable target, and open the records behind each count.
+- Added **Missed recovery points**, a recovery-date lookup, and recovery evidence covering VBR restores, SureBackup VM passes and Microsoft 365 restore sessions and named restored items. Previews and downloads have separate activity views.
+- Added a read-only **MCP server** with expiring, source-scoped client tokens, revocation, a Claude Desktop extension and Streamable HTTP support for clients including Codex.
+- Moved **Kiosk Builder** into Protection Pulse and added Microsoft 365 license, protected-object and job-status widgets. Read-only boards can use a separate guest hostname on the console port.
+- Added **Deployment insights** for schedule overlap, actual run duration, workload-specific bottlenecks, proxy and transport evidence, processing rates and VMware capacity scenarios. Protection Lens Overview now distinguishes the latest job result from session success and includes endpoint and cloud sessions on supported VBR revisions.
+- Added a platform inventory catalog, inline VMware credential creation and certificate review, Active Directory inventory, schedule- and SLA-based Cloud Policies, and named cloud workload filters.
+- Added **Security & Compliance** finding details and reviewed inline fixes for supported controls. **Settings → Applications** manages VBR app registrations. The VBR source accepts client credentials with role-aware visibility and scoped VMware recovery.
+- Added configurable reporting cache freshness for Pulse, search and protected inventory, collapsible product navigation and optional in-app feedback.
+
+[Full release notes](docs/releases/v1.4.0.md) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client)
+
 ## 1.3.0 — Black Friday edition · 27 November 2026
 
 - Added Microsoft 365 Recovery Center for Exchange, OneDrive, SharePoint and Teams, with restore-point selection, a paginated backup explorer, search, a recovery cart and destination review.

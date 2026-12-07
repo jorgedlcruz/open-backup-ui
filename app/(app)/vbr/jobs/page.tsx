@@ -1,8 +1,9 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { builderDiagnostic } from '@/components/job-builder/diagnostics'
+import { useVbrRevision } from '@/components/vbr-compatibility/revision-gate'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +18,7 @@ import ops from '@/components/operations/operations.module.css'
 
 export default function VBRJobsPage() {
   const { t } = useI18n()
+  const { revision } = useVbrRevision()
     const [jobs, setJobs] = useState<VeeamBackupJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null)
@@ -51,7 +53,11 @@ export default function VBRJobsPage() {
                         <h1>{t("Jobs & policies")}</h1>
                         <p>{t("Manage protection. Open a job to investigate its runs, workloads and logs.")}</p>
                     </div>
-                    <div className={ops.headerControls}><Button asChild variant="outline" size="sm"><Link href="/vbr/lens/operations">{t("Operations queue")}<ArrowUpRight size={14} /></Link></Button><Button variant="outline" size="sm" disabled={loading} onClick={fetchJobs}><RefreshCw size={14} className={loading?'animate-spin':''}/>{t("Refresh")}</Button></div>
+                    <div className={ops.headerControls}>
+                        {(!revision || revision === '1.3-rev3') && <Button asChild variant="outline" size="sm"><Link href="/vbr/jobs/cloud-policies">{t("Cloud Policies")}<ArrowUpRight size={14} /></Link></Button>}
+                        <Button asChild variant="outline" size="sm"><Link href="/vbr/lens/operations">{t("Operations queue")}<ArrowUpRight size={14} /></Link></Button>
+                        <Button variant="outline" size="sm" disabled={loading} onClick={fetchJobs}><RefreshCw size={14} className={loading?'animate-spin':''}/>{t("Refresh")}</Button>
+                    </div>
                 </header>
 
                 {error && (
@@ -63,6 +69,7 @@ export default function VBRJobsPage() {
 
                 <BackupJobsTable
                     data={jobs}
+                    rev3={!loading && !error && revision === '1.3-rev3'}
                     loading={loading}
                     error={error}
                     onRefresh={fetchJobs}

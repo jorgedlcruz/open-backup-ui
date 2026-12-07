@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -47,7 +46,7 @@ test('archive verification detects corrupted content and rejects unsafe entry pa
   assert.throws(() => buildZip([{ name: '../outside', content: Buffer.alloc(0) }]), /Unsafe archive path/)
 })
 
-test('standalone release copies the kiosk launcher and its complete local dependency chain', t => {
+test('standalone release includes the MCP authorization command and kiosk launcher with their dependencies', t => {
   const { root } = fixture(t)
   const repository = path.resolve(__dirname, '..')
   const workflow = fs.readFileSync(path.join(repository, '.github/workflows/release.yml'), 'utf8')
@@ -67,6 +66,7 @@ test('standalone release copies the kiosk launcher and its complete local depend
     }
   }
   checkLocalDependencies('scripts/kiosk-server.cjs')
+  checkLocalDependencies('scripts/mcp-authorize.cjs')
   const { createKioskServer } = require(path.join(root, 'scripts/lib/kiosk-gateway.cjs'))
   assert.equal(typeof createKioskServer, 'function')
 })

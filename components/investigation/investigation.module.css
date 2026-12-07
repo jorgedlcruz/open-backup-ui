@@ -1,4 +1,4 @@
-/* Open Backup UI v1.3.0 */
+/* Open Backup UI v1.4.0 */
 .layout { display:grid; grid-template-columns:300px minmax(0,1fr); gap:20px; align-items:start; }
 .workspace { display:flex; flex-direction:column; min-width:0; gap:18px; }
 .historyList { padding:0 10px 8px; display:grid; gap:5px; max-height:520px; overflow:auto; }
@@ -34,6 +34,7 @@
 .chain { display:flex; padding:0 20px 18px; gap:10px; overflow:auto; }
 .attempt { text-align:left; border:1px solid var(--border); border-radius:var(--ops-control-radius,6px); padding:12px 14px; min-width:190px; cursor:pointer; }
 .attempt[aria-pressed=true] { border-color:var(--ops-accent); background:color-mix(in srgb,var(--ops-accent) 5%,transparent); }
+.attempt:disabled { cursor:default; }
 .attempt strong,.attempt time { display:block; margin-bottom:8px; font-size:var(--ops-small,12px); }
 .attempt time { color:var(--muted-foreground); font-size:var(--ops-caption,11px); }
 .chainNote { color:var(--muted-foreground); font-size:var(--ops-small,12px); line-height:1.6; padding:0 20px 18px; }

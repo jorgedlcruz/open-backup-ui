@@ -1,0 +1,65 @@
+/* Open Backup UI v1.4.0 */
+.guide, .compact { container: guidance / inline-size; min-width: 0; overflow-wrap: anywhere; }
+.guide { width: 100%; display: grid; gap: 1rem; }
+.context, .sources, .steps, .verify { padding: 1.1rem 1.3rem; min-width: 0; }
+.guide h2, .compact h3 { font-size: 1em; font-weight: 650; line-height: 1.4; margin: 0 0 .6rem; }
+.guide p, .compact p, .steps li { line-height: 1.65; margin: 0; }
+.context > p, .verify p { max-width: 86ch; }
+.checkType { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .7rem; }
+.checkType dt { color: var(--muted-foreground); }
+.flow { margin: 1.15rem 0 0; border-top: 1px solid var(--border); padding-top: 1rem; }
+.flow figcaption { color: var(--muted-foreground); font-weight: 600; margin-bottom: .65rem; }
+.nodes {
+  --step-gap: 2.15rem;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--step-gap); margin: 0; padding: 0; list-style: none;
+}
+.nodes li { position: relative; display: flex; min-width: 0; }
+.node {
+  display: grid; place-items: center; width: 100%; min-height: 3.5rem; padding: .6rem .85rem;
+  border: 1px solid var(--border); border-radius: var(--ops-control-radius, 6px);
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  color: var(--foreground); font-weight: 550; text-align: center; line-height: 1.4;
+}
+.nodes li:nth-child(2) .node {
+  border-color: color-mix(in srgb, var(--ops-accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--ops-accent) 9%, transparent);
+}
+.connector {
+  position: absolute; inset-block: 0; inset-inline-start: 100%; width: var(--step-gap);
+  display: grid; place-items: center; color: var(--muted-foreground); pointer-events: none;
+}
+.connector svg { width: 1.15rem; height: 1.15rem; }
+.vertical { display: none; }
+.horizontal:dir(rtl) { transform: scaleX(-1); }
+.instructions { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+.steps ol { list-style: decimal; margin: 0; padding-inline-start: 1.3rem; }
+.steps li { padding-inline-start: .22rem; }
+.steps li + li { margin-top: .55rem; }
+.steps li::marker { color: var(--muted-foreground); font-weight: 600; }
+.steps > .link { margin-top: .7rem; }
+.verify { border-inline-start: 1px solid var(--border); }
+.link {
+  display: inline-flex; gap: .35rem; align-items: baseline; color: var(--ops-accent);
+  line-height: 1.5; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: .17em;
+}
+.link:hover, .link:focus-visible { text-decoration-color: currentColor; }
+.link svg { flex: none; align-self: center; }
+.sources ul { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; padding: 0; margin: 0; list-style: none; }
+.compact { text-align: start; white-space: normal; }
+.compact .steps, .compact .verify { padding-block: .3rem; }
+.compact .steps { padding-inline-start: 0; }
+.compact .verify { padding-inline-end: 0; }
+@container guidance (max-width: 40rem) {
+  .instructions { grid-template-columns: 1fr; }
+  .verify { border-inline-start: 0; border-top: 1px solid var(--border); }
+  .compact .steps, .compact .verify { padding-inline: 0; }
+  .compact .verify { margin-top: .7rem; padding-top: .7rem; }
+}
+@container guidance (max-width: 32rem) {
+  .nodes { --step-gap: 1.5rem; grid-template-columns: 1fr; }
+  .node { min-height: 2.55rem; }
+  .connector { height: var(--step-gap); width: 100%; inset-inline: 0; inset-block: 100% auto; }
+  .horizontal { display: none; }
+  .vertical { display: block; }
+}

@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useI18n } from "@/components/providers/i18n-provider"
 
@@ -48,9 +48,8 @@ export function GlobalSearch({ vbrConfigured, vb365Configured, sourceScope }: Gl
   const [viewport, setViewport] = React.useState<{ height: number; top: number }>()
   const router = useRouter()
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const searchCache = React.useRef(new Map<string, { platforms: PlatformStates; expires: number }>())
-  const previewCache = React.useRef(new Map<string, { data: PreviewResponse; expires: number }>())
   const refreshKey = React.useRef('')
+  const refreshPreviewKey = React.useRef('')
   const text = query.trim(), storageKey = `spotlight-recent:${sourceScope}`
   const platforms = React.useMemo<SearchPlatform[]>(() => [vbrConfigured ? 'vbr' as const : null, vb365Configured ? 'vb365' as const : null].filter((value): value is SearchPlatform => value !== null), [vbrConfigured, vb365Configured])
   const key = JSON.stringify([text, scope, sourceScope, retry])
@@ -98,8 +97,6 @@ export function GlobalSearch({ vbrConfigured, vb365Configured, sourceScope }: Gl
 
   React.useEffect(() => {
     if (!isOpen || text.length < 2) return
-    const cached = searchCache.current.get(key)
-    if (cached && cached.expires > Date.now()) { setSearch({ key, platforms: cached.platforms }); return }
     const controller = new AbortController()
     const received: PlatformStates = Object.fromEntries(platforms.map(platform => [platform, { status: 'loading' }]))
     setSearch({ key, platforms: { ...received } })
@@ -109,29 +106,25 @@ export function GlobalSearch({ vbrConfigured, vb365Configured, sourceScope }: Gl
       void searchPlatforms(text, platforms, controller.signal, (platform, result) => {
         received[platform] = result
         setSearch({ key, platforms: { ...received } })
-      }, undefined, scope, refresh).then(() => {
-        if (controller.signal.aborted) return
-        const complete = Object.values(received).every(state => state.status === 'ready' && !state.data.warnings.length)
-        searchCache.current.set(key, { platforms: { ...received }, expires: Date.now() + (complete ? 30000 : 3000) })
-        while (searchCache.current.size > 30) searchCache.current.delete(searchCache.current.keys().next().value!)
-      })
+      }, undefined, scope, refresh)
     }, 180)
     return () => { clearTimeout(timer); controller.abort() }
   }, [text, key, platforms, scope, isOpen])
 
   React.useEffect(() => {
     if (!isOpen || !selected || !needsPreview) return
-    const cached = previewCache.current.get(selectionKey)
-    if (cached && cached.expires > Date.now()) { setPreview({ key: selectionKey, data: cached.data, loading: false }); return }
     const controller = new AbortController()
     setPreview({ key: selectionKey, loading: true })
     const timer = setTimeout(() => {
       const platform = resultPlatform(selected) === 'vbr' ? 'vbr' : 'vbm'
-      void applicationRequest<PreviewResponse>(`/api/${platform}/search/preview?${new URLSearchParams({ key: selected.key })}`, { signal: controller.signal }).then(data => {
+      const params = new URLSearchParams({ key: selected.key })
+      if (refreshPreviewKey.current === selectionKey) {
+        params.set('refresh', '1')
+        refreshPreviewKey.current = ''
+      }
+      void applicationRequest<PreviewResponse>(`/api/${platform}/search/preview?${params}`, { signal: controller.signal }).then(data => {
         if (controller.signal.aborted) return
         if (data.result.key !== selected.key) throw new Error('The preview did not match the selected result. Search again.')
-        previewCache.current.set(selectionKey, { data, expires: Date.now() + (data.complete ? 30000 : 3000) })
-        while (previewCache.current.size > 30) previewCache.current.delete(previewCache.current.keys().next().value!)
         setPreview({ key: selectionKey, data, loading: false })
       }).catch(error => {
         if (!controller.signal.aborted) setPreview({ key: selectionKey, loading: false, error: error instanceof Error ? error.message : 'Preview unavailable. Open the full inspection to retry.' })
@@ -140,11 +133,20 @@ export function GlobalSearch({ vbrConfigured, vb365Configured, sourceScope }: Gl
     return () => { clearTimeout(timer); controller.abort() }
   }, [isOpen, selected, needsPreview, selectionKey])
 
+  const changeOpen = (open: boolean) => {
+    if (!open) {
+      setSearch({ key: '', platforms: {} })
+      setPreview({ key: '', loading: false })
+      refreshKey.current = ''
+      refreshPreviewKey.current = ''
+    }
+    setIsOpen(open)
+  }
   const openResult = () => {
     if (!displayed?.url) return
     const next = rememberResult(recent, displayed)
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* Search works without browser storage. */ }
-    setRecent(next); setIsOpen(false); setQuery(''); setSelectedKey(''); router.push(displayed.url)
+    setRecent(next); changeOpen(false); setQuery(''); setSelectedKey(''); router.push(displayed.url)
   }
   const clearRecent = () => {
     setRecent([])
@@ -152,7 +154,6 @@ export function GlobalSearch({ vbrConfigured, vb365Configured, sourceScope }: Gl
   }
   const refreshSearch = () => {
     refreshKey.current = JSON.stringify([text, scope, sourceScope, retry + 1])
-    searchCache.current.clear(); previewCache.current.clear()
     setRetry(value => value + 1); setPreviewRetry(value => value + 1)
     inputRef.current?.focus()
   }
@@ -169,7 +170,7 @@ export function GlobalSearch({ vbrConfigured, vb365Configured, sourceScope }: Gl
     </Command.Item>
   }
 
-  return <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
+  return <Dialog.Root open={isOpen} onOpenChange={changeOpen}>
     <Dialog.Trigger asChild><button type="button" className={s.trigger} aria-label={t("Open global search")}><Search size={17} /><span>{t("Search workloads, jobs, repositories…")}</span><kbd>{t("Ctrl / ⌘ K")}</kbd></button></Dialog.Trigger>
     <Dialog.Portal><Dialog.Overlay className={s.overlay} /><Dialog.Content className={s.dialog} style={viewport ? { '--spotlight-height': `${viewport.height}px`, '--spotlight-top': `${viewport.top}px` } as React.CSSProperties : undefined} onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus() }}>
       <div className={s.brand}><ShieldCheck size={16} /><Dialog.Title className={s.brandTitle}>{t("Protection search")}</Dialog.Title><span className={s.sourceLabel}>{platforms.map(platform => platformLabels[platform]).join(' · ') || t('No sources connected')}</span></div>
@@ -207,7 +208,10 @@ export function GlobalSearch({ vbrConfigured, vb365Configured, sourceScope }: Gl
               {displayed.signal && <span className={s.signal} data-tone={displayed.signal.tone}>{displayed.signal.label}</span>}
               {previewLoading && <div className={s.previewLoading} role="status"><Loader2 size={13} className={s.spin} />{t("Loading selected evidence…")}</div>}
               {!!displayed.facts?.length && <dl className={s.facts}>{displayed.facts.map(fact => <div className={s.fact} key={fact.label}><dt>{t(fact.label)}</dt><dd>{fact.kind === 'date' ? <time dateTime={fact.value}>{formatDate(fact.value)}</time> : fact.value}</dd></div>)}</dl>}
-              {currentPreview?.error && <div className={s.previewError} role="status">{currentPreview.error}<button type="button" onClick={() => setPreviewRetry(value => value + 1)}>{t("Retry preview")}</button></div>}
+              {currentPreview?.error && <div className={s.previewError} role="status">{currentPreview.error}<button type="button" onClick={() => {
+                refreshPreviewKey.current = JSON.stringify([sourceScope, selected.key, previewRetry + 1])
+                setPreviewRetry(value => value + 1)
+              }}>{t("Retry preview")}</button></div>}
               {currentPreview?.data?.warnings.map((warning, index) => <p key={index} className={s.note}>{warning}</p>)}
               {displayed.note && <p className={s.note}>{displayed.note}</p>}
               </div><div className={s.previewAction}><button type="button" className={s.inspect} disabled={!displayed.url} onClick={openResult}>{t(actionLabel(displayed))}<ArrowUpRight size={16} /></button></div>

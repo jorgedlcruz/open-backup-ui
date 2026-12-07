@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript')
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename)
 const {test}=require('node:test'),assert=require('node:assert/strict')
@@ -8,7 +8,84 @@ const obj=(patch={})=>({...m.objectSchema.parse({id:'Tenant:CaseSensitive:object
 const point=(patch={})=>m.pointSchema.parse({id:'two-concatenated-uuids',organizationId:id(1),repositoryId:id(2),jobId:id(3),backupTime:'2026-10-22T10:00:00Z',isDeleted:false,isExchange:true,isSharePoint:false,isOneDrive:false,isTeams:false,isCopy:false,isLongTermCopy:false,...patch})
 const ev=(data,patch={})=>({data,available:true,complete:true,...patch}),page=data=>({results:data,limit:500})
 const sum=(points,patch)=>m.summary(ev(points,patch),now.getTime())
+test('destination facets retain repeated selections and unassigned tenants and expose the combined count',()=>{
+ const {microsoftGridFilters,microsoftQueryPatch}=require('../lib/overview/protected-grid-filters.ts')
+ const {activeGridFilters}=require('../lib/operations/grid-filters.ts')
+ const filters=microsoftGridFilters(new URLSearchParams('type=User&type=Site&organizationId=ABC&unassigned=1'),['legacy'])
+ assert.deepEqual(filters.types,['User','Site']);assert.deepEqual(filters.organizations,['abc',''])
+ assert.equal(activeGridFilters(filters),4)
+ const patch=microsoftQueryPatch({...filters,organizations:[]})
+ assert.deepEqual(patch.organizationId,[]);assert.equal(patch.unassigned,null);assert.equal(patch.organization,null)
+ assert.deepEqual(microsoftGridFilters(new URLSearchParams(),['legacy']).organizations,['legacy'])
+})
 const read=async path=>{const url=new URL(path,'https://source.test');if(url.pathname==='/v8/Organizations')return page([{id:id(1),name:'Tenant'}]);if(url.pathname==='/v8/ProtectedUsers')return page([obj()]);if(url.pathname==='/v8/RestorePoints')return page([point()]);if(url.pathname.startsWith('/v8/ProtectedUsers/'))return obj();return page([])}
+test('Protected Objects shares concurrent reads, applies changes in cache duration, isolates sources and refreshes on demand',async t=>{
+  let stamp=Date.now(), minutes=30, calls=0
+  t.mock.method(Date,'now',()=>stamp)
+  const {cacheSettingsStore}=require('../lib/server/cache-settings.ts')
+  t.mock.method(cacheSettingsStore,'read',()=>({refreshMinutes:minutes}))
+  const {readProtectedInventory}=require('../lib/vbm-protected/cache.ts')
+  const signal=new AbortController().signal
+  const reader=async path=>{calls++;return read(path)}
+  const get=(scope,refresh=false)=>readProtectedInventory(reader,'Microsoft 365',scope,signal,refresh)
+  const [original,duplicate]=await Promise.all([get('operator-a'),get('operator-a')])
+  const single=calls
+  assert.ok(single>0)
+  assert.equal(original,duplicate)
+  stamp+=35*60000
+  minutes=60
+  assert.equal(await get('operator-a'),original)
+  assert.equal(calls,single)
+  minutes=30
+  assert.notEqual(await get('operator-a'),original)
+  await get('operator-b')
+  await get('operator-a',true)
+  assert.equal(calls,single*4)
+})
+test('protected object detail keeps focused points independent and drops stale data after a denied refresh',async()=>{
+  const {readProtectedDetail}=require('../lib/vbm-protected/cache.ts')
+  const signal=new AbortController().signal
+  const selected=point(),object=obj()
+  let calls=0,deny=false
+  const reader=async path=>{calls++;if(deny)throw new VbmRequestError('expired',401);return read(path)}
+  const get=(scope,focus,refresh=false,type='User')=>readProtectedDetail(reader,'Microsoft 365',scope,type,object.id,signal,refresh,focus)
+  const detail=await get('source-a'),first=calls
+  const focus={pointId:selected.id,at:Date.parse(selected.backupTime),repositoryId:selected.repositoryId,organizationId:selected.organizationId}
+  assert.equal((await get('source-a',focus)).focusedPoint.id,selected.id)
+  assert.equal((await get('source-a',{...focus,repositoryId:id(99)})).focusedPoint,null)
+  assert.equal((await get('source-a',{...focus,organizationId:id(99)})).focusedPoint,null)
+  assert.equal(detail.focusedPoint,undefined)
+  assert.equal(calls,first)
+  await get('source-b')
+  assert.equal(calls,first*2)
+  await get('source-a',undefined,false,'Site')
+  assert.ok(calls>first*2)
+  deny=true
+  await assert.rejects(get('source-a',undefined,true),e=>e.status===401)
+  await assert.rejects(get('source-a'),e=>e.status===401)
+  assert.equal((await get('source-b')).object.id,object.id)
+})
+test('overview reads only protected lists and organizations, retaining type and tenant for drill-down',async()=>{
+  const {loadInventoryOverview}=require('../lib/vbm-protected/load.ts')
+  const users=[obj(),obj({organizationId:id(2)}),obj({id:'unassigned',organizationId:null})],teams=[obj({type:'Team'})]
+  const calls=[]
+  const overview=await loadInventoryOverview(async path=>{
+    const url=new URL(path,'https://app.test');calls.push(url.pathname)
+    if(url.pathname==='/v8/ProtectedUsers')return page([...users,users[0]])
+    if(url.pathname==='/v8/ProtectedTeams')return page(teams)
+    if(url.pathname==='/v8/ProtectedSites')throw new VbmRequestError('Forbidden',403)
+    return read(path)
+  })
+  assert.deepEqual(calls.sort(),['/v8/Organizations',...m.types.map(type=>'/v8/Protected'+type+'s')].sort())
+  assert.equal(overview.complete,false);assert.match(overview.message,/sites/)
+  assert.equal(overview.groups.find(g=>g.id==='vbm-User').count,3)
+  const rows=[...users,...teams].map(object=>({...object,summary:sum([])}))
+  for(const group of overview.groups)for(const child of group.children){
+    const query=new URL(child.href,'https://app.test').searchParams
+    const filters={...m.emptyFilters,types:[query.get('type')],organizations:[query.has('unassigned') ? '' : query.get('organizationId')]}
+    assert.equal(m.filterObjects({objects:ev(rows),organizations:ev([])},filters,24,now.getTime()).length,child.count)
+  }
+})
 test('schemas preserve opaque IDs and all protected components, strip unrelated fields',()=>{
   const object=m.objectSchema.parse({...obj(),password:'secret',sites:[{id:'site',url:'https://example.com',displayName:'Site'}]})
   assert.equal(object.id,'Tenant:CaseSensitive:object');assert.equal(object.mailboxes[0].email,'user@example.com');assert.equal(object.sites[0].url,'https://example.com');assert.equal(object.password,undefined)

@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { request } from 'node:https'
 import type { VBRSource } from './config-store'
@@ -22,7 +22,7 @@ function jsonRequest(url:URL,method:string,headers:Record<string,string>,body:st
     });req.on('error',reject);req.end(body)
   })
 }
-type Source = Pick<VBRSource,'id'|'platform'|'protocol'|'host'|'username'|'password'>
+type Source = Pick<VBRSource,'id'|'platform'|'protocol'|'host'|'username'|'password'|'authMethod'>
 export function explorerPrincipal(source:Source) {
   return createHash('sha256').update(JSON.stringify([source.id,source.host,source.username.toLowerCase()])).digest('hex')
 }
@@ -33,7 +33,7 @@ function webOrigin(source:Source) {
   return url
 }
 export function explorerConnection(source: Source | undefined, signal:AbortSignal) {
-  if (!source || source.platform !== 'vbr' || source.protocol !== 'https' || !source.username || !source.password) {
+  if (!source || source.authMethod === 'application' || source.platform !== 'vbr' || source.protocol !== 'https' || !source.username || !source.password) {
     throw new VbrRecoveryError('Application recovery requires an HTTPS VBR source with saved credentials for the connected account.',403)
   }
   const origin = webOrigin(source), principalKey = explorerPrincipal(source)

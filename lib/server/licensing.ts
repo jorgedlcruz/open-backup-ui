@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../vbr/compatible-fetch'
 import { NextRequest,NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
@@ -38,7 +38,8 @@ async function licensingConnection(request:NextRequest, platform:Platform) {
   if(!source)throw new VbmRequestError(`Connect ${platform==='vbr' ? 'VBR':'Microsoft 365'} to view licensing.`,400)
   const destination=new URL(sourceUrl(source))
   // A legacy URL can select a configured endpoint. Keep the caller's token and principal for that session.
-  const managedToken=legacySelection ? null : await tokenManager.getToken(source.id)
+  const managedId=selected || source.id
+  const managedToken=legacySelection ? null : await tokenManager.getToken(managedId)
   // Legacy environment logins may have a bearer without a URL binding. Only the server's
   // environment origin can receive it; selecting a saved host cannot redirect that bearer.
   const environmentMatches=!!environment && sourceUrl(environment)===destination.origin
@@ -46,7 +47,7 @@ async function licensingConnection(request:NextRequest, platform:Platform) {
   const canUseBrowserToken=originMatches && (!!cookieToken && !!tokenUrl || environmentMatches)
   const token=managedToken || (canUseBrowserToken && (cookieToken || bearer)) || null
   if(!token)throw new VbmRequestError('Your session has expired. Reconnect this data source.',401)
-  return {destination,token,managedId:managedToken ? source.id : undefined}
+  return {destination,token,managedId:managedToken ? managedId : undefined}
 }
 
 async function sourceRequest(request:NextRequest,platform:Platform,load:(execute:Execute,source:string)=>Promise<unknown|NextResponse>) {

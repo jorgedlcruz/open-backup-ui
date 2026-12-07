@@ -1,16 +1,35 @@
-// Open Backup UI v1.3.0
-import en from './messages/en.json'
-import es from './messages/es.json'
-import de from './messages/de.json'
-import ru from './messages/ru.json'
-import fr from './messages/fr.json'
-import ptBR from './messages/pt-BR.json'
-import zhCN from './messages/zh-CN.json'
-import ja from './messages/ja.json'
-import it from './messages/it.json'
-import ko from './messages/ko.json'
-import hi from './messages/hi.json'
+// Open Backup UI v1.4.0
 import type { Locale, Messages } from './model'
 
-// Keep region-specific catalogs explicit; the locale selector uses these exact codes.
-export const catalogs: Record<Locale, Messages> = { en, es, de, ru, fr, 'pt-BR': ptBR, 'zh-CN': zhCN, ja, it, ko, hi }
+// Source strings are the English fallback. The catalog parity test checks these overrides.
+export const englishMessages: Messages = {
+  '{count} results': 'Results: {count}',
+  'horizon.vbr.inventoryPartial': 'Some VBR backup objects could not be listed.',
+  'horizon.vbr.pointsUnknown': 'VBR could not confirm the closest restore point for some workloads.',
+}
+
+const loaders = {
+  es: () => import('./messages/es.json'),
+  de: () => import('./messages/de.json'),
+  ru: () => import('./messages/ru.json'),
+  fr: () => import('./messages/fr.json'),
+  'pt-BR': () => import('./messages/pt-BR.json'),
+  'zh-CN': () => import('./messages/zh-CN.json'),
+  ja: () => import('./messages/ja.json'),
+  it: () => import('./messages/it.json'),
+  ko: () => import('./messages/ko.json'),
+  hi: () => import('./messages/hi.json'),
+} satisfies Record<Exclude<Locale,'en'>, () => Promise<{default:Messages}>>
+
+const loaded = new Map<Locale,Promise<Messages>>()
+
+export function loadLocaleMessages(locale:Locale): Promise<Messages> {
+  if (locale === 'en') return Promise.resolve(englishMessages)
+  const cached = loaded.get(locale)
+  if (cached) return cached
+  const pending = loaders[locale]().then(({default:messages}) =>
+    Object.fromEntries(Object.entries(messages).filter(([source,translated]) => source !== translated))
+  ).catch(error => { loaded.delete(locale); throw error })
+  loaded.set(locale,pending)
+  return pending
+}

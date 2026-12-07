@@ -1,0 +1,23 @@
+/* Open Backup UI v1.4.0 */
+.section {margin: 0 0 1.75rem}
+.section h2 {font-size:1rem;font-weight:650;margin:0 0 .8rem}
+.tiles {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem}
+.card {display:flex;flex-direction:column;background:var(--card);color:var(--card-foreground);border:1px solid var(--border);border-radius:.85rem;overflow:hidden}
+.cardHeading {display:flex;align-items:center;gap:.75rem;padding:1rem 1.1rem}
+.cardHeading:hover h3,.actions a:hover {text-decoration:underline}
+.cardHeading h3 {font-weight:650;font-size:1rem;flex:1}
+.icon {display:grid;place-items:center;border-radius:.6rem;width:2.8rem;height:2.8rem;color:var(--primary);background:color-mix(in srgb,var(--primary) 10%, transparent)}
+.card dl {padding:0 1.1rem .7rem;display:grid;gap:.42rem;font-size:.84rem}
+.card dl div {display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
+.card dt,.card small {color:var(--muted-foreground)}
+.card dd {text-align:right;font-weight:550}
+.actions {display:flex;justify-content:space-between;border-top:1px solid var(--border);padding:.65rem 1.1rem;margin-top:auto}
+.actions a {display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;color:var(--primary);font-weight:600}
+.form {display:grid;gap:1rem;max-width:55rem;padding:1.25rem}
+.form label {display:grid;gap:.4rem;font-size:.88rem}
+.form input,.form select,.form textarea {width:100%;background:var(--background);border:1px solid var(--border);border-radius:.45rem;padding:.55rem .75rem;color:var(--foreground)}
+.form fieldset {display:grid;gap:.8rem}
+.form legend {font-weight:650;padding-bottom:.5rem}
+.form footer {display:flex;gap:.65rem;justify-content:flex-end}
+.form dl {display:grid;gap:.5rem}.form dl div {display:grid;grid-template-columns:minmax(6rem,1fr) 2fr;gap:.75rem}.form dd {overflow-wrap:anywhere}
+.form dt,.form p {color:var(--muted-foreground)}

@@ -1,9 +1,10 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import {Suspense,useEffect,useRef,useState} from 'react'
 import {useRouter,useSearchParams} from 'next/navigation'
 import {ArrowLeft,ArrowRight,RotateCcw} from 'lucide-react'
 import {Button} from '@/components/ui/button'
+import {VbrRevisionGate} from '@/components/vbr-compatibility/revision-gate'
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog'
 import {isFlagged,type RestorePoint} from '@/lib/restore-points/model'
 import {recoveryPreparingHref,type RestoreLaunch} from '@/lib/restore-points/launch'
@@ -58,12 +59,19 @@ function Launcher({sourceKey,onCreated,initialKind,seeds=[]}:LauncherProps){
   }
   return <><Button ref={triggerRef} type="button" disabled={!sourceKey} onClick={()=>setOpening({kind:initialKind,seeds})}><RotateCcw size={15}/>{t('Start recovery')}</Button>
     {opening&&sourceKey&&<Dialog open onOpenChange={v=>{if(!v)close()}}><DialogContent className={styles.dialog} onCloseAutoFocus={e=>{e.preventDefault();triggerRef.current?.focus({preventScroll:true})}} onInteractOutside={e=>e.preventDefault()} onEscapeKeyDown={e=>{if(locked)e.preventDefault()}}>
-      <LauncherContent sourceKey={sourceKey} opening={opening} onBusy={setLocked} onSingle={receipt=>{setOpening(undefined);onCreated?.();router.push(recoveryPreparingHref(receipt))}}
+      <LauncherContentWithRevision sourceKey={sourceKey} opening={opening} onBusy={setLocked} onSingle={receipt=>{setOpening(undefined);onCreated?.();router.push(recoveryPreparingHref(receipt))}}
         onBatch={id=>{setOpening(undefined);onCreated?.();router.push('/vbr/recovery-center/batches/'+encodeURIComponent(id)+'?'+new URLSearchParams({sourceKey}))}}/>
     </DialogContent></Dialog>}</>
 }
-function LauncherContent({sourceKey,opening,onBusy,onSingle,onBatch}:{sourceKey:string;opening:{kind?:RecoveryKind;seeds:RecoverySeed[];mismatch?:boolean};
-  onBusy:(busy:boolean)=>void;onSingle:(r:RestoreLaunch)=>void;onBatch:(id:string)=>void}){
+type ContentProps={sourceKey:string;opening:{kind?:RecoveryKind;seeds:RecoverySeed[];mismatch?:boolean};
+  onBusy:(busy:boolean)=>void;onSingle:(r:RestoreLaunch)=>void;onBatch:(id:string)=>void}
+function LauncherContentWithRevision(props:ContentProps){
+  const kind=props.opening.kind
+  if(kind && isUnstructuredKind(kind) && !props.opening.mismatch)
+    return <VbrRevisionGate minimum="1.3-rev1"><LauncherContent {...props}/></VbrRevisionGate>
+  return <LauncherContent {...props}/>
+}
+function LauncherContent({sourceKey,opening,onBusy,onSingle,onBatch}:ContentProps){
   const {t,formatNumber,diagnostic,date}=useRecoveryPresentation()
   const [scope,setScope]=useState<PickerScope|undefined>(opening.kind),[kind,setKind]=useState<RecoveryKind|undefined>(opening.kind)
   const [stage,setStage]=useState<'goals'|'application'|'workloads'|'method'|'platform'|'settings'>(opening.kind?'workloads':'goals')
@@ -165,7 +173,7 @@ function LauncherContent({sourceKey,opening,onBusy,onSingle,onBatch}:{sourceKey:
           <div className={styles.actions}>{back(methods.length>1?'method':'workloads')}<Button onClick={()=>setStage('settings')}>{t('Continue')}<ArrowRight size={14}/></Button></div></>:
         stage==='settings'&&vm&&kind?selection.length>1&&bulkKind(kind)?<BulkRecovery sourceKey={sourceKey} vms={selection} onBack={backFromSettings} onBusy={onBusy} onAccepted={onBatch}/>:
           kind==='sql'||kind==='active-directory'?<ApplicationExplorerLaunch sql={kind==='sql'} point={vm.point} backupObjectId={vm.object.objectId} sourceKey={sourceKey} onBack={backFromSettings} onLaunch={onSingle}/>:
-          isUnstructuredKind(kind)?<UnstructuredRecoveryLaunch kind={kind} point={vm.point} object={vm.object} sourceKey={sourceKey} onBack={backFromSettings} onLaunch={onSingle}/>:
+          isUnstructuredKind(kind)?<VbrRevisionGate minimum="1.3-rev1"><UnstructuredRecoveryLaunch kind={kind} point={vm.point} object={vm.object} sourceKey={sourceKey} onBack={backFromSettings} onLaunch={onSingle}/></VbrRevisionGate>:
           kind==='agent-volumes'?<AgentVolumeRecoveryLaunch kind={kind} point={vm.point} object={vm.object} sourceKey={sourceKey} onBack={backFromSettings} onLaunch={onSingle}/>:
             vm.operation?<RestoreWorkflow point={vm.point} operation={vm.operation} sourceKey={sourceKey} flagged={isFlagged(vm.point.malwareStatus)} onBack={backFromSettings} onLaunch={onSingle}/>:null:null}
     </div></>

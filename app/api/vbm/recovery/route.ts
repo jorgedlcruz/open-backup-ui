@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextRequest } from 'next/server'
 import { handleVbmRecovery } from '@/lib/server/vbm-recovery'
 

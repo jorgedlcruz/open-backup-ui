@@ -1,0 +1,200 @@
+/* Open Backup UI v1.4.0 */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: .5rem 0 1.5rem;
+}
+.header h1 {
+  font-size: calc(30px * var(--ops-density, 1));
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+.header p, .quiet { margin-top: .35rem; color: var(--muted-foreground); }
+.pulseConsole { container: pulse / inline-size; }
+.dashboard { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.1rem; }
+.panel, .activityPanel, .emptyPanel {
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--ops-panel-radius, 10px);
+  backdrop-filter: var(--ops-panel-backdrop, none);
+  box-shadow: var(--ops-panel-shadow, none);
+}
+.activityPanel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 22.5rem;
+}
+.activityPanel > .loading { flex: 1; }
+.panelTitle {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .8rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.panelTitle > svg { color: var(--ops-accent); flex-shrink: 0; }
+.infoButton { margin-left: auto; padding: .4rem; color: var(--muted-foreground); cursor: pointer; border-radius: 4px; }
+.infoButton:hover { color: var(--foreground); }
+.panelTitle h2, .emptyPanel h2 { font-size: 1rem; line-height: 1.3; font-weight: 650; }
+.emptyPanel { display: grid; justify-items: center; text-align: center; padding: 3rem 1.5rem; gap: .7rem; }
+.emptyPanel > svg, .detailLink, .crumb button { color: var(--ops-accent); }
+.emptyPanel p { color: var(--muted-foreground); max-width: 38rem; }
+.emptyPanel a { margin-top: .5rem; }
+.coveragePanel {
+  display: flex;
+  flex-direction: column;
+}
+.coveragePanel > .loading, .coverageBody { flex: 1; }
+.coverageBody {
+  display: grid;
+  grid-template-columns: minmax(110px,1fr) minmax(0,1.15fr);
+  gap: clamp(.9rem, 2vw, 2rem);
+  align-items: center;
+  padding: 1.25rem;
+  min-height: 222px;
+}
+.ringColumn { min-width: 0; }
+.ring { max-width: 210px; width: 100%; margin: auto; position: relative; }
+.ring svg { width: 100%; height: auto; display: block; overflow: visible; }
+.ring g :is(path,circle) { cursor: pointer; }
+.ring g :is(path,circle):hover { stroke-width: 9; }
+.ringLabel {
+  position: absolute; inset: 22%; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; text-align: center; border-radius: 50%;
+}
+.ring a.ringLabel:hover strong, .coverageLegend :is(a,button):hover { color: var(--ops-accent); }
+.ringLabel strong, .dailyCount strong {
+  font-size: clamp(1.55rem, 2.65vw, 2.8rem); font-weight: 600;
+  letter-spacing: -.06em; line-height: 1.12; font-variant-numeric: tabular-nums;
+}
+.ringLabel span { color: var(--muted-foreground); line-height: 1.2; margin-top: .2rem; font-size: .74rem; }
+.coverageLegend {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem .72rem;
+  margin-top: .45rem; font-size: .68rem; line-height: 1.4; color: var(--muted-foreground);
+}
+.coverageLegend :is(a,button) { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.coveragePath { display: flex; align-items: center; gap: .4rem; padding: .75rem 1.25rem 0; font-size: .8rem; }
+.coveragePath > svg { color: var(--muted-foreground); }
+.coveragePath button { display: inline-flex; align-items: center; gap: .35rem; color: var(--ops-accent); cursor: pointer; }
+.coveragePath button:hover { text-decoration: underline; }
+.coveragePath button:focus-visible, .coverageLegend :is(a,button):focus-visible, .ringLabel:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px;
+}
+.coverageLegend i { width: .46rem; height: .46rem; flex: 0 0 auto; border-radius: 50%; }
+.breakdown { min-width: 0; border-inline-start: 1px solid var(--border); padding-inline-start: clamp(.65rem, 1.2vw, 1.4rem); }
+.breakdownRow {
+  border-bottom: 1px solid var(--border);
+  display: grid; width: 100%; min-width: 0; grid-template-columns: 18px minmax(0,1fr) auto auto; gap: .55rem;
+  align-items: center; padding: .68rem .15rem; min-height: 38px; text-align: left; color: inherit; cursor: pointer;
+}
+.breakdownRow:last-child { border-bottom-color: transparent; }
+.breakdownRow:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: 3px; }
+.breakdownRow:hover, .resultLink:hover { color: var(--ops-accent); }
+.breakdownRow strong { font-variant-numeric: tabular-nums; font-size: .95rem; }
+.breakdownRow > svg, .crumb, .status, .dates, .resultMeta { color: var(--muted-foreground); }
+.rowLabel { min-width: 0; overflow-wrap: anywhere; }
+.swatch, .status i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.crumb, .detailLink, .resultLink, .status, .dates, .legend { display: inline-flex; align-items: center; gap: .4rem; }
+.crumb, .detailLink, .resultMeta, .status, .legend { font-size: .76rem; }
+.crumb { flex-wrap: wrap; margin-bottom: .35rem; }
+.crumb button, .detailLink, .resultLink, .range select { cursor: pointer; }
+.detailLink { margin-top: .65rem; font-weight: 560; }
+.detailLink:hover, .crumb button:hover, .resultLink:hover { text-decoration: underline; }
+.notes {
+  list-style: none; padding: .75rem 1.25rem; border-top: 1px solid var(--border);
+  color: var(--muted-foreground); overflow-wrap: anywhere; font-size: .77rem; line-height: 1.55;
+}
+.notes li + li { margin-top: .25rem; }
+.range { margin-left: auto; }
+.range select {
+  font: inherit; font-size: .78rem; color: inherit; background: var(--card);
+  border: 1px solid var(--border); border-radius: 6px; padding: .35rem .45rem;
+}
+.range option { color: var(--foreground); background: var(--background); }
+.dailyPanel {
+  display: flex;
+  flex-direction: column;
+  /* Share one row height across date ranges. Wrapped content can still grow. */
+  min-block-size: 27.5rem;
+  container-type: inline-size;
+}
+.dailyBody { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 1rem 1.25rem; }
+.dailyPanel > .loading { flex: 1; }
+.activitySwitch { display: flex; flex-wrap: wrap; gap: .35rem; padding: .75rem 1.25rem; }
+.activitySwitch button {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; padding: .25rem .65rem;
+  border: 1px solid var(--border); border-radius: .45rem; color: var(--muted-foreground); font-size: .8rem; cursor: pointer;
+}
+.activitySwitch button[aria-pressed="true"] { color: var(--foreground); background: var(--accent); border-color: var(--ops-accent); }
+.activitySwitch button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.activitySwitch strong { color: var(--foreground); font-variant-numeric: tabular-nums; }
+.activitySwitch + .dailyBody { padding-top: 0; }
+.dailyCount { display: flex; align-items: center; gap: .7rem; }
+.dailyCount small { display: block; font-size: .7rem; color: var(--muted-foreground); }
+.metrics { display: flex; margin: .85rem 0; }
+.metrics > div { flex: 1; display: grid; gap: .28rem; padding-inline: .8rem; border-left: 1px solid var(--border); }
+.metrics > div:first-child { padding-left: 0; border-left: 0; }
+.metrics strong { font-size: 1.18rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.calendar {
+  flex: 1; display: grid; grid-template-columns: repeat(7,minmax(0,1fr));
+  grid-template-rows: max-content repeat(var(--pulse-calendar-rows), minmax(min-content, 1fr));
+  gap: 3px;
+  max-block-size: calc(1.25rem + var(--pulse-calendar-rows) * 4rem);
+  margin-block: auto;
+}
+.weekday {
+  text-align: center; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: .68rem; color: var(--muted-foreground);
+}
+.day {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .125rem; min-block-size: 2.75rem; padding: .125rem 0;
+  border: 1px solid color-mix(in srgb, var(--day-color,var(--border)) 55%, var(--border));
+  border-radius: 4px; background: color-mix(in srgb, var(--day-color,var(--muted)) 24%, var(--card));
+  color: var(--foreground); line-height: 1.15; font-variant-numeric: tabular-nums;
+}
+.day time { color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground)); font-size: clamp(.6875rem, 3.25cqi, .75rem); font-weight: 500; }
+.day strong { font-size: clamp(.6875rem, 3.6cqi, .8125rem); font-weight: 700; white-space: nowrap; }
+.dailyPanel[data-density="compact"] .day { min-block-size: 2.25rem; }
+a.day:hover, .day:focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
+.dates {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
+  padding: .6rem 1.25rem; border-top: 1px solid var(--border); font-size: .72rem;
+}
+
+.loading { display: grid; min-height: 220px; place-items: center; padding: 1rem; text-align: center; }
+.drillFilter { display: flex; align-items: center; gap: 1rem; }
+.drillFilter .detailLink { margin: 0; }
+.resultList { max-height: 55vh; overflow-y: auto; padding: 0 .2rem; }
+.resultRow { display: flex; align-items: center; justify-content: space-between; gap: .8rem; border-top: 1px solid var(--border); padding: .75rem 0; }
+.resultRow > div { min-width: 0; }
+.resultLink { font-weight: 600; font-size: .85rem; overflow-wrap: anywhere; }
+.resultLink svg { flex-shrink: 0; }
+.resultMeta { display: block; margin-top: .2rem; }
+.status { white-space: nowrap; }
+.loadMore { display: flex; margin: .75rem auto .3rem; }
+@media (max-width: 1100px) {
+  .coverageBody { gap: .7rem; grid-template-columns: minmax(90px,.68fr) minmax(0,1.3fr); }
+  .dashboard { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container pulse (max-width: 55rem) {
+  .dashboard { grid-template-columns: 1fr; }
+  .dailyPanel { min-block-size: auto; }
+  .coverageBody { grid-template-columns: minmax(100px,1fr) minmax(0,1.5fr); }
+}
+@media (max-width: 550px) {
+  .coverageBody { padding: .85rem; gap: .6rem; }
+  .ringLabel strong { font-size: 1.45rem; }
+  .ringLabel span { font-size: .65rem; }
+  .coverageLegend { gap: .2rem .5rem; font-size: .63rem; }
+  .breakdownRow { gap: .3rem; }
+  .metrics > div { padding-inline: .35rem; }
+  .panelTitle, .dailyBody, .dates { padding-inline: .9rem; }
+  .activityPanel .panelTitle { flex-wrap: wrap; }
+}

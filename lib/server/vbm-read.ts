@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { configStore } from './config-store'
@@ -9,7 +9,7 @@ import { actionPath, type JobAction } from '../vbm-jobs/model'
 import { proxyAction } from '../vbm-proxies/actions'
 import { readCacheScope } from './read-cache-scope'
 
-export async function withVbmRead(request:NextRequest, load:(read:Reader,source:string,context:{cacheKey:string})=>Promise<unknown>) {
+export async function withVbmRead(request:NextRequest, load:(read:Reader,source:string,context:{cacheKey:string;managedSession:boolean})=>Promise<unknown>) {
   return withVbmSource(request,(execute,source,context)=>load(path=>execute(path,'GET'),source,context))
 }
 
@@ -29,7 +29,7 @@ export async function withVbmProxyAction(request:NextRequest,id:string,action:un
   return withVbmSource(request,async execute=>{await execute(operation.path,'POST',operation.body);return {accepted:true}})
 }
 
-async function withVbmSource(request:NextRequest, load:(execute:(path:string,method:'GET'|'POST',body?:unknown)=>Promise<unknown>,source:string,context:{cacheKey:string})=>Promise<unknown>) {
+async function withVbmSource(request:NextRequest, load:(execute:(path:string,method:'GET'|'POST',body?:unknown)=>Promise<unknown>,source:string,context:{cacheKey:string;managedSession:boolean})=>Promise<unknown>) {
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000),abort=()=>controller.abort()
   request.signal.addEventListener('abort',abort,{once:true})
   const headers={'Cache-Control':'private, no-store'}
@@ -56,7 +56,7 @@ async function withVbmSource(request:NextRequest, load:(execute:(path:string,met
       if(method==='POST')return {accepted:true}
       return response.json()
     }
-    return NextResponse.json(await load(execute,source?.host || destination.hostname,{cacheKey:readCacheScope(destination.href,token,source || undefined)}),{headers})
+    return NextResponse.json(await load(execute,source?.host || destination.hostname,{cacheKey:readCacheScope(destination.href,token,source || undefined),managedSession:!!source}),{headers})
   }catch(error){return NextResponse.json({error:error instanceof VbmRequestError ? error.message : controller.signal.aborted ? 'Loading took too long. Refresh to retry.' : 'Microsoft 365 dashboard data could not be loaded.'},{status:error instanceof VbmRequestError ? error.status : controller.signal.aborted ? 504 : 502,headers})}
   finally{clearTimeout(timer);controller.abort();request.signal.removeEventListener('abort',abort)}
 }

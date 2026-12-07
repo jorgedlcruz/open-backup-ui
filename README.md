@@ -2,14 +2,24 @@
 
 **A community operations and recovery console for Veeam environments.**
 
-See protection health, investigate failures, plan storage and recover data from one interface. **v1.3.0 brings Recovery Center to Microsoft 365.** Open a backup, preview an email or document, then follow the selected item through its restore.
+See what is protected, investigate failures, plan storage and recover data from one interface. **v1.4.0 introduces Protection Pulse and a read-only MCP server.** Follow an overdue workload to its protecting job, or ask Claude Desktop for a one-page handover across your backup sources.
 
-[What's new in v1.3.0](docs/releases/v1.3.0.md) · [Changelog](CHANGELOG.md) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
+[What's new in v1.4.0](docs/releases/v1.4.0.md) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
 
 > [!IMPORTANT]
 > This is an independent, community-maintained project, not an official or vendor-supported product. It is provided as-is, without support obligations or SLAs. Test in a lab and review access controls before connecting production systems. Vendor names are used for identification only.
 
-## What's new in v1.3.0
+## What's new in v1.4.0
+
+- **Protection Pulse** combines datacenter, Microsoft 365 and configured IaaS workloads. Use the daily outcomes calendar, identify missed recovery points, check which workloads have a restore point by a chosen date and follow restores to the source session.
+- **Open Backup UI MCP** lets Claude Desktop, Codex and other MCP clients read the sources you select. For Claude Desktop, enable MCP on your Open Backup UI instance, create a client token and install the v1.4.0 extension. This community build is unsigned, so Claude may show a publisher warning. [Download the Claude Desktop extension](https://github.com/jorgedlcruz/open-backup-ui/raw/refs/heads/downloads/claude-desktop-v1.4.0/public/mcp/open-backup-ui.mcpb) · [Installation and first query](docs/deployment.md#connect-claude-desktop-to-a-local-or-private-instance)
+- **Deployment insights** compares scheduled jobs with their actual runs and helps you investigate proxy contention, transport, processing speed and workload-specific bottlenecks.
+- **VBR operations** gains a platform inventory catalog, Cloud Policies, Security & Compliance with inline remediation for supported checks, and the option to use a role-scoped VBR application registration.
+- **Kiosk Builder** is available under Protection Pulse when VBR or Microsoft 365 is configured. Publish a read-only board with Microsoft 365 license, protected-object and job-status widgets alongside your VBR metrics.
+
+![Protection Pulse showing protected workloads and daily session outcomes with fictional data](docs/releases/images/v1.4.0/protection-pulse.webp)
+
+## Microsoft 365 Recovery Center from v1.3.0
 
 - **Microsoft 365 Recovery Center** lets you browse Exchange, OneDrive, SharePoint and Teams at a selected restore point, review the recovery cart and track each restore.
 - **Preview before restoring.** Read an Exchange message, open a PDF, inspect an image or view a text file directly in the backup. [Supported preview formats and limits](docs/releases/v1.3.0.md#what-you-can-preview)
@@ -29,7 +39,7 @@ See protection health, investigate failures, plan storage and recover data from 
 - **More workload families:** NAS/file-share and object-storage recovery from a selected restore point, destination browsing for Copy to, and tracked file operations; physical-computer guest files and supported disk tools. Windows volume restore uses a connected recovery appliance.
 - **Recovery maps and migration:** follow the source backup, VM, storage, reported proxies and production destination. Configure migration from the Instant Recovery map; animated read/write paths and processing-rate charts show the work as it happens. Collected rate history remains available for 12 hours after a session finishes.
 - **Sessions and recovery activity:** investigate backup and restore runs in Sessions, or focus on recoveries in Recovery Center with Pending, Ready for action and other quick filters. Return links preserve where you started, and cleanup actions stay with the session while applicable.
-- **Faster repeated selection:** shared, scoped restore-point caching, local workload search, 30-minute refresh while Recovery Center is open, manual Refresh, and older restore points loaded in batches of 200 per backup copy.
+- **Faster repeated selection:** shared, scoped restore-point caching, local workload search, automatic refresh at the configured cache interval while Recovery Center is open, manual Refresh, and older restore points loaded in batches of 200 per backup copy.
 - **A refreshed identity:** the new OB restore-and-check icon, Glass Ocean as the default for new preferences, theme-aware controls, 200 rotating loading captions, and connection status with the release version in the footer.
 
 The [release notes](docs/releases/v1.2.0.md) explain the workflows and their boundaries. Several Explorer and unstructured-data workflows use VBR's private Web APIs; server version, credentials, permissions, and the selected restore point determine which actions are available. This is not complete parity with every native Veeam console.
@@ -44,9 +54,9 @@ The [release notes](docs/releases/v1.2.0.md) explain the workflows and their bou
 
 ## Also included from v1.0.1
 
-- **Kiosk Builder (Labs):** enable it in Settings and build a canvas from sixteen VBR sources and ten visual forms, with editable mappings, series, filters and columns.
+- **Kiosk Builder** introduced editable dashboards with ten visual forms, configurable mappings, series, filters and columns.
 - **A layout that makes room:** magnetic alignment, cascading repulsion, consistent padding, undo/redo and browser-local composition import/export.
-- **Read-only monitoring screens:** optional password-protected links, configurable refresh and full-screen TV fitting through a dedicated viewer listener. Keep the main console behind your existing access controls.
+- **Read-only monitoring screens** support optional passwords, configurable refresh and full-screen TV fitting. The current version supports guest sharing on a separate hostname using the console port, as well as a dedicated viewer listener. [Kiosk sharing](docs/labs.md#read-only-sharing)
 - **Cached capacity evidence:** repository forecasts, runway, footprint, retention and hygiene widgets, plus a populated forecast miniature in the Lens selector.
 - **AI summaries and PDF reports:** clearer provider setup and errors, a panel that follows Branding, and local export of completed analyses with linked contents and embedded multilingual fonts.
 
@@ -57,7 +67,7 @@ The [release notes](docs/releases/v1.2.0.md) explain the workflows and their bou
 ## The v1.0 Operations foundation
 
 - **Protection Lens:** Overview, Job Operations, Capacity Watch, and Capacity Forecast, with a compact view selector and a browser-specific default.
-- **Capacity planning:** cached backup-file projections, measured repository trends, retention and immutability investigation, and backup-hygiene review, with planning data refreshed in the background every 30 minutes.
+- **Capacity planning:** cached backup-file projections, measured repository trends, retention and immutability investigation, and backup-hygiene review, with background refresh at the interval set in **Settings > Data cache** (60 minutes by default).
 - **Job builder and Policy Profiles:** guided VMware/Hyper-V creation with reusable retention, guest-processing, and scheduling settings.
 - **Investigation workflows:** workload errors, session/task logs, supported retry chains, recovery evidence, and connected repository details.
 - **One Operations experience:** refreshed VBR, Microsoft 365, Veeam ONE, and administration views with consistent grids, expandable filters, date sorting, and breadcrumbs.
@@ -79,7 +89,8 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | Workspace | What you can do |
 | --- | --- |
 | **Protection Lens** | Review estate health, investigate the current job queue, identify capacity pressure, and choose a default Lens. |
-| **Capacity Forecast** | Compare retained-file history and projections; explore growth/retention scenarios; review immutability and backup hygiene. Cached planning data refreshes every 30 minutes; a separate collector records physical capacity every 15 minutes. |
+| **Deployment insights** | Compare planned and actual run windows. Inspect bottlenecks, observed VMware transport and proxy use. Model capacity changes for a selected VMware job. |
+| **Capacity Forecast** | Compare retained-file history and projections; explore growth/retention scenarios; review immutability and backup hygiene. Planning data uses the configured cache interval. A separate collector records physical capacity every 15 minutes. |
 | **Jobs & Policies** | Search and filter jobs; sort last/next runs; inspect workloads, sessions, logs, and supported retry chains; retain start, stop, retry, enable, and disable actions. |
 | **Job builder** | Create VMware vSphere or Hyper-V backup jobs using live workload/storage choices, policy settings, preflight checks, and a reviewable JSON payload. Existing backup-copy and Entra ID forms remain available. |
 | **Policy Profiles** | Save, duplicate, revise, import, and export source-specific retention, guest-processing, and schedule profiles. Applying a profile copies its settings into a new job. |
@@ -88,6 +99,8 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | **Sessions** | Follow backup and restore runs, filter by state/type/platform, and inspect logs, workloads and related sessions. Restore detail links retain the section you entered from. |
 | **Protection Topology** | Explore confirmed workload → job → repository paths in map/list views; investigate a workload's restore points across repository lanes. |
 | **Ransomware Detection** | Review native suspicious-activity events, affected workloads, detection settings, and the separate backup data-reduction indicators. |
+| **Security & Compliance** | Filter best-practice findings by fix method, review supported setting changes inline, and open manual guidance. |
+| **Cloud Policies** | Inspect schedule-based policies and SLA results by protection tier across connected cloud appliances. |
 | **Backup Infrastructure** | Inspect repository capacity, consumption, scale-out grouping and immutability; proxy transport/task settings; managed-server roles and component updates. |
 | **Inventory** | Browse virtual infrastructure with production/protection context, protection groups with agent/discovery health, and file-share/object-storage sources. |
 
@@ -116,7 +129,7 @@ Open global search with **Ctrl/Cmd+K** to find VBR and Microsoft 365 workloads, 
 
 Shared grids use expandable filter groups in a left rail, **Clear all** next to **Filters**, column controls, and sorting where applicable. The phone menu opens above the page content.
 
-**Settings** includes Licensing, Data Sources, Branding & Appearance, AI Integrations, Telemetry, Identity and Updates. Review usage and expiration, connections, permissions, local diagnostics and release notes. Appearance settings control the theme, fonts, colors, density and layout.
+**Settings** includes Licensing, Data Sources, Branding & Appearance, AI Integrations, MCP, Telemetry, Identity and Updates. Review usage and expiration, connections, permissions, local diagnostics and release notes. Appearance settings control the theme, fonts, colors, density and layout.
 
 **Settings** includes language selection with automatic browser detection and bundled JSON translations, plus HTTPS certificate status and replacement for the optional managed HTTPS listener. English, Spanish, German, Russian, French, Brazilian Portuguese, Simplified Chinese, Japanese, Italian, Korean, and Hindi are included. See [translation coverage and contribution instructions](docs/i18n.md) and [HTTPS setup](docs/https.md).
 
@@ -161,7 +174,7 @@ Run `npm ci` after cloning or extracting the source on a new machine; dependenci
 
 The release source ZIP includes the application, tests, documentation, release screenshots, and connection-page images. It excludes installed dependencies, generated builds, local credentials, and runtime `data/`. Configure your own connections after extracting it; keep your existing instance's `data/` and encryption key when upgrading.
 
-To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.3.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
+To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.4.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
 
 The separate Linux standalone release includes the production build and runtime dependencies. Follow [standalone startup instructions](STANDALONE.md) to run it directly; use the source ZIP to install and build on Windows, macOS, or another architecture.
 
@@ -201,11 +214,23 @@ Forecasts are advisory. Retained-file history is not historical disk usage, and 
 
 Use a persistent Node server or container for unattended capacity collection. Persist `data/` and the encryption key across upgrades. Profiles and capacity history are local to the application instance; this is not a distributed or multi-tenant service.
 
-Capacity planning uses a server-memory cache scoped to the authenticated source and principal. Saved VBR connections refresh their planning evidence in the background every 30 minutes, even with the browser closed. The page shows the snapshot time and refresh state; **Refresh** requests current evidence immediately. Transient refresh failures retain the previous snapshot with a visible warning. The cache rebuilds after a server restart. Browser-only sessions can use the cache while connected but cannot refresh unattended; `CAPACITY_COLLECTOR_ENABLED=false` disables both background planning refresh and physical-capacity collection.
+Capacity planning uses a server-memory cache scoped to the authenticated source and principal. Saved VBR connections refresh their planning evidence in the background, even with the browser closed. In **Settings > Data cache**, choose a refresh interval from 1 to 1,440 minutes. The default is 60 minutes. The page shows the snapshot time and refresh state; **Refresh** requests current evidence immediately. Transient refresh failures retain the previous snapshot with a visible warning. The cache rebuilds after a server restart. Browser-only sessions can use the cache while connected but cannot refresh unattended; `CAPACITY_COLLECTOR_ENABLED=false` disables both background planning refresh and physical-capacity collection.
 
 Recovery Center has a separate catalog and restore-point cache. It reuses scoped evidence for responsive search and selection, refreshes while the page remains open, and supports a manual page Refresh. Older-point requests extend the cache in 200-point pages per backup copy. Recovery receipts, batch state and short-lived throughput history use local runtime storage; preserve `data/` when updating the application. An interrupted or unconfirmed request must be checked in the session before submitting another restore.
 
 **Access and TLS:** the app can use saved platform credentials and perform management actions. Put shared instances behind an authenticated access layer. The existing `npm start` script disables outbound TLS certificate verification; review the [deployment guide](docs/deployment.md) before production use. A phone only needs access to this web app, not to the backup servers.
+
+### VBR source authentication
+
+In **Settings → Data Sources**, select your VBR connection and choose username and password or application credentials. With VBR 13.2 you can use a client ID and secret to open the usual dashboards within the application’s VBR role. A Backup Viewer can read the workloads and sessions VBR exposes. A recovery role can also use supported original-location VMware restores for its permitted VMs. Microsoft 365 and Veeam ONE keep their own connection settings.
+
+### VBR application viewer
+
+On the operator PC, **Connect → Open VBR application viewer** opens the separate viewer hostname on the same port. Enter a VBR 13.2 application client ID and secret. Open Backup UI uses the REST API client-credentials grant with the VBR server selected in **Settings → Data Sources**. Each installation supports one active VBR source. The viewer cannot select an alternative server, and changing the configured source ends access to the previous source.
+
+The viewer lists jobs, sessions, protected workloads, backups and restore-point metadata within the application's VBR role. VBR checks each collection when opened. An inaccessible collection shows a permission message and the other collections remain available. Recovery execution and infrastructure administration live in the operator console. VBR application credentials identify this integration. They do not create a human VBR console session.
+
+The local viewer hostname is `vbr-viewer.localhost`. For a shared viewer, set `VBR_APPLICATION_VIEWER_ORIGIN` to a dedicated HTTPS origin and expose only that hostname through your authenticated reverse proxy. Restrict the operator origin and the upstream listener to authorized operators at the network boundary. Give external viewers access only to the dedicated hostname. The viewer accepts its own expiring HTTP-only session cookie. It keeps the VBR API token in server memory until expiry or disconnect and discards the submitted client secret after the exchange.
 
 [Deployment, remote access, environment variables, and data handling](docs/deployment.md) · [Container instructions](CONTAINER.md)
 
@@ -245,12 +270,13 @@ Built with Next.js 15, React 19, TypeScript, Tailwind CSS 4, Radix/shadcn contro
 
 ## Documentation and community
 
+- [v1.4.0 release notes](docs/releases/v1.4.0.md) and [MCP setup for Claude Desktop and Codex](docs/deployment.md#connect-an-mcp-client)
 - [v1.3.0 release notes and preview guide](docs/releases/v1.3.0.md)
 - [v1.2.0 release notes](docs/releases/v1.2.0.md), [PR description](docs/releases/v1.2.0-pull-request.md), and [validation/publication checklist](docs/releases/v1.2.0-validation.md)
 - [v1.0.1 release notes](docs/releases/v1.0.1.md), [visual guide](docs/releases/v1.0.1-gallery.md), and [validation scope](docs/releases/v1.0.1-validation.md)
 - [Kiosk Builder and sharing](docs/labs.md) and [AI summary PDF export](docs/ai-summary-pdf.md)
 - [v1.0 release notes](docs/releases/v1.0.0.md) and [screenshot checklist](docs/releases/v1.0.0-screenshots.md)
-- [Operations implementation and metric definitions](docs/operations-revamp.md)
+- [Protection Lens operator guide and metric definitions](docs/operations-revamp.md)
 - [Protection Topology](docs/protection-topology.md)
 - [Deployment](docs/deployment.md), [containers](CONTAINER.md), and [troubleshooting](TROUBLESHOOTING.md)
 - [Contributing](CONTRIBUTING.md), [Developer Certificate of Origin](DCO.md), and [license](LICENSE)

@@ -1,9 +1,10 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextRequest, NextResponse } from 'next/server'
-import { configStore } from './config-store'
+import { configStore, type VBRSource } from './config-store'
+import { isM365Source } from '../labs/model'
 import { applicationOrigin, isSecureApplicationRequest } from './request-origin'
-import { configuredPublicOrigin, type SharedLink } from '../labs/sharing'
-import { ShareError, validToken, type ShareRecord } from './kiosk-shares'
+import { configuredPublicOrigin, kioskHostRole, kioskOriginForEditor, type SharedLink } from '../labs/sharing'
+import { ShareError, sourceBinding, validToken, type PublicationSources, type PublishInput, type ShareRecord } from './kiosk-shares'
 
 export const OWNER_COOKIE = 'kiosk-share-owner'
 export const ACCESS_COOKIE = 'kiosk-view-access'
@@ -14,23 +15,45 @@ export function sameOrigin(request: NextRequest) {
   if (request.headers.get('origin') !== applicationOrigin(request) || request.headers.get('sec-fetch-site') === 'cross-site') throw new ShareError('Use the application to make this request.', 403)
 }
 export function managedSource(request: NextRequest) {
-  const publicOrigin = configuredPublicOrigin(process.env.KIOSK_PUBLIC_ORIGIN)
-  if (!publicOrigin) throw new ShareError('Configure a separate kiosk URL before sharing.', 409)
-  if (publicOrigin && new URL(applicationOrigin(request)).host === new URL(publicOrigin).host) throw new ShareError('Not found.', 404)
+  const origin = applicationOrigin(request)
+  const configured = configuredPublicOrigin(process.env.KIOSK_PUBLIC_ORIGIN)
+  if (kioskHostRole(origin, configured, process.env.KIOSK_APP_URL) !== 'private') throw new ShareError('Not found.', 404)
+  if (!kioskOriginForEditor(origin, configured)) throw new ShareError('Set KIOSK_PUBLIC_ORIGIN to the guest hostname on the UI port to share this board.', 409)
   const id = request.cookies.get('veeam_source_id')?.value
   const source = id ? configStore.getById(id) : undefined
-  if (!source || source.platform !== 'vbr' || !source.password) throw new ShareError('Select a saved VBR connection before sharing.', 400)
-  return source
+  if (source?.platform === 'vbr' && source.password) return source
+  const m365 = selectedM365Source(request)
+  if (m365) return m365
+  throw new ShareError('Choose a VBR or Microsoft 365 data source.')
 }
 export function ownerCookie(request: NextRequest) {
   const owner = request.cookies.get(OWNER_COOKIE)?.value ?? ''
   return validToken(owner) ? owner : null
 }
+function selectedM365Source(request: NextRequest) {
+  const id = request.cookies.get('veeam_vb365_source_id')?.value
+  const source = id ? configStore.getById(id, false) : null
+  return source?.platform === 'vb365' && source.hasCredentials ? source : null
+}
+export function m365SourceInfo(request: NextRequest) {
+  const source = selectedM365Source(request)
+  return source ? { id: source.id, name: source.name?.trim() || source.host } : null
+}
+export function publicationSources(request: NextRequest, primary: VBRSource, input: PublishInput): PublicationSources {
+  if (primary.platform !== 'vbr' && primary.platform !== 'vb365') throw new ShareError('Choose a VBR or Microsoft 365 data source.')
+  const connection = { id: primary.id, binding: sourceBinding(primary), platform: primary.platform }
+  if (!input.board.widgets.some(widget => isM365Source(widget.source))) return connection
+  const m365 = selectedM365Source(request)
+  if (!m365 || input.m365SourceId !== m365.id) throw new ShareError('Confirm the selected Microsoft 365 connection before sharing.')
+  return primary.platform === 'vb365' ? connection : { ...connection, m365: { id: m365.id, binding: sourceBinding(m365) } }
+}
 export function cookieOptions(request: NextRequest, path = '/api/labs/shares', maxAge = 31536000) {
   return { httpOnly: true, secure: isSecureApplicationRequest(request), sameSite: 'strict' as const, path, maxAge }
 }
 export function linkInfo(record: ShareRecord, request: NextRequest): SharedLink {
-  return { id: record.id, name: record.board.name, protected: !!record.password, updatedAt: record.updatedAt, url: `${configuredPublicOrigin(process.env.KIOSK_PUBLIC_ORIGIN) ?? applicationOrigin(request)}/share/kiosk/${record.id}` }
+  const origin = kioskOriginForEditor(applicationOrigin(request), configuredPublicOrigin(process.env.KIOSK_PUBLIC_ORIGIN))
+  if (!origin) throw new ShareError('Configure the guest hostname before sharing.', 409)
+  return { id: record.id, name: record.board.name, protected: !!record.password, updatedAt: record.updatedAt, url: `${origin}/share/kiosk/${record.id}` }
 }
 export async function readBody(request: NextRequest, max = 500000) {
   if (!request.headers.get('content-type')?.startsWith('application/json')) throw new ShareError('Use a JSON request.', 415)

@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextRequest, NextResponse } from 'next/server'
 import { withVbmRead } from '@/lib/server/vbm-read'
 import { VbmRequestError } from '@/lib/vbm-dashboard/load'
@@ -15,6 +15,6 @@ export async function GET(request: NextRequest) {
     const index = await searchCache.read(scope, () => loadVbmSearch(read), request.signal)
     const item = index.items.find(item => item.key === key)
     if (!item) throw new VbmRequestError('This result is no longer available in the selected data source. Search again.', 404)
-    return previewCache.read(`${scope}:${index.fetchedAt}:${key}`, () => loadPreview(read, item, index.fetchedAt), request.signal)
+    return previewCache.read(`${scope}:${index.fetchedAt}:${key}`, () => loadPreview(read, item, index.fetchedAt), request.signal, request.nextUrl.searchParams.get('refresh') === '1')
   })
 }

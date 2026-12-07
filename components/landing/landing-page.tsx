@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useI18n } from "@/components/providers/i18n-provider"
 
@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils"
 import { isTelemetryDisabled, enableTelemetry, disableTelemetry, STORAGE_KEY, TELEMETRY_PREFERENCE_EVENT } from "@/lib/telemetry"
 import { toast } from "sonner"
 import { sourceMessage } from '@/lib/data-sources/presentation'
+import { notifyJobSourceChanged } from '@/lib/job-builder/source-change'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
 
 const platformIcons: Record<PlatformType, React.ReactNode> = {
@@ -68,10 +69,10 @@ const defaultPorts: Record<PlatformType, string> = {
 
 const addPlatforms = (Object.keys(platformInfo) as PlatformType[]).filter(type => type !== 'one')
 
-export function LandingPage() {
+export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
     const { t } = useI18n()
     const { dataSources, addDataSource, removeDataSource, updateDataSource, reloadSources, isLoading, loadError } = useDataSources()
-    const [connectionError, setConnectionError] = useState<string | null>(null)
+    const [connectionErrors, setConnectionErrors] = useState<Record<string, { message: string; needsCredentials: boolean } | undefined>>({})
     const { theme, setTheme } = useTheme()
     const [mounted, setMounted] = useState(false)
     const [telemetryEnabled, setTelemetryEnabled] = useState(true)
@@ -116,6 +117,10 @@ export function LandingPage() {
         error: null
     })
     const [showPassword, setShowPassword] = useState(false)
+    const [authMethod, setAuthMethod] = useState<'password' | 'application'>('password')
+    const authSource = dataSources.find(source => source.id === authState.sourceId)
+    const canChooseMethod = authSource?.type === 'vbr' && authSource.managed !== 'environment'
+    const applicationCredentials = canChooseMethod && authMethod === 'application'
 
     const configuredPlatforms = new Set<PlatformType>(dataSources.map(source => source.type === 'one' ? 'veeam-one' : source.type))
     const firstAvailable = addPlatforms.find(type => !configuredPlatforms.has(type))
@@ -180,13 +185,14 @@ export function LandingPage() {
         setEditDialogOpen(true)
     }
 
-    const openAuthDialog = (sourceId: string) => {
+    const openAuthDialog = (sourceId: string, error: string | null = null) => {
+        setAuthMethod(dataSources.find(source => source.id === sourceId)?.authMethod || 'password')
         setAuthState({
             sourceId,
             username: "",
             password: "",
             loading: false,
-            error: null
+            error
         })
         setShowPassword(false)
         setAuthDialogOpen(true)
@@ -205,28 +211,33 @@ export function LandingPage() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...(!source.managed ? { url: source.url } : {}),
-                    username: authState.username,
-                    password: authState.password
+                    ...(applicationCredentials
+                        ? { method: 'application', clientId: authState.username, clientSecret: authState.password }
+                        : { username: authState.username, password: authState.password })
                 })
             })
 
+            if (source.type === 'vbr') notifyJobSourceChanged()
+            setConnectionErrors(previous => ({ ...previous, [source.id]: undefined }))
             await reloadSources()
             setAuthState(prev => ({ ...prev, username: '', password: '', loading: false }))
             setAuthDialogOpen(false)
         } catch (error) {
+            const message = error instanceof Error ? error.message : "Authentication failed"
+            setConnectionErrors(previous => ({ ...previous, [source.id]: { message, needsCredentials: true } }))
             setAuthState(prev => ({
                 ...prev,
                 loading: false,
-                error: error instanceof Error ? error.message : "Authentication failed"
+                error: message
             }))
         }
     }
 
     const [connecting, setConnecting] = useState<Set<string>>(new Set())
 
-    const handleAutoConnect = async (source: DataSource) => {
+    const handleAutoConnect = async (source: DataSource, individual = true) => {
         setConnecting(prev => new Set(prev).add(source.id))
-        setConnectionError(null)
+        setConnectionErrors(previous => ({ ...previous, [source.id]: undefined }))
         try {
             await applicationRequest(`/api/administration/data-sources/${encodeURIComponent(source.id)}/connect`, {
                 method: "POST",
@@ -234,14 +245,13 @@ export function LandingPage() {
                 body: JSON.stringify({})
             })
 
-            await reloadSources()
+            if (individual) await reloadSources()
             return true
         } catch (error) {
-            if (error instanceof ApplicationRequestError && error.kind === 'response' && error.status === 401 && source.managed !== 'environment') {
-                openAuthDialog(source.id)
-            } else {
-                setConnectionError(error instanceof Error ? error.message : 'The source could not be connected. Please retry.')
-            }
+            const message = error instanceof Error ? error.message : 'The source could not be connected. Please retry.'
+            const needsCredentials = error instanceof ApplicationRequestError && error.kind === 'response' && error.status === 401 && source.managed !== 'environment'
+            setConnectionErrors(previous => ({ ...previous, [source.id]: { message, needsCredentials } }))
+            if (individual && needsCredentials) openAuthDialog(source.id, message)
             return false
         } finally {
             setConnecting(prev => {
@@ -259,7 +269,8 @@ export function LandingPage() {
         const autoConnectable = unauthenticated.filter(ds => ds.hasCredentials)
 
         if (autoConnectable.length > 0) {
-            await Promise.all(autoConnectable.map(ds => handleAutoConnect(ds)))
+            const results = await Promise.all(autoConnectable.map(ds => handleAutoConnect(ds, false)))
+            if (results.some(Boolean)) await reloadSources()
         }
 
         // If we still have unauthenticated ones (or none were auto-connectable), prompt for the first manual one
@@ -378,10 +389,10 @@ export function LandingPage() {
                             )}
                         </div>
 
-                        {(loadError || connectionError) && <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
-                            <p>{sourceMessage(t, loadError || connectionError || '')}</p>
+                        {loadError && <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
+                            <p>{sourceMessage(t, loadError)}</p>
                             <div className="mt-2 flex flex-wrap gap-2">
-                                <Button variant="outline" size="sm" disabled={isLoading} onClick={() => { setConnectionError(null); void reloadSources() }}>{t("Retry")}</Button>
+                                <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void reloadSources()}>{t("Retry")}</Button>
                                 <Button variant="outline" size="sm" onClick={() => {
                                     const url = new URL(window.location.href)
                                     if (url.hostname.endsWith('.trycloudflare.com')) url.protocol = 'https:'
@@ -393,7 +404,9 @@ export function LandingPage() {
                         {/* Scrollable Sources Grid */}
                         <div className="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1">
                             <div className="space-y-3">
-                                {dataSources.map((source) => (
+                                {dataSources.map((source) => {
+                                    const failure = connectionErrors[source.id]
+                                    return (
                                     <div
                                         key={source.id}
                                         className={cn(
@@ -421,7 +434,7 @@ export function LandingPage() {
                                                         <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5 bg-green-500/10 text-green-500 hover:bg-green-500/20 border-green-500/20">{t("Connected")}</Badge>
                                                     ) : (
                                                         <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border-amber-500/20">
-                                                            {t(source.hasCredentials ? "Ready" : "Setup")}
+                                                            {t(failure ? "Failed" : source.hasCredentials ? "Ready" : "Setup")}
                                                         </Badge>
                                                     )}
                                                 </div>
@@ -437,16 +450,20 @@ export function LandingPage() {
                                                         variant="ghost"
                                                         size="sm"
                                                         className="h-7 px-2 text-xs"
-                                                        onClick={() => source.hasCredentials ? handleAutoConnect(source) : openAuthDialog(source.id)}
+                                                        onClick={() => source.hasCredentials && !failure?.needsCredentials ? handleAutoConnect(source) : openAuthDialog(source.id, failure?.message)}
                                                         disabled={connecting.has(source.id) || isLoading || !!loadError}
                                                     >
                                                         {connecting.has(source.id) ? (
                                                             <Loader2 className="h-3 w-3 animate-spin" />
                                                         ) : (
-                                                            t(source.hasCredentials ? "Connect" : "Setup")
+                                                            t(failure ? "Retry" : source.hasCredentials ? "Connect" : "Setup")
                                                         )}
                                                     </Button>
                                                 )}
+                                                {source.type === 'vbr' && source.managed === 'saved' && source.hasCredentials && <Button
+                                                    variant="ghost" size="sm" className="h-7 px-2 text-xs"
+                                                    disabled={connecting.has(source.id) || isLoading}
+                                                    onClick={() => openAuthDialog(source.id)}>{t('Authentication')}</Button>}
                                                 <div className="opacity-0 group-hover:opacity-100 transition-opacity flex">
                                                     <Button
                                                         variant="ghost"
@@ -467,8 +484,13 @@ export function LandingPage() {
                                                 </div>
                                             </div>
                                         </div>
+                                        {!source.isAuthenticated && failure && (
+                                            <p role="alert" className="mt-2 break-words text-sm text-destructive">
+                                                {sourceMessage(t, failure.message)}
+                                            </p>
+                                        )}
                                     </div>
-                                ))}
+                                )})}
 
                                 {/* Empty State - Add Source */}
                                 {dataSources.length === 0 && !isLoading && !loadError && (
@@ -507,6 +529,7 @@ export function LandingPage() {
                                     )}
                                 </Button>
 
+                                {hasViewer&&configuredPlatforms.has('vbr')&&<Button asChild variant="link" className="mt-2 w-full"><a href="/vbr-viewer">{t('Open VBR application viewer')}</a></Button>}
                             </div>
                         )}
                     </div>
@@ -704,16 +727,29 @@ export function LandingPage() {
 
                     <div className="space-y-4 py-4">
                         {authState.error && (
-                            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 flex items-center gap-2 text-destructive text-sm">
+                            <div role="alert" className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 flex items-center gap-2 text-destructive text-sm">
                                 <XCircle className="h-4 w-4" />
                                 {sourceMessage(t, authState.error)}
                             </div>
                         )}
 
+                        {canChooseMethod && <div className="space-y-2">
+                            <Label htmlFor="vbr-authentication">{t('Authentication')}</Label>
+                            <Select value={authMethod} disabled={authState.loading} onValueChange={value => {
+                                setAuthMethod(value === 'application' ? 'application' : 'password')
+                                setAuthState(previous => ({...previous, username:'', password:'', error:null}))
+                                setShowPassword(false)
+                            }}>
+                                <SelectTrigger id="vbr-authentication"><SelectValue /></SelectTrigger>
+                                <SelectContent><SelectItem value="password">{t('Username and password')}</SelectItem>
+                                    <SelectItem value="application">{t('Application credentials')}</SelectItem></SelectContent>
+                            </Select>
+                        </div>}
                         <div className="space-y-2">
-                            <Label>{t("Username")}</Label>
+                            <Label htmlFor="source-identifier">{t(applicationCredentials ? 'Client ID' : 'Username')}</Label>
                             <Input
-                                placeholder={t("domain\\\\username or username")}
+                                id="source-identifier" autoComplete="username" spellCheck={false}
+                                placeholder={applicationCredentials ? undefined : t("domain\\\\username or username")}
                                 value={authState.username}
                                 onChange={(e) => setAuthState(prev => ({ ...prev, username: e.target.value }))}
                                 disabled={authState.loading}
@@ -721,10 +757,11 @@ export function LandingPage() {
                         </div>
 
                         <div className="space-y-2">
-                            <Label>{t("Password")}</Label>
+                            <Label htmlFor="source-credential">{t(applicationCredentials ? 'Client secret' : 'Password')}</Label>
                             <div className="relative">
                                 <Input
                                     type={showPassword ? "text" : "password"}
+                                    id="source-credential" autoComplete="current-password"
                                     value={authState.password}
                                     onChange={(e) => setAuthState(prev => ({ ...prev, password: e.target.value }))}
                                     disabled={authState.loading}

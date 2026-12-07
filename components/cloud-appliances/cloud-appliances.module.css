@@ -1,0 +1,6 @@
+/* Open Backup UI v1.4.0 */
+.stack {display:grid;gap:1rem}
+.setup {scroll-margin-top:5rem}
+.content {padding:1.15rem 1.25rem;display:grid;justify-items:start;gap:1rem}
+.content > div {display:flex;align-items:baseline;gap:.75rem}
+.content span,.content p {color:var(--muted-foreground);font-size:.875rem}

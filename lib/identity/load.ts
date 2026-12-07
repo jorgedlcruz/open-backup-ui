@@ -1,5 +1,6 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
+import { supportsVbrRevision, type VbrRevision } from '../vbr/view-requirements'
 import { roleSchema, userSchema, type Evidence, type Role, type RoleDetail, type RoleRow, type Scope, type Snapshot, type User } from './model'
 
 export class IdentityError extends Error { constructor(message: string, public status = 502) { super(message) } }
@@ -78,12 +79,23 @@ export function scopeSummary(value: unknown, id: string): Scope[] {
     scope('Restore targets', target.entireBackupScope, 'Any location', 'Restricted targets', target.entireBackupScope === true ? 'Any restore location is in scope.' : targets.originalLocation === true ? 'Original location only' : workloads(targets.workloads)),
   ]
 }
-export async function loadRole(read: Read, id: string, sourceKey: string): Promise<RoleDetail> {
+export async function loadRole(read: Read, id: string, sourceKey: string, getRevision?: () => Promise<VbrRevision | undefined>): Promise<RoleDetail> {
   const role: Role = roleSchema.parse(await read(`/api/v1/security/roles/${id}`))
   if (role.id !== id) throw new IdentityError('The source returned a different role.')
-  const [grants, scopes] = await Promise.all([
-    permissions(read, id),
-    role.isBuiltIn === false ? read(`/api/v1/security/roles/${id}/details`).then(value => ({ data: scopeSummary(value, id), complete: true, error: null })).catch(error => { if (error instanceof IdentityError && error.status === 401) throw error; return { data: [], complete: false, error: issue('Custom role scopes', error) } }) : Promise.resolve({ data: [], complete: role.isBuiltIn === true, error: role.isBuiltIn === null ? 'Role kind is unreported; custom scopes were not queried.' : null }),
-  ])
+  async function customScopes(): Promise<Evidence<Scope[]>> {
+    if (role.isBuiltIn !== false) return { data: [], complete: role.isBuiltIn === true, error: role.isBuiltIn === null ? 'Role kind is unreported; custom scopes were not queried.' : null }
+    const revision = await getRevision?.()
+    if (revision && !supportsVbrRevision(revision, '1.3-rev2')) {
+      return { data: [], complete: false, error: 'Custom role scopes require Veeam Backup & Replication 13.1 or later (REST API 1.3-rev2).' }
+    }
+    try {
+      const value = await read(`/api/v1/security/roles/${id}/details`)
+      return { data: scopeSummary(value, id), complete: true, error: null }
+    } catch (error) {
+      if (error instanceof IdentityError && error.status === 401) throw error
+      return { data: [], complete: false, error: issue('Custom role scopes', error) }
+    }
+  }
+  const [grants, scopes] = await Promise.all([permissions(read, id), customScopes()])
   return { role, permissions: grants, scopes, sourceKey }
 }

@@ -1,8 +1,10 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript'),assert=require('node:assert/strict'),{test}=require('node:test')
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,f)
-const {readObjectRestorePointWindow:window,readObjectRestorePoints,restorePointCacheMs}=require('../lib/restore-points/cached-collection.ts')
+const {readObjectRestorePointWindow:window,readObjectRestorePoints}=require('../lib/restore-points/cached-collection.ts')
+const {cacheRefreshMs}=require('../lib/server/cache-settings.ts')
 const {scopedRecoveryCache}=require('../lib/recovery/catalog-cache.ts')
+const {cacheSettingsStore}=require('../lib/server/cache-settings.ts')
 const id=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0')
 const makeRows=(count,start=0)=>Array.from({length:count},(_,i)=>({id:id(start+i+1000),backupId:id(1),creationTime:new Date(Date.UTC(2026,10,10,0,0,-i)).toISOString(),allowedOperations:['StartEntireVmRestore']}))
 function api(count){
@@ -16,6 +18,25 @@ function api(count){
   }
   return state
 }
+test('changing the interval adjusts existing recovery catalog and restore-point entries',async t=>{
+  let minutes=30, now=Date.now(), loads=0
+  t.mock.method(cacheSettingsStore,'read',()=>({refreshMinutes:minutes}))
+  t.mock.method(Date,'now',()=>now)
+  const points=api(1)
+  const catalog=scopedRecoveryCache(4)
+  async function visit(){
+    await catalog('source/operator',async()=>{loads++;return {complete:true}})
+    await window(points.read,'adjustable-cache','vm')
+  }
+  await visit()
+  minutes=60
+  now+=35*60000
+  await visit()
+  assert.deepEqual([loads,points.calls.length],[1,1])
+  minutes=30
+  await visit()
+  assert.deepEqual([loads,points.calls.length],[2,2])
+})
 test('first calendar reads 200, extensions coalesce and a reopened calendar retains its loaded depth',async()=>{
   const a=api(653),get=opts=>window(a.read,'window-extensions','vm',opts)
   const first=await get()
@@ -54,7 +75,7 @@ test('30-minute expiry refreshes the retained depth atomically and failed refres
   try{
     const get=options=>window(a.read,'expiry-refresh','vm',options)
     const before=await get({pointLimit:400});assert.equal(a.calls.length,2)
-    now+=restorePointCacheMs-1;await get();assert.equal(a.calls.length,2)
+    now+=cacheRefreshMs()-1;await get();assert.equal(a.calls.length,2)
     a.rows=makeRows(353,5000);now+=2
     const refreshed=await get();assert.equal(refreshed.pointLimit,400);assert.equal(refreshed.data[0].id,a.rows[0].id);assert.equal(a.calls.length,4)
     assert.notEqual(before.pointsFetchedAt,refreshed.pointsFetchedAt)
@@ -77,15 +98,15 @@ test('authorization failures evict the caller scope and foreign backup rows fail
   a.failure=null
   await assert.rejects(window(a.read,'foreign-backup','vm',{backupId:id(999)}),/outside the selected backup/)
 })
-test('workload catalogs cache complete and verified partial results for 30 minutes and refresh explicitly',async()=>{
+test('workload catalogs reuse complete and verified partial results for the configured interval and refresh explicitly',async()=>{
   const cache=scopedRecoveryCache(5,value=>({...value,complete:false,stale:true})),originalNow=Date.now
   let now=originalNow(),calls=0,mode='partial'
   Date.now=()=>now
   const read=async()=>{calls++;if(mode==='fail')throw Error('offline');if(mode==='deny')throw Object.assign(Error('denied'),{status:401});return {complete:mode!=='partial',data:[mode]}}
   try{
     const first=await cache('source/operator',read);assert.equal(first.complete,false)
-    now+=29*60_000;assert.deepEqual(await cache('source/operator',read),first);assert.equal(calls,1)
-    mode='complete';now+=60_001
+    now+=cacheRefreshMs()-1;assert.deepEqual(await cache('source/operator',read),first);assert.equal(calls,1)
+    mode='complete';now+=1
     await cache('source/operator',read);assert.equal(calls,2)
     mode='fail';assert.equal((await cache('source/operator',read,true)).stale,true)
     mode='deny';await assert.rejects(cache('source/operator',read,true),e=>e.status===401)

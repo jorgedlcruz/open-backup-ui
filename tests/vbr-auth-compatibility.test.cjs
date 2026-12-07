@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {test}=require('node:test')
@@ -21,11 +21,13 @@ const binding=load('../lib/server/vbr-browser-token.ts',{'../utils/cookie-manage
 const fakeResponse=()=>Response.json({access_token:'fixture',expires_in:1000})
 
 test('saved VBR sources acquire and renew one token using the common v13 revision',async()=>{
-  const source={username:'user',password:'example',port:9419,platform:'vbr',host:'fixture.invalid',protocol:'https'}
+  const source={id:'a',username:'user',password:'example',port:9419,platform:'vbr',host:'fixture.invalid',protocol:'https'}
   const calls=[]
   const {tokenManager}=load('../lib/server/token-manager.ts',{
     './config-store':{configStore:{getById:()=>source}},
+    './read-cache-scope':load('../lib/server/read-cache-scope.ts',{'node:crypto':require('node:crypto')},{}),
     '../vbr/version-response':revision,
+    './application-grant':load('../lib/server/application-grant.ts',{}, {Buffer}),
   },{global:{},process:{env:{}},fetch:async(url,init)=>{calls.push({url,init});return fakeResponse()}})
   assert.equal(await tokenManager.getToken('a'),'fixture')
   assert.equal(await tokenManager.getToken('a'),'fixture')

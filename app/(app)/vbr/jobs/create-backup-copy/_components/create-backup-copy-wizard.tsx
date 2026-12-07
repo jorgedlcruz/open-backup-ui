@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { enumLabel } from '@/lib/i18n/presentation'

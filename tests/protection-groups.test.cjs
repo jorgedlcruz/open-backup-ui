@@ -1,10 +1,10 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
 }).outputText, filename);
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const { groupSchema, entitySchema, discoverySchema, buildGroups, discoveryGroup, entityIssues, groupIssues, matchesEntity, matchesGroup, groupPage, scheduleText, defaultGroupFilters: defaults } = require('../lib/protection-groups/model.ts');
+const { groupSchema, entitySchema, buildGroups, discoveryGroup, entityIssues, groupIssues, matchesEntity, matchesGroup, groupPage, scheduleText, defaultGroupFilters: defaults } = require('../lib/protection-groups/model.ts');
 const { loadProtectionInventory } = require('../lib/protection-groups/load.ts');
 const { TopologyRequestError } = require('../lib/topology/load.ts');
 const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;

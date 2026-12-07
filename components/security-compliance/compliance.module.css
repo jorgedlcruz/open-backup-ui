@@ -1,0 +1,60 @@
+/* Open Backup UI v1.4.0 */
+.scanMeta, .buttons, .filters, .checkLink, .checkbox, .receipt, .receipt a, .scanMeta a {display:flex;align-items:center;gap:.55rem}
+.scanMeta, .filters, .buttons {flex-wrap:wrap}
+.scanMeta {gap:1.5rem;margin:0 0 1.25rem;color:var(--muted-foreground)}
+.scanMeta span {display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.scanMeta a,.receipt a,.checkLink:hover {color:var(--ops-accent)}
+.scanMeta strong,.checkLink {color:var(--foreground);font-weight:550}
+.checkLink {justify-content:space-between;gap:1rem;white-space:normal}
+.checkLink svg,.status i {flex-shrink:0}
+.filters {padding:.75rem 1.25rem;gap:.85rem;border-bottom:1px solid var(--border)}
+.filters label {display:flex;align-items:center;gap:.45rem;color:var(--muted-foreground)}
+.filters .search {flex:1;min-width:13rem}
+.filters input,.filters select,.form input:not([type="checkbox"]),.form select,.form textarea {width:100%;border:1px solid var(--border);background:var(--card);border-radius:.4rem;padding:.4rem .6rem;color:var(--foreground);font:inherit}
+.status {display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap}
+.status i {width:.48rem;height:.48rem;border-radius:50%;background:var(--muted-foreground)}
+.status[data-status="OK"] i {background:var(--status-success,#34bd89)}
+.status[data-status="Violation"] i {background:var(--status-warning,#edb458)}
+.status[data-status="Analyzing"] i {background:var(--ops-accent)}
+.form {display:grid;gap:1rem;padding:1.25rem}
+.form p{line-height:1.6}
+.facts {display:flex;flex-wrap:wrap;gap:1.5rem;overflow-wrap:anywhere}
+.facts dt {color:var(--muted-foreground);font-size:.85em;margin-bottom:.25rem}
+.checkActions {padding-top:1rem;border-top:1px solid var(--border)}
+.review,.receipt {margin-bottom:1rem}
+.receipt {flex-wrap:wrap}
+.form fieldset,.form label:not(.checkbox) {display:grid;gap:.55rem;max-width:38rem}
+.form fieldset {gap:1rem}
+.form textarea {min-height:4rem}
+.form input[type="time"] {max-width:9rem}
+.finding {display:grid;gap:1rem;min-width:0}
+.resultFacts {padding:0 1.3rem 1.1rem}
+.findingNote {flex:1 1 17rem;min-width:0}
+.findingNote dd {white-space:pre-wrap}
+.scanLink {display:inline-flex;align-items:center;gap:.25rem;color:var(--ops-accent)}
+.scanLink:hover,.scanLink:focus-visible {text-decoration:underline;text-underline-offset:.17em}
+.chevronOpen {transform:rotate(180deg)}
+.inlineFix {color:var(--ops-accent);border-color:var(--ops-accent)}
+.controlBody {display:grid;gap:.7rem;justify-items:start;margin-top:.65rem}
+.controlBody a {color:var(--ops-accent)}
+.guidanceCell {white-space:normal}
+.mobileGroup {display:none}
+.rowGuidance {display:grid;gap:1rem;padding:.65rem .8rem .8rem;border-inline-start:2px solid var(--ops-accent);white-space:normal}
+.rowGuidance .checkActions {gap:.75rem}
+.checkNote {overflow-wrap:anywhere;color:var(--muted-foreground)}
+.checkNote strong {color:var(--foreground);margin-inline-end:.35rem}
+.settingsReview {padding:1rem 1.25rem;border:1px solid var(--border);border-radius:.65rem;background:var(--card);white-space:normal}
+.settingsReview form,.passwordField {display:grid;gap:.75rem}
+.settingsReview form {justify-items:start}
+.settingsReview h3 {font-weight:650}
+.settingsReview ul {list-style:disc;padding-inline-start:1.35rem}
+.passwordField {min-width:min(20rem,100%);max-width:100%}
+.settingsReview select {max-width:100%;min-height:2.25rem;padding:.35rem .6rem;border:1px solid var(--border);border-radius:.4rem;background:var(--card);color:var(--foreground);font:inherit}
+.settingsReview [role="alert"] {margin-top:.65rem;color:var(--destructive)}
+@media(max-width:640px){
+  .rowGuidance {padding:.5rem}.settingsReview {padding:.75rem}
+  .groupColumn {display:none}
+  .mobileGroup {display:block;margin-top:.35rem;color:var(--muted-foreground);line-height:1.4}
+  .checkTable th,.checkTable td,.checkTable th:first-child,.checkTable td:first-child {padding-inline:.55rem}
+  .checkTable .checkLink {gap:.35rem}.checkTable .status {white-space:normal}
+}

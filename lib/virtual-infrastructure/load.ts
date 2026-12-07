@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 import type { VbrInventoryReader, VbrReader, VbrRevision } from '../server/vbr-read'
 import { readOperationsCollection } from '../operations/load'

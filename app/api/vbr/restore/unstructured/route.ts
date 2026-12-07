@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import {z} from 'zod'
 import {unstructuredReceipts} from '@/lib/server/unstructured-receipts'
 import {unstructuredKinds} from '@/lib/recovery/unstructured-catalog'
@@ -35,5 +35,5 @@ export async function POST(request:NextRequest){
     if(input.data.action==='start')await ctx.send('/api/v1/serverInfo')
     const access={...ctx,secret:ENCRYPTION_KEY,privateSend:ctx.getExplorer().send}
     return {sourceKey:ctx.sourceKey,...await unstructuredAction(access,input.data)}
-  },{backgroundExplorerStart:raw?.action==='start'})
+  },{backgroundExplorerStart:raw?.action==='start',minimumRevision:raw?.action==='start'?'1.3-rev1':undefined})
 }

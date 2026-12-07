@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 // Older browser tabs may still submit to this retired endpoint.
 export function POST() {
   return Response.json({

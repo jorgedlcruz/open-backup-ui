@@ -1,7 +1,10 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  // Preserve the listening origin on internal rewrites. Normalizing loopback
+  // addresses to localhost makes a same-server rewrite appear external.
+  skipMiddlewareUrlNormalize: true,
   outputFileTracingIncludes: {
     '/api/vbm/recovery': ['lib/vbm-recovery/read-msg-body.cjs','node_modules/@kenjiuno/msgreader/**/*','node_modules/@kenjiuno/decompressrtf/**/*','node_modules/iconv-lite/**/*','node_modules/safer-buffer/**/*'],
   },

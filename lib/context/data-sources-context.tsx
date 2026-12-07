@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react"
 import { clientSources, loadClientSources } from '../data-sources/client'
@@ -25,6 +25,7 @@ export interface DataSource {
     url: string
     isAuthenticated: boolean
     hasCredentials?: boolean
+    authMethod?: 'password' | 'application'
     managed?: 'saved' | 'environment'
     lastAuthenticated?: string
 }

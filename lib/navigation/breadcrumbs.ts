@@ -1,11 +1,17 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { lenses } from '../lens/navigation'
+import { pluginPlatforms } from '../inventory-catalog/platforms'
 import { recoverySessionReference } from '../vbm-recovery/presentation'
 
 export const navigationLabels: Record<string,string> = {
+  '/overview':'Overview', '/overview/workloads':'Workloads', '/overview/history':'Backup activity',
+  '/overview/kiosk-builder':'Kiosk Builder',
   '/vbr/activity':'Sessions',
+  '/vbr/security-compliance':'Security & Compliance',
+  '/vbr/jobs/cloud-policies':'Cloud Policies',
+  '/vbr/inventory':'Inventory', '/vbr/inventory/active-directory':'Active Directory',
   '/vbr/recovery-center':'Recovery Center',
-  '/settings':'Settings', '/settings/updates':'Updates',
+  '/settings':'Settings', '/settings/updates':'Updates', '/settings/cache':'Data cache',
   '/vbr/lens':'Protection Lens', '/vbr/topology':'Protection Topology', '/vbr/threat-center':'Ransomware Detection',
   '/vbr/jobs':'Jobs & Policies', '/vbr/jobs/profiles':'Policy Profiles', '/vbr/policies':'Policy Profiles', '/vbr/protected-data':'Protected Data',
   '/vbr/inventory/virtual':'Virtual Infrastructure', '/vbr/inventory/protection-groups':'Physical and Cloud',
@@ -16,14 +22,15 @@ export const navigationLabels: Record<string,string> = {
   '/analytics/threat-center':'Threat Center', '/analytics/alarms':'Alarms Overview', '/analytics/dashboards':'Dashboards',
   '/analytics/reports':'Report Catalog', '/analytics/saved-reports':'Saved Reports',
   '/settings/licensing':'Licensing', '/settings/data-sources':'Data Sources', '/settings/branding':'Branding',
-  '/settings/ai-settings':'AI Integrations', '/settings/telemetry':'Telemetry',
-  '/settings/identity/users':'Users', '/settings/identity/roles':'Roles',
+  '/settings/ai-settings':'AI Integrations', '/settings/mcp':'MCP', '/settings/telemetry':'Telemetry',
+  '/settings/identity/users':'Users', '/settings/identity/roles':'Roles', '/settings/identity/applications':'Applications',
   '/vro':'Recovery Plans', '/k10':'Overview',
 }
 export type Breadcrumb = { label:string; href?:string; reference?:string }
 type Section = 'vbr'|'vbm'|'analytics'|'administration'|'vro'|'k10'
 const defaults:Record<Section,string>={vbr:'Veeam Backup & Replication',vbm:'Veeam Backup for Microsoft 365',analytics:'Veeam ONE',administration:'Administration',vro:'Veeam Recovery Orchestrator',k10:'Kasten K10'}
 const detailLabels:Record<string,string>={
+  '/vbr/security-compliance':'Security check', '/vbr/inventory/active-directory':'Forest details',
   '/vbr/activity':'Session Investigation',
   '/vbr/recovery-center':'Recovery session',
   '/vbr/jobs':'Job Investigation','/vbr/protected-data':'Restore Points',
@@ -35,6 +42,8 @@ const detailLabels:Record<string,string>={
 
 export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<Section,string>>={}):Breadcrumb[] {
   const path=pathname.replace(/\/$/,'') || '/'
+  if(path==='/overview' || path==='/overview/kiosk-builder')return [{label:'Protection Pulse'},{label:navigationLabels[path]}]
+  if(path==='/overview/workloads' || path==='/overview/history')return [{label:'Protection Pulse'},{label:'Overview',href:'/overview'},{label:navigationLabels[path]}]
   if(path==='/settings')return [{label:'Settings'}]
   if(path.startsWith('/settings/')){
     const label=navigationLabels[path]
@@ -49,10 +58,27 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
   const parent=(href:string)=>({label:navigationLabels[href],href})
   const lens=lenses.find(item=>item.href===path)
   if(lens)return [...trail,parent('/vbr/lens'),{label:lens.title}]
+  if(path==='/vbr/lens/deployment/bottlenecks')return [...trail,parent('/vbr/lens'),{label:'Deployment insights',href:'/vbr/lens/deployment'},{label:'Bottleneck sessions'}]
   if(path.startsWith('/vbr/workloads/'))return [...trail,parent('/vbr/protected-data'),{label:'Workload Inspection'}]
   if(path.startsWith('/vbr/sessions/'))return [...trail,parent('/vbr/jobs'),{label:'Session Investigation'}]
   if(path==='/vbr/activity/preparing')return [...trail,parent('/vbr/activity'),{label:'Start restore'}]
-  if(path==='/vbr/inventory/entra/add')return [...trail,{label:'Inventory'},parent('/vbr/inventory/entra'),{label:'Add tenant'}]
+  if(path==='/vbr/inventory/entra/add')return [...trail,parent('/vbr/inventory'),parent('/vbr/inventory/entra'),{label:'Add tenant'}]
+  if(path==='/vbr/inventory/active-directory/add')return [...trail,parent('/vbr/inventory'),parent('/vbr/inventory/active-directory'),{label:'Add forest'}]
+  if(path==='/vbr/jobs/cloud-policies' || path.startsWith('/vbr/jobs/cloud-policies/')) {
+    const list='/vbr/jobs/cloud-policies'
+    return path===list ? [...trail,parent('/vbr/jobs'),{label:navigationLabels[list]}]
+      : [...trail,parent('/vbr/jobs'),parent(list),{label:path===list+'/new' ? 'New policy' : 'Policy details'}]
+  }
+  if(path.startsWith('/vbr/inventory/register/'))return [...trail,parent('/vbr/inventory'),{label:'Configure inventory source'}]
+  if(path.startsWith('/vbr/inventory/platforms/') || path.startsWith('/vbr/inventory/providers/')) {
+    const [, , , section, key, action] = path.split('/')
+    const label = pluginPlatforms.find(item => item.key === key)?.name ?? 'Platform inventory'
+    const items = [...trail, parent('/vbr/inventory')]
+    if(section === 'providers' && action === 'setup') {
+      return [...items, {label, href:'/vbr/inventory/providers/'+key}, {label:'Appliance setup'}]
+    }
+    return [...items, {label}]
+  }
   if(path==='/vbr/recovery-center/preparing')return [...trail,parent('/vbr/recovery-center'),{label:'Start restore'}]
   if(path.startsWith('/vbr/recovery-center/batches/'))return [...trail,parent('/vbr/recovery-center'),{label:'VM recovery group'}]
   if(path==='/vbr/jobs/profiles' || path==='/vbr/policies')return [...trail,parent('/vbr/jobs'),{label:navigationLabels['/vbr/jobs/profiles']}]
@@ -68,7 +94,7 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
     return reference ? [...trail,parent(route),{label:'Recovery session',reference}] : []
   }
   if(route.includes('/infrastructure/'))trail.push({label:'Backup Infrastructure'})
-  if(route.includes('/inventory/'))trail.push({label:'Inventory'})
+  if(route.includes('/inventory/'))trail.push(parent('/vbr/inventory'))
   if(route.includes('/identity/'))trail.push({label:'Identity'})
   trail.push({label:navigationLabels[route],...(path!==route ? {href:route}:{})})
   if(path!==route)trail.push({label:detailLabels[route] || 'Details'})

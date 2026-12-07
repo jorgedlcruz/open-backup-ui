@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import {z} from 'zod'
 import {randomUUID} from 'node:crypto'
 import type {VbrReader} from '../server/vbr-read'
@@ -13,7 +13,8 @@ import {unstructuredCatalog,unstructuredPointWindow,invalidateUnstructuredPointB
 import {applicationAccess,publicBackupObjects,readNativeBackupIndex,supportedApplications,verifiedBackupObjects,type NativeBackupIndex} from './application-eligibility'
 import {collect} from './options'
 import {TopologyRequestError} from '../topology/load'
-import {scopedRecoveryCache,recoveryCatalogCacheMs,isAbortedRead} from './catalog-cache'
+import {scopedRecoveryCache,isAbortedRead} from './catalog-cache'
+import {cacheRefreshMs} from '../server/cache-settings'
 
 const backup=z.object({id:z.string().uuid(),name:z.string().nullish(),platformName:z.string().nullish(),objectsCount:z.number().int().nonnegative().nullish()})
 const nativeKinds:Record<string,RecoveryKind>={InstantRecoveryToVi:'instant-vm',InstantRecoveryToHv:'instant-vm',
@@ -136,19 +137,20 @@ const staleCatalog=(catalog:Catalog):Catalog=>({...catalog,complete:false,notice
 const cachedCatalog=scopedRecoveryCache<Catalog>(32,staleCatalog)
 const cachedStorage=scopedRecoveryCache<Catalog>(32,staleCatalog)
 type PointRefresh={objectId:string;backupId?:string;pointLimit:number;kind:PickerScope}
-const visitedPoints=new Map<string,{identity:string;request:PointRefresh;expires:number}>()
+const visitedPoints=new Map<string,{identity:string;request:PointRefresh;visitedAt:number}>()
 function rememberPoints(identity:string,request:PointRefresh){
   const key=JSON.stringify([identity,request.objectId,request.backupId||''])
   const old=visitedPoints.get(key)
   visitedPoints.delete(key)
-  visitedPoints.set(key,{identity,request:{...request,pointLimit:Math.max(request.pointLimit,old?.request.pointLimit||0)},expires:Date.now()+recoveryCatalogCacheMs*2})
+  visitedPoints.set(key,{identity,request:{...request,pointLimit:Math.max(request.pointLimit,old?.request.pointLimit||0)},visitedAt:Date.now()})
   while(visitedPoints.size>128)visitedPoints.delete(visitedPoints.keys().next().value!)
 }
 function forgetPoints(identity:string){for(const [key,entry] of visitedPoints)if(entry.identity===identity)visitedPoints.delete(key)}
 function pointRefreshes(identity:string,catalog:Catalog){
   const requests:PointRefresh[]=[]
+  const oldestVisit=Date.now()-cacheRefreshMs()*2
   for(const [key,entry] of visitedPoints){
-    if(entry.expires<Date.now()){visitedPoints.delete(key);continue}
+    if(entry.visitedAt<oldestVisit){visitedPoints.delete(key);continue}
     if(entry.identity!==identity)continue
     const request=entry.request,kinds=scopeKinds(request.kind)
     if(catalog.objects.some(o=>o.objectId===request.objectId&&o.copies.some(c=>(!request.backupId||c.backupId===request.backupId)&&c.kinds.some(k=>kinds.includes(k)))))requests.push(request)

@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
@@ -66,6 +65,14 @@ function fixture(t, stored=[], env={}) {
   return {
     file, session, calls, store:read('lib/server/config-store.ts').configStore,
     tokenManager:read('lib/server/token-manager.ts').tokenManager,
+    bind(pathname,method='GET') {
+      const headers=new Headers({authorization:'Bearer previous-user',cookie:Array.from(session,([name,value])=>name+'='+value).join('; ')})
+      const result=read('lib/server/vbr-application-request.ts').bindVbrApplication({nextUrl:{pathname},cookies:jar,method},headers)
+      return {headers,status:result?.status}
+    },
+    legacyConnection(options) {
+      return read('lib/server/vbr-proxy-connection.ts').vbrProxyConnection({headers:new Headers({authorization:'Bearer previous-user'}),cookies:jar},options)
+    },
     cachedSources:rows=>read('lib/data-sources/client.ts').clientSources(rows,true),
     catalog:async()=>JSON.parse(JSON.stringify(await sources.sourcesForClient())),
     mutate:(action,body,id)=>sources.mutateSource(request(body),action,id),
@@ -73,6 +80,88 @@ function fixture(t, stored=[], env={}) {
     sessions:async()=>(await read('app/api/auth/session/route.ts').GET()).json(),
   }
 }
+
+test('application-backed VBR requests discard earlier user sessions, bind retries and preserve other platforms', async t=>{
+  const h=fixture(t,[primary,other])
+  const app={...primary,authMethod:'application',username:'test-app-id',password:'test-app-secret'}
+  await h.store.save(app)
+  const selection=h.store.getVbrApplicationSelection()
+  h.session.set('veeam_source_id',primary.id)
+  h.session.set('veeam_vbr_token','stale')
+  h.session.set('veeam_vbr_token.1','chunk')
+  h.session.set('veeam_vbr_token_url','https://previous.test')
+  h.session.set('obui-vbr-registration-operator','previous-grant')
+  h.session.set('veeam_vb365_token','m365-session')
+  const read=h.bind('/api/veeam/jobs')
+  assert.equal(read.status,undefined)
+  assert.equal(read.headers.get('authorization'),null)
+  const legacy=await h.legacyConnection()
+  assert.equal(legacy.baseUrl,endpoint(primary))
+  assert.equal(legacy.authorization,'Bearer test-token')
+  assert.equal(read.headers.get('cookie'),'veeam_vb365_token=m365-session; veeam_source_id='+encodeURIComponent(selection.selector)+'; veeam_vbr_token_url='+encodeURIComponent(endpoint(primary)))
+  assert.equal(h.bind('/api/vbr/restore/files','POST').status,403)
+  assert.equal(h.bind('/api/veeam/jobs','POST').status,403)
+  for(const path of ['/api/vbm/licensing','/api/veeam-one/alarms','/api/data-sources','/api/console/recovery']) {
+    const otherSource=h.bind(path,'POST')
+    assert.equal(otherSource.status,undefined)
+    assert.equal(otherSource.headers.get('authorization'),'Bearer previous-user')
+  }
+  h.session.delete('veeam_source_id')
+  assert.equal(h.bind('/api/veeam/auth','POST').status,401)
+  assert.equal((await h.legacyConnection()).authorization,null)
+  assert.equal((await h.sessions()).vbr.authenticated,false)
+  assert.equal(h.store.getById(selection.selector).username,app.username)
+  await h.tokenManager.getToken(selection.selector)
+  const count=h.calls.length
+  await h.store.save({...primary,password:'replacement'})
+  assert.equal(h.store.getById(selection.selector),null)
+  assert.equal(await h.tokenManager.refreshToken(selection.selector),null)
+  assert.equal(h.calls.length,count)
+  assert.equal(h.tokenManager.remember(primary.id,'old-app-token',600,app),false)
+  assert.equal(h.tokenManager.peek(primary.id),null)
+})
+
+test('legacy proxies bind password tokens and retries to the active VBR, and accept header clients at the configured origin', async t=>{
+  const h=fixture(t,[primary,other])
+  await h.store.save({...primary,password:'fixture-password'})
+  h.session.set('veeam_source_id',primary.id)
+  h.session.set('veeam_vbr_token_url',endpoint(secondary))
+  const managed=await h.legacyConnection({useSavedToken:true})
+  assert.equal(managed.baseUrl,endpoint(primary))
+  assert.equal(managed.authorization,'Bearer test-token')
+  assert.equal((await h.legacyConnection()).authorization,null)
+  assert.equal(await managed.refresh(),'test-token')
+  assert.ok(h.calls.every(url=>new URL(url).origin===endpoint(primary)))
+
+  const before=h.calls.length
+  h.session.set('veeam_source_id',other.id)
+  assert.equal((await h.legacyConnection({useSavedToken:true})).token,null)
+  h.session.set('veeam_source_id','unknown-source')
+  assert.equal((await h.legacyConnection({useSavedToken:true})).token,null)
+  await h.store.save({...primary,authMethod:'application',username:'fixture-client',password:'fixture-secret'})
+  assert.equal(await managed.refresh(),null)
+  assert.equal(h.calls.length,before)
+
+  const env=fixture(t,[],{VEEAM_API_URL:'https://configured.test'})
+  const header=await env.legacyConnection()
+  assert.equal(header.baseUrl,'https://configured.test')
+  assert.equal(header.authorization,'Bearer previous-user')
+  assert.equal(header.refresh,null)
+  env.session.set('veeam_vbr_token_url',endpoint(secondary))
+  assert.equal((await env.legacyConnection()).authorization,null)
+})
+
+test('an application selected for an environment endpoint supersedes its previous environment password',async t=>{
+  const h=fixture(t,[primary],{VEEAM_API_URL:endpoint(primary),VEEAM_USERNAME:'operator',VEEAM_PASSWORD:'fixture-password'})
+  assert.equal(h.store.getById('env-vbr').username,'operator')
+  await h.store.save({...primary,authMethod:'application',username:'fixture-client',password:'fixture-secret'})
+  assert.equal(h.store.getById('env-vbr'),null)
+  assert.equal(await h.tokenManager.getToken('env-vbr'),null)
+  assert.equal(h.calls.length,0)
+  assert.equal((await h.signIn({url:endpoint(primary),username:'operator',password:'next-password'})).status,200)
+  assert.equal(h.store.getVbrApplicationSelection(),null)
+  assert.equal(h.store.getById(primary.id).username,'operator')
+})
 
 test('Settings and Connect share a single VBR slot, and a reconnect preserves its saved identity',async t=>{
   const h=fixture(t)

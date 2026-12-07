@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 export const vbrRevisions = ['1.3-rev3', '1.3-rev2', '1.3-rev1', '1.3-rev0'] as const
 // VBR's public token endpoint supports this header throughout the v13 family.
 export const vbrLoginRevision = '1.3-rev0'

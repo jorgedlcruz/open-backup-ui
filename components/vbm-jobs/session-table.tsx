@@ -1,11 +1,12 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useVbmPresentation } from '@/components/vbm-jobs/presentation'
 
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterGroup } from '@/components/operations/filter-facet'
 import { FilterFields,GridColumnFields,GridViewMenu } from '@/components/operations/filter-fields'
+import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 import { SortableGrid } from '@/components/ui/sortable-grid'
 import { useState } from 'react'
@@ -34,7 +35,7 @@ export function SessionTable({data,onInspect}:{data:JobsSnapshot;onInspect:(sess
   const rows=matched.filter(row=>!retryOnly || (row.retryCount ?? 0)>0 || row.jobWillBeRetried===true).sort((a,b)=>order==='status' ? status(a.status).localeCompare(status(b.status)) || a.id.localeCompare(b.id):((time(a.creationTime) ?? -Infinity)-(time(b.creationTime) ?? -Infinity))*(order==='oldest' ? 1:-1) || a.id.localeCompare(b.id))
   const current=Math.min(page,Math.max(0,Math.ceil(rows.length/10)-1))
   return <Panel title={t("Session history")} subtitle={t("{window} · backup and copy sessions, including running and stopped outcomes.", {window: localWindow(data.window)})} action={<Export rows={rows.map(row=>({...row,jobName:lookup(data.jobs.data,row.jobId),duration:duration(row)}))} name={`microsoft365-${data.jobId || 'jobs'}-sessions`}/>}>
-    <FilterWorkspace label={t("Session history filters")} search={<><SearchBox label={t("Search session IDs or messages")} value={query} onChange={value=>{setQuery(value);setPage(0)}}/></>} onClear={()=>{setQuery('');setStatuses([]);setTypes([]);setRetryOnly(false);setPage(0)}} filters={<FilterFields><FilterGroup title={t("Retry evidence")}><label><input type="checkbox" checked={retryOnly} onChange={event=>{setRetryOnly(event.target.checked);setPage(0)}}/>{t("Retried / retry pending ({count})",{count:formatNumber(data.sessions.data.filter(row=>(row.retryCount ?? 0)>0 || row.jobWillBeRetried).length)})}</label></FilterGroup>
+    <FilterWorkspace label={t("Session history filters")} activeCount={activeGridFilters({query,statuses,types,retryOnly})} search={<><SearchBox label={t("Search session IDs or messages")} value={query} onChange={value=>{setQuery(value);setPage(0)}}/></>} onClear={()=>{setQuery('');setStatuses([]);setTypes([]);setRetryOnly(false);setPage(0)}} filters={<FilterFields><FilterGroup title={t("Retry evidence")} count={Number(retryOnly)}><label><input type="checkbox" checked={retryOnly} onChange={event=>{setRetryOnly(event.target.checked);setPage(0)}}/>{t("Retried / retry pending ({count})",{count:formatNumber(data.sessions.data.filter(row=>(row.retryCount ?? 0)>0 || row.jobWillBeRetried).length)})}</label></FilterGroup>
 <MultiFilter defaultOpen label={t("Status")} options={[...new Set(data.sessions.data.map(row=>status(row.status)))].sort().map(value=>({id:value,name:localLabel(value),count:data.sessions.data.filter(row=>status(row.status)===value).length}))} selected={statuses} onChange={values=>{setStatuses(values);setPage(0)}}/>
 <MultiFilter label={t("Type")} options={[...new Set(data.sessions.data.map(row=>row.jobType || 'Not reported'))].sort().map(value=>({id:value,name:localLabel(value),count:data.sessions.data.filter(row=>(row.jobType || 'Not reported')===value).length}))} selected={types} onChange={values=>{setTypes(values);setPage(0)}}/></FilterFields>} actions={<><GridViewMenu><label><Trans>{"Sort"}</Trans><select aria-label={t("Session sort")} value={order} onChange={event=>{setOrder(event.target.value);setPage(0)}}><option value="newest"><Trans>{"Newest first"}</Trans></option><option value="oldest"><Trans>{"Oldest first"}</Trans></option><option value="status"><Trans>{"Status"}</Trans></option></select></label>
 <GridColumnFields columns={columns} visible={visible} onChange={setVisible}/></GridViewMenu></>}>

@@ -1,12 +1,13 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { CATALOG_BUSY, configStore, SINGLE_VBR_CONFLICT, type VBRSource } from './config-store'
 import { tokenManager } from './token-manager'
+import { applicationGrant } from './application-grant'
 import { getChunkedCookie, setChunkedCookie, deleteChunkedCookie } from '../utils/cookie-manager'
 import { connectInput, editInput, endpoint, normalizePlatform, sessionKeys, sourceId, sourceInput, unchecked, type Source, type Row, type Platform } from '../data-sources/model'
-import { probe } from '../data-sources/probe'
+import { probe, transportDiagnostic } from '../data-sources/probe'
 import { vbrLoginRevision } from '../vbr/version-response'
 import { ConnectionChecks } from '../data-sources/connection-summary'
 import { readCacheScope } from './read-cache-scope'
@@ -38,6 +39,7 @@ export function catalog(jar:Jar, strict=false):Source[] {
   return all.map(source=>{
     const type=normalizePlatform(source.platform),url=sourceUrl(source)
     const row:Source={id:source.id,type,name:source.name || url,url,username:source.username || '',hasCredentials:!!source.hasCredentials || !!source.password,managed:source.id.startsWith('env-') ? 'environment':'saved',selected:false}
+    if (type === 'vbr') row.authMethod = source.authMethod || 'password'
     row.selected=selected(row,jar); return row
   })
 }
@@ -53,7 +55,7 @@ function resolve(id:string) {
 }
 function transportSignal(request:NextRequest) { return AbortSignal.any([request.signal,AbortSignal.timeout(15000)]) }
 function sameConnection(a:VBRSource,b:VBRSource) {
-  return a.platform===b.platform && a.host===b.host && a.port===b.port && a.protocol===b.protocol && a.username===b.username && a.password===b.password
+  return a.platform===b.platform && a.host===b.host && a.port===b.port && a.protocol===b.protocol && a.username===b.username && a.password===b.password && (a.authMethod ?? 'password')===(b.authMethod ?? 'password')
 }
 function cookieToken(source:Source, jar:Jar) {
   if (!source.selected) return null
@@ -76,7 +78,7 @@ async function check(source:Source,jar:Jar,request:NextRequest,background=false)
   let authFailure:SourceError|null=null
   if(!background && (source.type==='vbr' || source.type==='vb365')) token=await tokenManager.getToken(source.id)
   else { const cached=tokenManager.peek(source.id); if(cached && cached.expiresAt>Date.now()/1000)token=cached.accessToken }
-  if(!token)token=cookieToken(source, jar)
+  if(!token && original.authMethod!=='application')token=cookieToken(source, jar)
   if(!background && !token && source.hasCredentials && (source.type==='one' || source.type==='vro')) {
     try {const login=await authenticateSource(original,request);if(!sameConnection(original,resolve(source.id)))throw new SourceError('Configuration changed during authentication. Refresh to retry.',409);token=login.token;tokenManager.remember(source.id,token,login.expiresIn)}
     catch(error){if(error instanceof SourceError)authFailure=error}
@@ -86,11 +88,11 @@ async function check(source:Source,jar:Jar,request:NextRequest,background=false)
   const health=await probe(source.type,async(path,revision,authenticated)=>fetch(new URL(path,source.url),{
     headers:{Accept:'application/json',...(authenticated && token ? {Authorization:`Bearer ${token}`} : {}),...(source.type==='vbr' ? {'x-api-version':revision}:{})},
     signal,redirect:'error',cache:'no-store',
-  }),!!token)
+  }),!!token,Date.now,original.authMethod==='application')
   if(authFailure && health.authentication!=='verified') {
     if(authFailure.status===401)health.authentication='rejected'
     else if(authFailure.status===403)health.authentication='forbidden'
-    health.detail=`${health.detail} ${authFailure.message}`
+    if(health.detail!==authFailure.message)health.detail=`${health.detail} ${authFailure.message}`
   }
   const cached=tokenManager.peek(source.id)
   health.tokenExpiresAt=cached?.expiryReported ? new Date(cached.expiresAt*1000).toISOString():null
@@ -149,14 +151,34 @@ async function bindSession(source:VBRSource,token:string,jar:Jar,request:NextReq
 export async function authenticateSource(source:VBRSource,request:NextRequest) {
   const type=normalizePlatform(source.platform),path=type==='vb365' ? '/v7/Token':type==='one' ? '/api/token':type==='kasten' ? '/api/v1/auth':'/api/oauth2/token'
   if(!source.username || !source.password)throw new SourceError('Enter a username and password to connect this source.',401)
-  const response=await fetch(new URL(path,sourceUrl(source)),{
-    method:'POST',headers:{Accept:'application/json','Content-Type':type==='kasten' ? 'application/json':'application/x-www-form-urlencoded',...(type==='vbr' ? {'x-api-version':vbrLoginRevision}:{})},
-    body:type==='kasten' ? JSON.stringify({username:source.username,password:source.password}):new URLSearchParams({grant_type:'password',username:source.username,password:source.password}),
-    redirect:'error',cache:'no-store',signal:transportSignal(request),
-  })
-  if(!response.ok)throw new SourceError(`Authentication was not accepted (HTTP ${response.status}). Check credentials, permissions and any MFA requirements.`,[401,403].includes(response.status) ? response.status:502)
-  const data=await response.json(),token=data.access_token || data.token || data.accessToken
-  if(typeof token!=='string' || !token || token.length>60000)throw new SourceError('The source did not return an authentication token.',502)
+  const application=source.authMethod==='application'
+  if(application && (type!=='vbr' || source.protocol!=='https'))throw new SourceError('Application sign-in requires an HTTPS VBR source.')
+  function failed(code:string,message:string,status:number,upstreamStatus?:number) {
+    // The background health poll does not sign in. Record explicit sign-in attempts only.
+    if(!request.signal.aborted)console.warn('[DataSources] Sign-in failed',{platform:type,stage:'authentication',code,...(upstreamStatus===undefined ? {} : {httpStatus:upstreamStatus})})
+    return new SourceError(message,status)
+  }
+  let response:Response
+  try {
+    response=await fetch(new URL(path,sourceUrl(source)),{
+      method:'POST',headers:{Accept:'application/json','Content-Type':type==='kasten' ? 'application/json':'application/x-www-form-urlencoded',...(type==='vbr' ? {'x-api-version':vbrLoginRevision}:{})},
+      body:type==='kasten' ? JSON.stringify({username:source.username,password:source.password}):new URLSearchParams({grant_type:'password',username:source.username,password:source.password}),
+      ...(application ? applicationGrant(source.username,source.password) : {}),
+      redirect:'error',cache:'no-store',signal:transportSignal(request),
+    })
+  } catch(error) {
+    const diagnostic=transportDiagnostic(error)
+    throw failed(diagnostic.code,diagnostic.detail,502)
+  }
+  if(!response.ok) {
+    const status=response.status
+    const message=[400,401,403].includes(status)
+      ? `Authentication was not accepted (HTTP ${status}). Check credentials, permissions and any MFA requirements.`
+      : `The sign-in endpoint returned HTTP ${status}. Check the API endpoint and service status.`
+    throw failed('HTTP_ERROR',message,[401,403].includes(status) ? status:502,status)
+  }
+  const data=await response.json().catch(()=>null),token=data?.access_token || data?.token || data?.accessToken
+  if(typeof token!=='string' || !token || token.length>60000)throw failed('INVALID_TOKEN_RESPONSE','The source did not return an authentication token.',502,response.status)
   const expiresIn=typeof data.expires_in==='number' && Number.isFinite(data.expires_in) && data.expires_in>0 ? data.expires_in:null
   return {token,expiresIn}
 }
@@ -188,18 +210,23 @@ export async function mutateSource(request:NextRequest,action:'add'|'edit'|'remo
       return NextResponse.json({success:true,requiresAuthentication:changed},{headers})
     }
     const parsed=connectInput.safeParse(body);if(!parsed.success)throw new SourceError('Provide both a username and password, or use the saved credentials.')
-    if(original.id.startsWith('env-') && parsed.data.password)throw new SourceError('Environment credentials must be updated on the server.',409)
-    const candidate={...original,...parsed.data},result=await authenticateSource(candidate,request),current=resolve(original.id)
+    const supplied=parsed.data
+    if ('clientId' in supplied && type!=='vbr')throw new SourceError('Application credentials can only be used with VBR.')
+    const credentials='clientId' in supplied ? {authMethod:'application' as const,username:supplied.clientId,password:supplied.clientSecret}
+      : 'username' in supplied ? {authMethod:'password' as const,username:supplied.username,password:supplied.password} : undefined
+    if(original.id.startsWith('env-') && credentials)throw new SourceError('Environment credentials must be updated on the server.',409)
+    const candidate={...original,...credentials},result=await authenticateSource(candidate,request),current=resolve(original.id)
     if(!sameConnection(original,current))throw new SourceError('This source changed during authentication. Refresh and reconnect.',409)
     // Failed sign-ins cannot overwrite or remove the saved configuration.
-    if(parsed.data.password){
-      const updated={...current,...parsed.data}
+    if(credentials){
+      const updated={...current,...credentials}
       await configStore.save(updated,async()=>{
         const latest=resolve(current.id)
         if(!sameConnection(current,latest))throw new SourceError('This source changed during authentication. Refresh and reconnect.',409)
         updated.name=latest.name
       })
     }
+    if(!sameConnection(candidate,resolve(original.id)))throw new SourceError('This source changed during authentication. Refresh and reconnect.',409)
     tokenManager.remember(original.id,result.token,result.expiresIn)
     await bindSession(candidate,result.token,jar,request)
     return NextResponse.json({success:true,id:original.id},{headers})

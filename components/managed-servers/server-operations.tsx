@@ -1,6 +1,7 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
+import { pluginPlatforms } from '@/lib/inventory-catalog/platforms'
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterCondition,FilterFields,GridViewMenu } from '@/components/operations/filter-fields'
@@ -14,7 +15,7 @@ import ops from '@/components/operations/operations.module.css'
 import { Button } from '@/components/ui/button'
 import { veeamApi } from '@/lib/api/veeam-client'
 import { validId } from '@/lib/investigation/model'
-import { buildServers,componentPorts,defaultServerFilters,hostUpdate,matchesServer,roleKinds,roleNames,serverHref,serverIssues,serverPage,serverType,type ServerFilters,type ServerIssue,type ServerRole,type ServerRow } from '@/lib/managed-servers/model'
+import { buildServers,componentPorts,defaultServerFilters,hostUpdate,matchesServer,roleKinds,roleNames,serverHref,serverIdentity,serverIssues,serverPage,serverType,type ServerFilters,type ServerIssue,type ServerRole,type ServerRow } from '@/lib/managed-servers/model'
 import { cn } from '@/lib/utils'
 import { ArrowLeft,ArrowUpRight,CircleHelp,Layers,RefreshCw,Server,TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
@@ -107,14 +108,15 @@ function ServerDetail({ row, rows }: { row: ServerRow; rows: ServerRow[] }) {
   </>
 }
 
-export function ServerOperations({ id }: { id?: string }) {
+export function ServerOperations({ id, service, initialType = 'all' }: { id?: string; service?: string; initialType?: string }) {
   const { revision, refresh } = useRefresh()
   const load = useCallback((signal: AbortSignal) => veeamApi.getManagedServerInventory(signal), [])
   const { data, error, loading } = useEvidence(load, revision)
   const rows = useMemo(() => data ? buildServers(data) : [], [data])
-  const [filters, setFilters] = useState<ServerFilters>(defaultServerFilters), [order, setOrder] = useState('risk'), [page, setPage] = useState(0)
+  const [filters, setFilters] = useState<ServerFilters>({...defaultServerFilters,type:initialType}), [order, setOrder] = useState('risk'), [page, setPage] = useState(0)
   const view = useMemo(() => serverPage(rows, filters, order, page), [rows, filters, order, page])
-  const selected = id ? rows.find(r => r.server.id === id) : null
+  const candidates = id ? rows.filter(r=>r.server.id===id && (!service || r.server.platformServiceDetails?.tag===service)) : []
+  const selected = candidates.length===1 ? candidates[0] : null
   const counts = Object.fromEntries(issueFilters.map(f => [f.value, rows.filter(r => matchesServer(r, { ...defaultServerFilters, issue: f.value })).length]))
   const full = data && [data.servers, data.proxies, data.proxyStates, data.repositories, data.repositoryStates, data.mounts].every(e => e.complete)
   const filtered = Object.keys(filters).some(k => filters[k as keyof ServerFilters] !== defaultServerFilters[k as keyof ServerFilters])
@@ -125,7 +127,7 @@ export function ServerOperations({ id }: { id?: string }) {
     {error && <Notice error>{error}{data && ' Showing the previous snapshot; this refresh failed.'}</Notice>}
     {!data ? loading ? <Loading>Loading managed servers and role evidence…</Loading> : <Empty>Managed-server inventory is unavailable. Use Refresh to retry.</Empty> : <>
       {!!data.warnings.length && <details className={ops.warnings}><summary>{data.warnings.length} data coverage {data.warnings.length === 1 ? 'notice' : 'notices'}</summary><ul>{data.warnings.map(w => <li key={w}>{w}</li>)}</ul></details>}
-      {id ? selected ? <ServerDetail key={id} row={selected} rows={rows} /> : <Empty>{data.servers.complete ? 'This server was not found in the connected source.' : 'This server was not found in the available records. The inventory is incomplete.'}<Link className={ops.backLink} href="/vbr/infrastructure/managed-servers">Return to server inventory</Link></Empty> : <>
+      {id ? selected ? <ServerDetail key={serverIdentity(selected.server)} row={selected} rows={rows} /> : candidates.length>1 ? <Panel title="Choose an appliance"><ul>{candidates.map(({server})=><li key={serverIdentity(server)}><Link className={ops.textLink} href={serverHref(server.id,server.platformServiceDetails?.tag)}>{server.platformServiceDetails?.name || server.name} · {server.status}</Link></li>)}</ul></Panel> : <Empty>{data.servers.complete ? 'This server was not found in the connected source.' : 'This server was not found in the available records. The inventory is incomplete.'}<Link className={ops.backLink} href="/vbr/infrastructure/managed-servers">Return to server inventory</Link></Empty> : <>
         <div className={ops.metrics}>
           <button className={cn(ops.metric, styles.metric)} onClick={() => quick('all')}><div className={ops.metricLabel}><Trans>{"Managed Servers"}</Trans><Server size={17} /></div><div className={ops.metricValue}>{rows.length}</div><p>{rows.filter(r => r.server.status === 'Available').length} available · nested hosts included</p></button>
           <button className={cn(ops.metric, styles.metric)} onClick={() => quick('attention')}><div className={ops.metricLabel}>Need attention<TriangleAlert size={17} /></div><div className={cn(ops.metricValue, counts.attention ? ops.danger : ops.neutral)}>{counts.attention}</div><p>{counts.unavailable} unavailable · {counts.updates} with update issues</p></button>
@@ -133,17 +135,17 @@ export function ServerOperations({ id }: { id?: string }) {
           <button className={cn(ops.metric, styles.metric)} onClick={() => quick('unknown')}><div className={ops.metricLabel}>Missing evidence<CircleHelp size={17} /></div><div className={ops.metricValue}>{counts.unknown}</div><p>Unknown availability, updates, or role coverage</p></button>
         </div>
         <Panel title="Server inventory" subtitle="Host availability, software updates, and assigned-resource issues are checked independently." action={<span className={ops.smallTag}>{view.count} MATCHING</span>}>
-          <FilterWorkspace label="Server inventory filters" search={<><SearchBox label="Search servers, roles, resources, or IDs" value={filters.query} onChange={v => change('query', v)} /></>} onClear={() => { setFilters(defaultServerFilters); setPage(0) }} filters={<FilterFields><FilterCondition>{issueFilters.map(f => <button key={f.value} aria-pressed={filters.issue === f.value} onClick={() => change('issue', f.value)} className={cn(styles.quickFilter, filters.issue === f.value && styles.selected)}>{f.label}<span>{counts[f.value]}</span></button>)}</FilterCondition>
-<FilterSelect label={"Server type"} value={filters.type} onValueChange={e => change('type', e)}><option value="all">All types</option>{[...new Set(rows.map(r => r.server.type || 'unknown'))].sort().map(type => <option key={type} value={type}>{type === 'unknown' ? 'Not reported' : serverType(type)}</option>)}</FilterSelect>
+          <FilterWorkspace activeCount={Object.keys(filters).filter(k=>filters[k as keyof ServerFilters]!==defaultServerFilters[k as keyof ServerFilters]).length} label="Server inventory filters" search={<><SearchBox label="Search servers, roles, resources, or IDs" value={filters.query} onChange={v => change('query', v)} /></>} onClear={() => { setFilters(defaultServerFilters); setPage(0) }} filters={<FilterFields><FilterCondition>{issueFilters.map(f => <button key={f.value} aria-pressed={filters.issue === f.value} onClick={() => change('issue', f.value)} className={cn(styles.quickFilter, filters.issue === f.value && styles.selected)}>{f.label}<span>{counts[f.value]}</span></button>)}</FilterCondition>
+<FilterSelect label={"Server type"} value={filters.type} onValueChange={e => change('type', e)}><option value="all">All types</option><option value="vmware">VMware vSphere</option><option value="hyperv">Microsoft Hyper-V</option>{pluginPlatforms.filter(p=>p.key===filters.type || rows.some(r=>p.servers.includes(r.server.type || ''))).map(p=><option value={p.key} key={p.key}>{p.name}</option>)}{[...new Set(rows.map(r => r.server.type || 'unknown'))].sort().map(type => <option key={type} value={type}>{type === 'unknown' ? 'Not reported' : serverType(type)}</option>)}</FilterSelect>
 <FilterSelect label={"Assigned role"} value={filters.role} onValueChange={e => change('role', e)}><option value="all">All roles</option>{Object.entries(roleNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}<option value="none">No assignments returned</option></FilterSelect>
 <FilterSelect label={"Host updates"} value={filters.update} onValueChange={e => change('update', e)}><option value="all">All update states</option>{Object.entries(updateLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}<option value="unknown">Not reported / unrecognized</option></FilterSelect>
 <span>Counts cover loaded servers. Missing evidence stays visible.</span></FilterFields>} actions={<><GridViewMenu><select aria-label="Server sort order" value={order} onChange={e => { setOrder(e.target.value); setPage(0) }}><option value="risk">Issues first</option><option value="name">Name A–Z</option><option value="roles">Most assignments</option></select></GridViewMenu></>}>
 {view.count ? <div className={ops.tableScroll}><SortableGrid rows={view.allRows} columns={[{id:'name',value:r=>r.server.name || r.server.id},{id:'available',value:r=>r.server.status},{id:'updates',value:r=>r.server.updatesState},{id:'roles',value:r=>r.roles.length},{id:'issues',value:r=>r.roles.filter(role=>role.online===false || role.disabled===true).length}]} key={order} onSortChange={()=>setPage(0)}>{(sortedRows)=>(<table className={cn(ops.table, styles.table)}><thead><tr><th>Managed server</th><th>Availability</th><th>Host / component updates</th><th>Assigned roles</th><th>Resource issues</th><th><span className="sr-only">Investigate</span></th></tr></thead><tbody>{sortedRows.slice(view.current*15,(view.current+1)*15).map(row => {
             const offline = row.roles.filter(r => r.online === false).length, disabled = row.roles.filter(r => r.disabled === true).length
-            return <tr key={row.server.id}><td><div className={styles.identity}><Server size={17} /><div><Link className={ops.jobName} href={serverHref(row.server.id)}>{row.server.name || row.server.id}</Link><div className={ops.subtext}>{serverType(row.server.type)}{row.server.viHostType && ` · ${row.server.viHostType}`}</div>{row.server.isVBRLinuxAppliance === true && <small>VBR Linux appliance</small>}<div className={styles.description} title={row.server.description || undefined}>{row.server.description || 'No description reported'}</div></div></div></td>
+            return <tr key={serverIdentity(row.server)}><td><div className={styles.identity}><Server size={17} /><div><Link className={ops.jobName} href={serverHref(row.server.id,row.server.platformServiceDetails?.tag)}>{row.server.name || row.server.id}</Link><div className={ops.subtext}>{serverType(row.server.type)}{row.server.viHostType && ` · ${row.server.viHostType}`}</div>{row.server.isVBRLinuxAppliance === true && <small>VBR Linux appliance</small>}<div className={styles.description} title={row.server.description || undefined}>{row.server.description || 'No description reported'}</div></div></div></td>
               <td><Availability row={row} /></td><td><Updates row={row} /></td><td><div className={styles.badges}>{roleKinds(row).map(kind => <Badge key={kind} label={roleNames[kind]} tone="active" />)}</div>{!row.roles.length && <span className={styles.muted}>No assignments returned</span>}<small className={styles.coverage}>{row.roles.length} reported assignments{!row.rolesComplete && ' · partial role evidence'}{!!row.conflicts.length && ' · conflicting host references'}</small></td>
               <td><div className={styles.badges}>{offline > 0 && <Badge label={`${offline} offline`} tone="danger" />}{disabled > 0 && <Badge label={`${disabled} disabled`} tone="warning" />}{!offline && !disabled && <span className={styles.muted}>None reported</span>}</div></td>
-              <td><Link className={ops.inspect} href={serverHref(row.server.id)} aria-label={`Investigate ${row.server.name || row.server.id}`}><ArrowUpRight size={17} /></Link></td></tr>
+              <td><Link className={ops.inspect} href={serverHref(row.server.id,row.server.platformServiceDetails?.tag)} aria-label={`Investigate ${row.server.name || row.server.id}`}><ArrowUpRight size={17} /></Link></td></tr>
           })}</tbody></table>)}</SortableGrid></div> : <Empty>{rows.length ? 'No servers match these filters.' : data.servers.complete ? 'No managed servers were returned by this source.' : 'No servers were returned in the available inventory.'}{filtered && <Button variant="outline" size="sm" onClick={() => { setFilters(defaultServerFilters); setPage(0) }}>Reset filters</Button>}</Empty>}
 <Pager page={view.current} count={view.count} size={15} onChange={setPage} label="servers" />
 <p className={ops.panelFoot}>{roleScope} Missing update state does not imply current software.</p>

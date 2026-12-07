@@ -1,8 +1,8 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import {useEffect,useMemo,useRef,useState} from 'react'
 import Link from 'next/link'
-import {Activity,Aperture,ArrowUpRight,Check,ChevronDown,HardDrive,Layers3,Loader2,Star,TrendingUp} from 'lucide-react'
+import {Activity,Aperture,ArrowRight,ArrowUpRight,Check,ChevronDown,HardDrive,Layers3,Loader2,Star,TrendingUp,Workflow} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Popover,PopoverContent,PopoverTrigger} from '@/components/ui/popover'
 import {lenses,type LensId} from '@/lib/lens/navigation'
@@ -14,7 +14,7 @@ import {useLensPreference} from './lens-preferences'
 import styles from './lens-switcher.module.css'
 import {useI18n} from '@/components/providers/i18n-provider'
 
-const icons={overview:Layers3,operations:Activity,capacity:HardDrive,forecast:TrendingUp}
+const icons={overview:Layers3,operations:Activity,capacity:HardDrive,forecast:TrendingUp,deployment:Workflow}
 const color={Success:'var(--ops-chart-success)',Warning:'var(--ops-chart-warning)',Failed:'var(--ops-chart-danger)'}
 type Previews=NonNullable<ReturnType<typeof lensPreviews>>
 function Empty({children}:{children:React.ReactNode}){return <div className={styles.noData}>{children}</div>}
@@ -22,8 +22,8 @@ function OverviewPreview({data}:{data:Previews['overview']}){
   const {t,formatNumber}=useI18n()
   const summary=data.summary,max=Math.max(1,...data.activity.map(b=>b.Success+b.Warning+b.Failed))
   if(!summary)return <Empty>{t("Session history unavailable")}</Empty>
-  if(!summary.completed)return <Empty>{t("No completed protection runs")}</Empty>
-  return <><div className={styles.figure}><strong>{formatNumber((summary.percent??0)/100,{style:'percent',maximumFractionDigits:0})}</strong><small>{t("session success")}</small></div><svg className={styles.activity} viewBox="0 0 180 60" preserveAspectRatio="none" role="img" aria-label={t('{success} successful, {warning} warning and {failed} failed completed sessions',{success:formatNumber(summary.success),warning:formatNumber(summary.warning),failed:formatNumber(summary.failed)})}><line x1="0" x2="180" y1="59" y2="59" stroke="var(--border)"/>{data.activity.map((bucket,index)=>{let y=58;return <g key={index}>{(['Success','Warning','Failed'] as const).map(status=>{const height=bucket[status]/max*52;y-=height;return <rect key={status} x={index*180/data.activity.length+2} y={y} width={180/data.activity.length-5} height={height} rx={1} fill={color[status]}><title>{t(status)}: {formatNumber(bucket[status])}</title></rect>})}</g>})}</svg></>
+  if(summary.percent===null)return <Empty>{data.partial ? t('No completed protection sessions in the loaded records. Session history is incomplete.') : t('No completed protection runs')}</Empty>
+  return <><div className={styles.figure}><strong>{formatNumber(summary.percent/100,{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1})}</strong><small>{t("session success")}</small></div><svg className={styles.activity} viewBox="0 0 180 60" preserveAspectRatio="none" role="img" aria-label={t('{success} successful, {warning} warning and {failed} failed completed sessions',{success:formatNumber(summary.success),warning:formatNumber(summary.warning),failed:formatNumber(summary.failed)})}><line x1="0" x2="180" y1="59" y2="59" stroke="var(--border)"/>{data.activity.map((bucket,index)=>{let y=58;return <g key={index}>{(['Success','Warning','Failed'] as const).map(status=>{const height=bucket[status]/max*52;y-=height;return <rect key={status} x={index*180/data.activity.length+2} y={y} width={180/data.activity.length-5} height={height} rx={1} fill={color[status]}><title>{t(status)}: {formatNumber(bucket[status])}</title></rect>})}</g>})}</svg></>
 }
 function JobsPreview({data}:{data:Previews['operations']}){
   const {t,formatNumber}=useI18n()
@@ -64,6 +64,7 @@ export function LensSwitcher({view,snapshot,loading,stale}:{view:LensId;snapshot
   const activeLens=lenses.find(lens=>lens.id===view)!
   const preview=useMemo(()=>lensPreviews(snapshot),[snapshot]),preference=useLensPreference(),window=t(snapshot?.range==='7d'?'7 days':snapshot?.range==='30d'?'30 days':'24 hours')
   const context=(id:LensId)=>{
+    if(id==='deployment')return t('Last 7 days')
     if(id==='forecast')return forecast?<><span className={styles.repositoryName} title={forecast.name}>{forecast.name}</span>{forecast.mode==='files'?t('Modeled backups only'):t('Recorded volume usage')} · {forecast.stale?t('Previous cache'):t('Cached')} {formatDate(forecast.fetchedAt,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}{forecast.partial?' · '+t('Partial snapshot'):''}{forecast.refreshing?' · '+t('Refreshing…'):''}</>:t('Open Forecast to collect evidence when no cache is available')
     if(!preview)return t('Preview uses the selected VBR source')
     const partial=preview[id].partial?' · '+t('Partial snapshot'):''
@@ -89,7 +90,7 @@ export function LensSwitcher({view,snapshot,loading,stale}:{view:LensId;snapshot
             <Link ref={selected?selectedLink:undefined} href={lens.id==='forecast'&&forecast?`${lens.href}?repository=${encodeURIComponent(forecast.repositoryId)}&mode=${forecast.mode}`:lens.href} className={styles.open} aria-current={selected?'page':undefined} aria-label={t('Open {view} Lens',{view:t(lens.title)})} onClick={()=>setOpen(false)}>
               <div className={styles.titleRow}><span className={styles.icon}><Icon size={17}/></span><div><h3>{t(lens.title)}</h3><p>{t(lens.category)}</p></div><ArrowUpRight size={15} className={styles.arrow}/></div>
               <p className={styles.description}>{t(lens.description)}</p>
-              <div className={styles.preview}>{lens.id==='forecast'?forecast?<ForecastMiniature data={forecast}/>:<Empty>{forecastLoading?<><Loader2 size={13} className="animate-spin"/>{t('Reading cached forecast…')}</>:forecastError?t('Cached preview unavailable'):t('No cached forecast yet')}</Empty>:!preview?<Empty>{loading?<><Loader2 size={13} className="animate-spin"/>{t("Loading live preview")}</>:t("Open a health Lens for a live preview")}</Empty>:lens.id==='overview'?<OverviewPreview data={preview.overview}/>:lens.id==='operations'?<JobsPreview data={preview.operations}/>:<CapacityPreview data={preview.capacity}/>}</div>
+              <div className={styles.preview}>{lens.id==='deployment'?<div className={styles.stages}><span>{t('Source')}</span><ArrowRight size={12}/><span>{t('Proxy')}</span><ArrowRight size={12}/><span>{t('Network')}</span><ArrowRight size={12}/><span>{t('Target')}</span></div>:lens.id==='forecast'?forecast?<ForecastMiniature data={forecast}/>:<Empty>{forecastLoading?<><Loader2 size={13} className="animate-spin"/>{t('Reading cached forecast…')}</>:forecastError?t('Cached preview unavailable'):t('No cached forecast yet')}</Empty>:!preview?<Empty>{loading?<><Loader2 size={13} className="animate-spin"/>{t("Loading live preview")}</>:t("Open a health Lens for a live preview")}</Empty>:lens.id==='overview'?<OverviewPreview data={preview.overview}/>:lens.id==='operations'?<JobsPreview data={preview.operations}/>:<CapacityPreview data={preview.capacity}/>}</div>
               <small className={styles.context}>{context(lens.id)}</small>
             </Link>
             <div className={styles.foot}>

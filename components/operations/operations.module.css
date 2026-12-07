@@ -1,4 +1,4 @@
-/* Open Backup UI v1.3.0 */
+/* Open Backup UI v1.4.0 */
 .console { --ops-green:var(--ops-accent); padding:18px 32px 22px; width:100%; max-width:1800px; margin-inline:auto; color:var(--foreground); font-size:var(--ops-text,13px); }
 .panel,.metric,.capacityIntro { box-shadow:var(--ops-panel-shadow,none); -webkit-backdrop-filter:var(--ops-panel-backdrop,none); backdrop-filter:var(--ops-panel-backdrop,none); }
 .header { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:26px; }
@@ -47,7 +47,7 @@
 .panelHeading h2 { font-size:calc(14px * var(--ops-density,1)); font-weight:600; letter-spacing:-.2px; }
 .panelHeading p { font-size:var(--ops-caption,10px); color:var(--muted-foreground); line-height:1.5; margin-top:5px; }
 .smallTag { font-size:var(--ops-caption,9px); letter-spacing:1px; color:var(--muted-foreground); white-space:nowrap; border:1px solid var(--border); padding:4px 7px; border-radius:4px; }
-.chartSummary { display:flex; align-items:baseline; gap:8px; padding:0 21px; }
+.chartSummary { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; padding:0 21px; }
 .chartSummary > strong { font-size:calc(28px * var(--ops-density,1)); font-weight:550; letter-spacing:-1px; }
 .chartSummary > span { font-size:var(--ops-small,11px); color:var(--muted-foreground); }
 .legend { display:flex; gap:12px; margin-left:auto; font-size:var(--ops-caption,10px); color:var(--muted-foreground); }

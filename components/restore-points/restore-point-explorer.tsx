@@ -1,6 +1,7 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { useRecoveryPresentation } from './use-presentation'
+import { cloudProvider, protectedType, providerLabel, resourceLabel } from '@/lib/protected-data/cloud-types'
 import { RestoreWorkflow } from './restore-workflow'
 import { ApplicationExplorerLaunch } from './active-directory-launch'
 import {ProtectedWorkloadActions} from './protected-workload-actions'
@@ -12,6 +13,7 @@ import workflow from './workflow.module.css'
 
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterFields } from '@/components/operations/filter-fields'
+import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
 import ops from '@/components/operations/operations.module.css'
@@ -53,7 +55,7 @@ function Metric({ label, value, detail, icon }: { label: string; value: string; 
   return <div className={ops.metric}><div className={ops.metricLabel}>{label}{icon}</div><div className={ops.metricValue}>{value}</div><p>{detail}</p></div>;
 }
 
-export function RestorePointExplorer({ objectId, backupId, name }: { objectId?: string; backupId?: string; name?: string }) {
+export function RestorePointExplorer({ objectId, backupId, pointId, name }: { objectId?: string; backupId?: string; pointId?: string; name?: string }) {
   const { t, formatNumber, date, age, size, label, diagnostic } = useRecoveryPresentation()
 
   const [snapshot, setSnapshot] = useState<RestorePointSnapshot | null>(null);
@@ -87,19 +89,19 @@ export function RestorePointExplorer({ objectId, backupId, name }: { objectId?: 
     if (!objectId && !backupId) { setLoading(false); return; }
     const controller = new AbortController();
     setLoading(true); setError(null);
-    veeamApi.getRestorePointEvidence({ objectId, backupId, refresh: revision > 0 }, controller.signal).then(value => {
+    veeamApi.getRestorePointEvidence({ objectId, backupId, pointId, refresh: revision > 0 }, controller.signal).then(value => {
       if (!controller.signal.aborted) setSnapshot(value);
     }).catch(err => {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Restore-point evidence could not be loaded.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [objectId, backupId, revision]);
-  useEffect(() => { setSearch(''); setMalware('all'); setRepository('all'); setSelectedId(null); }, [objectId, backupId]);
+  }, [objectId, backupId, pointId, revision]);
+  useEffect(() => { setSearch(''); setMalware('all'); setRepository('all'); setSelectedId(pointId ?? null); setOperation(null); }, [objectId, backupId, pointId]);
   const data = snapshot?.objectId === objectId && snapshot?.backupId === backupId ? snapshot : null;
   const rows = useMemo(() => data ? enrichPoints(data) : [], [data]);
   const accounting = useMemo(() => fileAccounting(rows), [rows]);
   const readiness = useMemo(() => data ? recoveryReadiness(data, rows, Date.parse(data.fetchedAt)) : null, [data, rows]);
-  const selected = rows.find(row => row.point.id === selectedId);
+  const selected = rows.find(row => row.point.id.toLowerCase() === selectedId?.toLowerCase());
   const scope = data ? [data.sourceKey, backupId, objectId].join('/') : ''
   const chosenIds = chosenPoints.source === scope ? chosenPoints.ids : []
   const chosen = rows.filter(row => chosenIds.includes(row.point.id))
@@ -142,7 +144,7 @@ export function RestorePointExplorer({ objectId, backupId, name }: { objectId?: 
     <header className={ops.header}>
       <div>
         <h1>{title}</h1><p>{t("Inspect recovery options, backup-file evidence, and the points you can recover from.")}</p>
-        <div className={styles.identity}>{data?.subject?.platformName && <span>{label(data.subject.platformName)}</span>}<span>{objectId ? t("Backup object") : t("Backup")} · {objectId || backupId || t("Not selected")}</span></div>
+        <div className={styles.identity}>{data?.subject?.platformName && <span>{label(providerLabel(data.subject.platformName))}{cloudProvider(data.subject.platformName) && data.subject.type && <> · {label(resourceLabel(protectedType(data.subject)))}</>}</span>}<span>{objectId ? t("Backup object") : t("Backup")} · {objectId || backupId || t("Not selected")}</span></div>
       </div>
       <div className={ops.headerActions}><span className={ops.source}><span className={cn(ops.dot, data && !error && ops.connected)} />{data?.sourceName || t("VBR source")}</span>
         <Button variant="outline" size="sm" disabled={loading || (!objectId && !backupId)} onClick={() => setRevision(n => n + 1)}><RefreshCw size={14} className={cn(loading && 'animate-spin')} />{t("Refresh")}</Button>
@@ -150,6 +152,8 @@ export function RestorePointExplorer({ objectId, backupId, name }: { objectId?: 
     </header>
     {error && <div className={ops.notice} role="alert"><TriangleAlert size={20} /><div><strong>{data ? t("Refresh failed. Showing the previous snapshot.") : t("Unable to load recovery points.")}</strong><p>{diagnostic(error)}</p></div><Link href="/connect">{t("Connections")}<ArrowUpRight size={14} /></Link></div>}
     {!data ? <div className={ops.loading}>{loading ? <><Loader2 size={28} className="animate-spin" /><h2>{t("Loading recovery evidence")}</h2><p>{t("Reading restore points, unique backup files, and destination states.")}</p></> : <><Database size={28} /><h2>{!objectId && !backupId ? t("Select a protected workload") : t("Recovery evidence is unavailable")}</h2><p>{!objectId && !backupId ? t("Open a workload from Protected Data to inspect its recovery points.") : t("Check the connection and retry. Missing evidence is not an empty backup.")}</p><Button asChild variant="outline"><Link href="/vbr/protected-data">{t("Open protected data")}</Link></Button></>}</div> : <>
+      {pointId && !loading && !error && !rows.some(row => row.point.id.toLowerCase() === pointId.toLowerCase()) &&
+        <p className={ops.notice} role="status">{t('The selected restore point could not be verified for this workload.')}</p>}
       {!!data.warnings.length && <details className={ops.warnings}><summary>{t('Evidence gaps · {count} collection notices', { count: formatNumber(data.warnings.length) })}</summary><ul>{data.warnings.map(warning => <li key={warning}>{diagnostic(warning)}</li>)}</ul></details>}
       <div className={ops.metrics}>
         <Metric label={t("Latest point age")} value={age(readiness!.ageHours)} detail={readiness!.latest ? t('{date} · at refresh', { date: date(readiness!.latest.point.creationTime) }) : t("No valid restore-point date reported")} icon={<Clock3 size={18} />} />
@@ -172,7 +176,7 @@ export function RestorePointExplorer({ objectId, backupId, name }: { objectId?: 
             <div className={ops.panelHeading}><div><h2>{t("Recovery point explorer")}</h2><p>{t('{visible} of {count} loaded points · newest first · local time', { visible: formatNumber(filtered.length), count: formatNumber(rows.length) })}</p></div>
               <div className={styles.viewToggle}><button aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={14} />{t("List")}</button><button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}><CalendarDays size={14} />{t("Calendar")}</button></div>
             </div>
-            <FilterWorkspace label={t("Grid filters")} search={<><label className={ops.search}><Search size={15} /><input aria-label={t("Search recovery points")} placeholder={t("Job, repository, file, point ID…")} value={search} onChange={event => setSearch(event.target.value)} /></label></>} onClear={resetFilters} filters={<FilterFields><FilterSelect label={t("Malware filter")} value={malware} onValueChange={event => setMalware(event)}><option value="all">{t("All malware states")}</option><option value="flagged">{t("Flagged points")}</option><option value="clean">{t("Reported clean")}</option><option value="unknown">{t("Unknown status")}</option></FilterSelect>
+            <FilterWorkspace label={t("Grid filters")} activeCount={activeGridFilters({query:search,malware,repository})} search={<><label className={ops.search}><Search size={15} /><input aria-label={t("Search recovery points")} placeholder={t("Job, repository, file, point ID…")} value={search} onChange={event => setSearch(event.target.value)} /></label></>} onClear={resetFilters} filters={<FilterFields><FilterSelect label={t("Malware filter")} value={malware} onValueChange={event => setMalware(event)}><option value="all">{t("All malware states")}</option><option value="flagged">{t("Flagged points")}</option><option value="clean">{t("Reported clean")}</option><option value="unknown">{t("Unknown status")}</option></FilterSelect>
 <FilterSelect label={t("Repository filter")} value={repository} onValueChange={event => setRepository(event)}><option value="all">{t("All repositories")}</option>{readiness!.locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}</FilterSelect></FilterFields>}>
             {chosen.length > 0 && data.sourceKey && <div className={styles.groupActions} role="group" aria-label={t('Recover selected VMs')}>
               <strong>{t('{count} VMs selected',{count:formatNumber(chosen.length)})}</strong>

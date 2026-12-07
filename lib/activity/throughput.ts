@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 export type ThroughputSample = {
   at: number
   bytesPerSecond: number

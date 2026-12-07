@@ -1,0 +1,49 @@
+/* Open Backup UI v1.4.0 */
+.card { min-width: 0; margin-block-start: 1.1rem; container: evidence / inline-size; }
+.sessions { min-width: 0; container: evidence / inline-size; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0 1.25rem .85rem; }
+.toolbar button {
+  display: inline-flex; align-items: center; gap: .4rem;
+  min-height: 2rem; padding: .32rem .7rem; border-radius: .45rem;
+  border: 1px solid var(--border); color: var(--muted-foreground); font-size: .8rem; cursor: pointer;
+}
+.toolbar button strong {
+  min-width: 1.4rem; padding-inline: .35rem; border-radius: .3rem; background: var(--muted);
+  color: var(--foreground); font-variant-numeric: tabular-nums;
+}
+.toolbar button[aria-pressed="true"] { border-color: var(--ops-accent); background: var(--accent); color: var(--foreground); }
+.toolbar button:focus-visible, .link a:focus-visible, .sourceError button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.totals { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; padding: 0 1.25rem .85rem; }
+.totals li { display: inline-flex; align-items: baseline; gap: .4rem; font-size: .78rem; color: var(--muted-foreground); }
+.totals strong { font-variant-numeric: tabular-nums; font-size: 1rem; color: var(--foreground); }
+.totals small { font-size: .7rem; }
+.table { width: 100%; border-collapse: collapse; font-size: .82rem; table-layout: fixed; }
+.table th, .table td { padding: .65rem 1.25rem; text-align: start; vertical-align: middle; overflow-wrap: anywhere; }
+.table th { font-weight: 600; }
+.table tr { border-block-start: 1px solid var(--border); }
+.table thead th { color: var(--muted-foreground); font-size: .74rem; }
+.table thead th:first-child { width: 42%; }
+.table thead th:nth-child(2) { width: 22%; }
+.table thead th:last-child, .table .link { width: 8.5rem; text-align: end; }
+.table small { display: block; font-size: .74rem; color: var(--muted-foreground); font-weight: 400; margin-block-start: .15rem; }
+.activity span, .link a { display: inline-flex; gap: .38rem; align-items: center; }
+.activity svg, .link a { color: var(--ops-accent); }
+.activity svg, .link svg { flex-shrink: 0; }
+.link a:hover { text-decoration: underline; }
+.note, .notes { padding: 0 1.25rem .9rem; color: var(--muted-foreground); font-size: .78rem; }
+.notes summary { cursor: pointer; }
+.notes ul { list-style: disc; margin: .45rem 0 0 1.25rem; }
+.sourceError { display: flex; align-items: center; gap: .4rem 1rem; flex-wrap: wrap; }
+.sourceError a { display: inline-flex; align-items: center; gap: .35rem; color: var(--ops-accent); text-decoration: underline; text-underline-offset: .2em; }
+.sourceError button { min-height: 1.8rem; padding-inline: .6rem; border: 1px solid var(--border); border-radius: .35rem; color: var(--foreground); cursor: pointer; }
+.table + .notes { padding-block-start: .7rem; border-block-start: 1px solid var(--border); }
+@container evidence (max-width: 37rem) {
+  .table, .table tbody { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody tr { display: grid; padding: .7rem 1rem; grid-template-columns: minmax(0,1fr) auto; gap: .3rem .7rem; align-items: center; }
+  .table tbody th, .table tbody td { padding: 0; }
+  .name, .activity { grid-column: 1 / -1; }
+  .activity small { display: inline; padding-inline-start: .6rem; }
+  .table .link { width: auto; }
+  .toolbar, .totals, .note, .notes { padding-inline: 1rem; }
+}

@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 export function isSettingsPath(pathname: string) {
   return pathname === '/settings' || pathname.startsWith('/settings/')
 }
@@ -8,7 +8,7 @@ export function settingsReturnPath(value: string | null) {
   try {
     const origin = 'https://workspace.invalid'
     const url = new URL(value, origin)
-    if (url.origin === origin && /^\/(dashboard|vbr|vbm|vro|analytics|labs|k10)(?:\/|$)/.test(url.pathname)) {
+    if (url.origin === origin && /^\/(overview|dashboard|vbr|vbm|vro|analytics|labs|k10)(?:\/|$)/.test(url.pathname)) {
       return url.pathname + url.search + url.hash
     }
   } catch { /* Invalid or obsolete session data. */ }

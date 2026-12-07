@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), vm = require('node:vm'), assert = require('node:assert/strict'), { test } = require('node:test')
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (mod, file) => mod._compile(compile(file), file)
@@ -51,6 +50,42 @@ test('cold cache, removed repositories and unknown readings stay explicit; real 
   assert.equal(forecastDataset(data, 'forecast', { repositoryId: 'a' }).emptyReason, 'no-projection')
   const runway = forecastDataset(data, 'runway').rows[0]
   for (const field of ['used', 'free', 'capacity', 'growth', 'days80', 'projected30']) assert.equal(runway[field], null, field)
+})
+
+test('the builder offers only widget sources belonging to configured platforms', () => {
+  const m365 = model.widgetSourcesFor(false, true).map(item => item.id)
+  assert.deepEqual(m365, ['m365Licenses', 'm365Protection', 'm365Jobs'])
+  const vbr = model.widgetSourcesFor(true, false)
+  assert.ok(vbr.length > 0 && vbr.every(item => !model.isM365Source(item.id)))
+  assert.deepEqual(model.widgetSourcesFor(true, true), model.sources)
+  assert.deepEqual(model.widgetSourcesFor(false, false), [])
+})
+
+test('Microsoft 365 picker defaults render aggregate quantities through the editor data adapter', async () => {
+  const rows = {
+    m365Licenses: [{ id: 'users', name: 'Microsoft 365 users', status: 'Reported', consumed: 25, licensed: 100, remaining: 75, utilization: 25 }],
+    m365Protection: [
+      { id: 'Users', name: 'Users', status: 'Reported', workloads: 24 },
+      { id: 'Groups', name: 'Groups', status: 'Reported', workloads: 0 },
+      { id: 'Sites', name: 'Sites', status: 'Unavailable', workloads: null },
+    ],
+    m365Jobs: [{ id: 'Success', name: 'Success', status: 'Success', jobs: 8 }],
+  }
+  const paths = []
+  const data = load('lib/labs/data.ts', { '../api/application-request': { applicationRequest: async path => {
+    paths.push(path)
+    const source = new URL(path, 'https://fixture.invalid').searchParams.get('source')
+    return { rows: rows[source], fields: require('../lib/labs/catalog.ts').fieldsFor(source), sourceName: 'Microsoft 365',
+      fetchedAt: new Date(now).toISOString(), available: true, complete: source !== 'm365Protection', warnings: [] }
+  } } })
+  const licenses = fixture('m365Licenses', 'kpi'), protection = fixture('m365Protection', 'table'), jobs = fixture('m365Jobs', 'donut')
+  const datasets = await data.loadDatasets([licenses, protection, jobs, jobs], new AbortController().signal)
+  assert.deepEqual(paths.sort(), Object.keys(rows).map(id => '/api/labs/m365?source=' + id).sort())
+  const present = widget => prepareWidget(datasets[data.dataKey(widget)], widget)
+  assert.deepEqual(present(licenses).cards[0].values, { consumed: 25, licensed: 100, remaining: 75, utilization: 25 })
+  assert.deepEqual(present(protection).rows.map(row => row.workloads), [24, 0, null])
+  assert.equal(present(protection).complete, false)
+  assert.equal(present(jobs).chart.points[0].jobs, 8)
 })
 
 test('repository selection and 90 day capacity trend preserve cache time and exclude aggregate parents', () => {

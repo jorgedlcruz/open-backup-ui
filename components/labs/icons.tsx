@@ -1,9 +1,9 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import {
   Activity, Boxes, CalendarClock, ChartArea, ChartBar, ChartLine, ChartPie,
   ClipboardCheck, DatabaseBackup, Files, Gauge, HardDrive, History, KeyRound,
   LayoutDashboard, LayoutGrid, Radar, Server, ServerCog, ShieldAlert, ShieldCheck,
-  SquareActivity, Table2, TrendingUp, createLucideIcon, type LucideIcon,
+  SquareActivity, Table2, TrendingUp, Users, ListChecks, ContactRound, createLucideIcon, type LucideIcon,
 } from 'lucide-react'
 import type { SourceId, ViewId } from '@/lib/labs/model'
 
@@ -26,6 +26,9 @@ const sourceIcons = {
   proxies: ServerCog,
   servers: Server,
   licenses: KeyRound,
+  m365Licenses: ContactRound,
+  m365Protection: Users,
+  m365Jobs: ListChecks,
 } satisfies Record<SourceId, LucideIcon>
 
 // Lucide's Donut represents food. Use a segmented ring in the same 24px grid

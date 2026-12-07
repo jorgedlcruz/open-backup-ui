@@ -1,11 +1,10 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 import { defaultColumns, fieldsFor, type Field } from './catalog'
 import { CANVAS_WIDTH, CANVAS_HEIGHT, MAX_CANVAS_HEIGHT, normalizeLayout } from './layout'
 export { CANVAS_WIDTH, CANVAS_HEIGHT } from './layout'
 export type { Field } from './catalog'
 
-export const LABS_COOKIE = 'open-backup-ui-labs'
 /** Local layout identity also works on trusted LAN HTTP origins (no randomUUID there). */
 export function newWidgetId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
@@ -30,8 +29,16 @@ export const sources = [
   { id: 'proxies', name: 'Backup Proxies', detail: 'Readiness, task limits, transport modes and managed hosts.', family: 'Infrastructure' },
   { id: 'servers', name: 'Managed Servers', detail: 'Reported server status, updates and infrastructure roles.', family: 'Infrastructure' },
   { id: 'licenses', name: 'License Health', detail: 'Entitlement usage, expiry, support and licensing findings.', family: 'Infrastructure' },
+  { id: 'm365Licenses', name: 'Microsoft 365 License Usage', detail: 'Used, remaining and total user licenses.', family: 'Microsoft 365' },
+  { id: 'm365Protection', name: 'Microsoft 365 Protected Workloads', detail: 'Protected users, groups, sites and teams by workload type.', family: 'Microsoft 365' },
+  { id: 'm365Jobs', name: 'Microsoft 365 Job Outcomes', detail: 'Backup jobs grouped by their latest reported status.', family: 'Microsoft 365' },
 ] as const
 export type SourceId = typeof sources[number]['id']
+export type M365Source = Extract<typeof sources[number], { family: 'Microsoft 365' }>['id']
+export const isM365Source = (source: string): source is M365Source => sources.some(item => item.family === 'Microsoft 365' && item.id === source)
+export function widgetSourcesFor(hasVbr: boolean, hasVb365: boolean) {
+  return sources.filter(item => item.family === 'Microsoft 365' ? hasVb365 : hasVbr)
+}
 export const views = [
   { id: 'grid', name: 'Object grid' }, { id: 'table', name: 'Simple table' },
   { id: 'donut', name: 'Donut' }, { id: 'pie', name: 'Pie' },
@@ -50,7 +57,7 @@ const numeric = (min: number, max: number) => z.number().finite().min(min).max(m
 export const filterSchema = z.object({ field: z.string().max(80), op: z.enum(['contains', 'equals', 'not', 'gt', 'lt', 'empty']), value: z.string().max(300) })
 export type Filter = z.infer<typeof filterSchema>
 export const widgetSchema = z.object({
-  id: z.string().min(1).max(80), title: z.string().max(120), source: z.enum(['protected', 'objects', 'history', 'jobs', 'malware', 'repositories', 'security', 'forecast', 'runway', 'footprint', 'retention', 'hygiene', 'overview', 'proxies', 'servers', 'licenses']),
+  id: z.string().min(1).max(80), title: z.string().max(120), source: z.enum(sources.map(item => item.id)),
   view: z.enum(['grid', 'table', 'donut', 'pie', 'bar', 'line', 'area', 'kpi', 'treemap', 'radar']),
   x: numeric(0, CANVAS_WIDTH - 240), y: numeric(0, MAX_CANVAS_HEIGHT - 200), w: numeric(240, CANVAS_WIDTH), h: numeric(200, CANVAS_HEIGHT),
   range: z.enum(['24h', '7d', '30d']), query: z.string().max(300), searchField: z.string().max(80),
@@ -112,11 +119,15 @@ export function createWidget(source: SourceId, view: ViewId, box: Pick<Widget, '
     metrics: source === 'repositories' ? ['used'] : source === 'protected' || source === 'objects' ? ['size'] : ['count'], aggregate: 'sum', bucket: 'day', hidden: [], sort: '', direction: 'desc', limit: view === 'grid' || view === 'table' ? 100 : 12,
     splitBy: temporal && source === 'history' ? 'jobName' : '', seriesLimit: 12, hiddenSeries: [], seriesNames: {}, metricNames: {}, metricAggregates: {}, legendValues: true, labelMode: 'name-value', labelField: source === 'history' ? 'jobName' : 'name', detailField: 'status', kpiMode: 'groups', horizontal: view === 'bar',
     gridMode: 'groups', palette: 'brand', legend: true, labels: false, stacked: false, smooth: true, density: 'comfortable' }
-  const defaults: Partial<Record<SourceId, string[]>> = { forecast: ['recorded', 'projected'], runway: ['used'], footprint: ['size'], retention: ['size'], hygiene: ['findings'], overview: ['active', 'attention', 'failedRuns', 'atRisk'], proxies: ['tasks'], servers: ['assignments'], licenses: ['utilization'] }
+  const defaults: Partial<Record<SourceId, string[]>> = { forecast: ['recorded', 'projected'], runway: ['used'], footprint: ['size'], retention: ['size'], hygiene: ['findings'], overview: ['active', 'attention', 'failedRuns', 'atRisk'], proxies: ['tasks'], servers: ['assignments'], licenses: ['utilization'],
+    m365Licenses: view === 'kpi' || view === 'grid' ? ['consumed', 'licensed', 'remaining', 'utilization'] : ['consumed', 'licensed'],
+    m365Protection: ['workloads'], m365Jobs: ['jobs'],
+  }
   if (defaults[source]) widget.metrics = defaults[source]!
   if (['pie', 'donut', 'treemap'].includes(view)) widget.metrics = widget.metrics.slice(0, 1)
   if (source === 'forecast') { widget.forecastMode = 'files'; widget.groupBy = ['line', 'area', 'table'].includes(view) ? 'time' : 'name'; widget.limit = 500; widget.smooth = false; widget.legendValues = false; widget.aggregate = ['kpi', 'grid', 'bar'].includes(view) ? 'max' : 'avg' }
   if (source === 'overview') { widget.range = '24h'; widget.kpiMode = 'total' }
+  if (source === 'm365Licenses') widget.kpiMode = 'total'
   return widget
 }
 export function filterRows(data: Dataset, widget: Widget): RecordRow[] {

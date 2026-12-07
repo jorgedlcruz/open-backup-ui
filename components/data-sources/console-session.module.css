@@ -1,0 +1,15 @@
+/* Open Backup UI v1.4.0 */
+.entry{min-height:100dvh;display:grid;place-items:center;padding:2rem 1rem}
+.entry>div{width:min(100%,27rem)}
+.brand{font-size:1.45rem;font-weight:650;letter-spacing:-.035em;margin:0 0 1.25rem}
+.card{display:grid;gap:1rem;padding:1.25rem;border:1px solid var(--border);background:var(--card);color:var(--card-foreground);border-radius:var(--radius);text-align:start;min-width:0}
+.header,.source,.actions{display:flex;align-items:center;gap:.65rem}
+.header svg,.source svg{color:var(--primary);flex-shrink:0}
+.header h2{font-size:1.1rem;font-weight:650}
+.source,.current{font-size:.875rem;overflow-wrap:anywhere}
+.source small,.current span{display:block;color:var(--muted-foreground);font-size:.8rem}
+.form{display:grid;gap:.9rem;max-width:30rem}
+.form label{display:grid;gap:.35rem;font-size:.85rem;font-weight:500}
+.form select{height:2.3rem;border:1px solid var(--border);background:var(--background);color:var(--foreground);border-radius:var(--radius);padding:0 .65rem}
+.actions{flex-wrap:wrap}
+.card [role=alert]{font-size:.875rem;color:var(--destructive)}

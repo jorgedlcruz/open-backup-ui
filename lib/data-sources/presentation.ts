@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { MessageValues } from '@/lib/i18n/model'
 
 type Translate = (source: string, values?: MessageValues) => string
@@ -17,6 +17,12 @@ export const sourceMessages = [
   'API response verified without an authenticated token; authentication remains unverified.',
   'The endpoint responded but did not return a readable API response.',
   'No API response received. Check the endpoint, network, TLS and service availability.',
+  'The application host was denied outbound network access. Check its network permissions.',
+  'The application host could not resolve the server name. Check DNS and the source address.',
+  'The server refused the connection. Check the API service and port.',
+  'The application host has no network route to the endpoint. Check routing and firewall rules.',
+  'The connection timed out. Check the network path and API service.',
+  'TLS certificate verification failed. Check the certificate name, validity and trust chain.',
   'The connection check could not complete. Retry this source.',
   'The data-source request could not be completed. Check the connection details and try again.',
   'Data-source changes must originate from this application.',
@@ -50,6 +56,7 @@ export const sourceMessages = [
 
 const exactMessages = new Set<string>(sourceMessages)
 const templates = [
+  [/^The sign-in endpoint returned HTTP (\d{3})\. Check the API endpoint and service status\.$/, 'The sign-in endpoint returned HTTP {status}. Check the API endpoint and service status.'],
   [/^The source returned HTTP (\d{3})\. It is reachable, but API access could not be verified\.$/, 'The source returned HTTP {status}. It is reachable, but API access could not be verified.'],
   [/^Authentication was not accepted \(HTTP (\d{3})\)\. Check credentials, permissions and any MFA requirements\.$/, 'Authentication was not accepted (HTTP {status}). Check credentials, permissions and any MFA requirements.'],
   [/^The application returned an unexpected response \(HTTP (\d{3})\)\. Please retry\.$/, 'The application returned an unexpected response (HTTP {status}). Please retry.'],

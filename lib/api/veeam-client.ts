@@ -1,7 +1,8 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 // Veeam Backup & Replication API Client
 // This client now uses Next.js API routes to avoid CORS issues
 import { applicationRequest, ApplicationRequestError } from './application-request';
+import { notifyJobSourceChanged } from '../job-builder/source-change';
 
 import {
   VeeamBackupJob,
@@ -58,6 +59,8 @@ import {
 import { VBMJob, VBMJobsResponse, VBMJobSession, VBMJobSessionsResponse, VBMLicense, VBMHealth, VBMServiceInstance, VBMOrganization, VBMOrganizationsResponse, VBMUsedRepositoriesResponse, VBMUsedRepository, VBMProtectedUser, VBMProtectedUsersResponse, VBMProtectedGroup, VBMProtectedGroupsResponse, VBMProtectedSite, VBMProtectedSitesResponse, VBMProtectedTeam, VBMProtectedTeamsResponse, VBMRestorePoint, VBMRestorePointsResponse, VBMBackupRepository, VBMBackupRepositoriesResponse, VB365LicensedUser, VB365LicensedUsersResponse, VB365Proxy, VB365ProxiesResponse, VB365Repository, VB365RepositoriesResponse } from '@/lib/types/vbm';
 import { AuthDebouncer, RateLimiter } from '@/lib/utils/rate-limiter';
 import { applicationApiUrl } from './application-url';
+import type { HistoryDays, HistoryMode, HistorySource } from '../overview/history';
+import type { PulseHistoryPaging, PulseParts, PulseSourceSnapshot, Timed } from '../overview/summary';
 import type { Platform, Snapshot } from '../licensing/model';
 import type {BatchInput,BatchReceipt} from '../restore-points/batch';
 import type { GuestDirectory, GuestRestoreChallenge, GuestRestoreCheck, GuestRestorePlan, GuestRestoreRequest, GuestSearch, GuestTask, InventoryKind, RestoreDraft, RestoreInventoryPage, RestoreOperation, RestoreOptions, RestorePlatform, RestoreStartStatus } from '../restore-points/workflow';
@@ -93,11 +96,33 @@ export class VeeamApiClient {
 
   private serverHeaders: Record<string, string> = {};
 
-  // Saved sources and sign-in cookies authenticate on the server. Environment
-  // sessions may instead use the browser's existing VBR bearer after a restore.
   public async requestActivity<T>(path: string, init: RequestInit = {}): Promise<T> {
     const recoveryFeed = /^\/api\/vbr\/recovery-center(?:$|\?)/.test(path) && (init.method || 'GET') === 'GET';
     if (!recoveryFeed && !/^\/api\/vbr\/activity(?:$|[/?])/.test(path)) throw new Error('Invalid Activity path.');
+    return this.requestWithVbrSession<T>(path, init);
+  }
+
+  public getDeploymentInsights(signal: AbortSignal, mode: 'read' | 'refresh' | 'enrich' = 'read') {
+    const query = mode === 'read' ? '' : '?' + mode + '=true';
+    return this.requestWithVbrSession<import('@/lib/deployment-insights/evidence-types').DeploymentEvidence>(
+      '/api/vbr/deployment-insights' + query, { signal, cache: 'no-store' },
+    );
+  }
+
+  public getDeploymentView(signal: AbortSignal, mode: 'read' | 'refresh' | 'enrich', version?: string, scopeQuery='') {
+    const query = new URLSearchParams(scopeQuery);
+    query.set('view','insights');
+    if (mode !== 'read') query.set(mode, 'true');
+    return this.requestWithVbrSession<import('@/lib/deployment-insights/presentation').DeploymentViewReply>(
+      '/api/vbr/deployment-insights?' + query, {
+        signal, headers: version ? { 'x-deployment-version': version } : undefined,
+      },
+    );
+  }
+
+  // Saved sources and sign-in cookies authenticate on the server. Environment
+  // sessions may instead use the browser's existing VBR bearer after a restore.
+  private async requestWithVbrSession<T>(path: string, init: RequestInit): Promise<T> {
     const send = (token?: string) => {
       const headers = new Headers(init.headers);
       if (token) headers.set('Authorization', 'Bearer ' + token);
@@ -108,7 +133,9 @@ export class VeeamApiClient {
     catch (error) {
       if ((init.method || 'GET') !== 'GET' || !(error instanceof ApplicationRequestError) ||
         error.kind !== 'response' || error.status !== 401 || init.signal?.aborted) throw error;
-      return send(await this.authenticate());
+      // Keep the original 401 when the fallback cannot establish a session.
+      const token = await this.authenticate().catch(() => { throw error; });
+      return send(token);
     }
   }
 
@@ -117,6 +144,7 @@ export class VeeamApiClient {
   }
 
   public setToken(token: string) {
+    if (this.token !== token && typeof window !== 'undefined') notifyJobSourceChanged();
     this.token = token;
     this.tokenExpiry = new Date(Date.now() + 86400000); // 24 hours expiry for injected token
   }
@@ -156,7 +184,7 @@ export class VeeamApiClient {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || `Authentication failed: ${response.status}`);
+        throw new ApplicationRequestError(errorData.error || `Authentication failed: ${response.status}`, 'response', response.status);
       }
 
       const data: TokenResponse = await response.json();
@@ -268,6 +296,7 @@ export class VeeamApiClient {
     this.token = null;
     this.refreshToken = null;
     this.tokenExpiry = null;
+    if (typeof window !== 'undefined') notifyJobSourceChanged();
   }
 
   async getProtectionTopology(signal?: AbortSignal): Promise<import('@/lib/topology/model').TopologySnapshot> {
@@ -319,8 +348,9 @@ export class VeeamApiClient {
     return this.request(`/protection-groups${id ? `/${encodeURIComponent(id)}` : ''}`, { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
   }
 
-  async getSessionInvestigation(id: string, signal?: AbortSignal): Promise<import('@/lib/investigation/model').SessionInvestigation> {
-    return this.request(`/investigation/sessions/${encodeURIComponent(id)}`, { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
+  async getSessionInvestigation(id: string, signal?: AbortSignal, sourceKey?: string): Promise<import('@/lib/investigation/model').SessionInvestigation> {
+    const query = sourceKey ? '?' + new URLSearchParams({sourceKey}) : '';
+    return this.request(`/investigation/sessions/${encodeURIComponent(id)}${query}`, { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
   }
 
   async getTaskInvestigation(sessionId: string, taskId: string, signal?: AbortSignal, sourceKey?: string): Promise<import('@/lib/investigation/model').TaskInvestigation> {
@@ -853,6 +883,56 @@ export class VeeamApiClient {
     }
   }
 
+  private readPulseSummary<T>(platform: HistorySource, resource: string, signal: AbortSignal): Promise<T> {
+    const path = `/api/${platform}/${resource}`;
+    return platform === 'vbr'
+      ? this.requestWithVbrSession<T>(path, {signal})
+      : applicationRequest<T>(path, {signal});
+  }
+
+  getRecoveryHorizon(platform: HistorySource, date: string, signal: AbortSignal): Promise<import('../overview/recovery-horizon').RecoveryHorizon> {
+    return this.readPulseSummary(platform, 'recovery-horizon?' + new URLSearchParams({ date }), signal);
+  }
+
+  getRecoveryEvidence(platform: HistorySource, days: HistoryDays, signal: AbortSignal, refresh = false): Promise<import('../overview/recovery-evidence').RecoveryEvidence> {
+    return this.readPulseSummary(platform, 'recovery-evidence?days=' + days + (refresh ? '&refresh=true' : ''), signal);
+  }
+
+  getPulseSnapshot(platform: HistorySource, signal: AbortSignal): Promise<PulseSourceSnapshot> {
+    return this.readPulseSummary(platform, 'pulse-summary', signal);
+  }
+
+  getPulseSummaryPart<K extends keyof PulseParts>(
+    platform: HistorySource, key: K, mode: HistoryMode, days: HistoryDays, signal: AbortSignal, refresh = false,
+  ): Promise<Timed<PulseParts[K]> & {ranges?: Partial<Record<HistoryDays, Timed<PulseParts[K]>>>; paging?: PulseHistoryPaging}> {
+    const params = new URLSearchParams({summary: 'true'});
+    if (refresh) params.set('refresh', 'true');
+    const endpoints = {
+      inventory: platform === 'vbr' ? 'protected-data' : 'protected-operations',
+      missed: 'pulse-workloads',
+      history: platform === 'vbr' ? 'activity/protection-history' : 'protection-history',
+    };
+    if (key === 'inventory') params.set('view', 'overview');
+    if (key === 'history') {
+      params.set('mode', mode);
+      params.set('days', String(days));
+    }
+    return this.readPulseSummary(platform, endpoints[key] + '?' + params, signal);
+  }
+
+  async getPulseWorkloads(platform: 'vbr' | 'vbm', signal: AbortSignal, refresh: boolean, protectedCategory?: string): Promise<import('@/lib/overview/workloads').PulseWorkloads> {
+    const query = new URLSearchParams()
+    if (refresh) query.set('refresh', 'true')
+    if (platform === 'vbr' && protectedCategory !== undefined) {
+      query.set('coverage', 'protected')
+      if (protectedCategory) query.set('category', protectedCategory)
+    }
+    const path = '/pulse-workloads' + (query.size ? '?' + query : '')
+    return platform === 'vbm'
+      ? this.requestVBM(path, { signal, cache: 'no-store' })
+      : this.requestWithVbrSession('/api/vbr' + path, {signal})
+  }
+
   async getProtectedDataOperations(recoveryTimes: boolean, signal?: AbortSignal, refresh = false): Promise<import('@/lib/protected-data/model').Snapshot> {
     return this.request(`/protected-data?operations=true&recoveryTimes=${recoveryTimes}${refresh ? '&refresh=true' : ''}`, { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
   }
@@ -875,12 +955,13 @@ export class VeeamApiClient {
 
 
 
-  async getRestorePointEvidence(params: { objectId?: string; backupId?: string; refresh?: boolean }, signal?: AbortSignal): Promise<import('@/lib/restore-points/model').RestorePointSnapshot> {
+  async getRestorePointEvidence(params: { objectId?: string; backupId?: string; pointId?: string; refresh?: boolean }, signal?: AbortSignal): Promise<import('@/lib/restore-points/model').RestorePointSnapshot> {
     const query = new URLSearchParams();
     if (params.objectId) query.set('objectId', params.objectId);
     if (params.backupId) query.set('backupId', params.backupId);
+    if (params.pointId) query.set('pointId', params.pointId);
     if (params.refresh) query.set('refresh', 'true');
-    return this.request(`/restore-points?${query}`, { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
+    return this.requestWithVbrSession(`/api/vbr/restore-points?${query}`, { signal, cache: 'no-store' });
   }
 
   getRecoveryPickerPage<T>(query:URLSearchParams,signal?:AbortSignal):Promise<import('../restore-points/recovery-picker').PickerPage<T>> {
@@ -1277,7 +1358,7 @@ export class VeeamApiClient {
       // 3. Drill down into each target
       const drillPromises = drillTargets.map(async (target) => {
         try {
-          // Use the item's name (e.g., vcsa.jorgedelacruz.es) to fetch its children
+          // Use the inventory server's name to fetch its children.
           if (!target.name) return [];
 
           const drillParams = new URLSearchParams()
@@ -1600,8 +1681,8 @@ export class VeeamApiClient {
     return this.requestVBM(`/operations?days=${days}`, { signal, cache: 'no-store' });
   }
 
-  async getVBMProtectedOperations(signal?: AbortSignal): Promise<import('@/lib/vbm-protected/model').Inventory> {
-    return this.requestVBM('/protected-operations', { signal, cache: 'no-store' });
+  async getVBMProtectedOperations(signal?: AbortSignal, refresh=false): Promise<import('@/lib/vbm-protected/model').Inventory> {
+    return applicationRequest('/api/vbm/protected-operations' + (refresh ? '?refresh=true' : ''), { signal });
   }
 
   async getVBMOrganizationOperations(organizationId?: string, signal?: AbortSignal): Promise<import('@/lib/vbm-organizations/model').Snapshot> {
@@ -1616,8 +1697,10 @@ export class VeeamApiClient {
     return this.requestVBM(`/proxy-operations${proxyId ? `?${new URLSearchParams({ proxyId })}` : ''}`, { signal, cache: 'no-store' });
   }
 
-  async getVBMProtectedDetail(type: string, id: string, signal?: AbortSignal): Promise<import('@/lib/vbm-protected/model').Detail> {
-    return this.requestVBM(`/protected-operations?${new URLSearchParams({ type, id })}`, { signal, cache: 'no-store' });
+  async getVBMProtectedDetail(type: string, id: string, signal?: AbortSignal, focus?: Record<'point'|'at'|'organizationId'|'repositoryId',string>, refresh=false): Promise<import('@/lib/vbm-protected/model').Detail> {
+    const query=new URLSearchParams({type,id,...focus});
+    if (refresh) query.set('refresh','true');
+    return applicationRequest(`/api/vbm/protected-operations?${query}`, { signal });
   }
 
   async getVBMJobOperations(window: import('@/lib/vbm-jobs/model').Window, jobId?: string, signal?: AbortSignal): Promise<import('@/lib/vbm-jobs/model').JobsSnapshot> {

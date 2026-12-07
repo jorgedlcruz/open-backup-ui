@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 // API Route for Veeam Authentication
 // This route handles authentication with the Veeam API server-side to avoid CORS issues
 

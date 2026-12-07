@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { veeamApi } from '@/lib/api/veeam-client'
@@ -46,8 +46,11 @@ export function useProtectedData() {
       if(!pending.current && Number.isFinite(expires) && expires<=Date.now())setRequest(previous=>({revision:previous.revision+1,force:false}))
     }
     const timer=setInterval(tick,60000)
+    const readInterval=()=>setRequest(previous=>({revision:previous.revision+1,force:false}))
+    const onStorage=(event:StorageEvent)=>{if(event.key==='cache-settings-changed')readInterval()}
+    window.addEventListener('storage',onStorage)
     document.addEventListener('visibilitychange',tick)
-    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick)}
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',tick);window.removeEventListener('storage',onStorage)}
   },[])
   return {data,error,recoveryError,loading,recoveryLoading,now,refresh}
 }

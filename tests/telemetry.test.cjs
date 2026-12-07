@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), ts = require('typescript'), vm = require('node:vm')
 const compile = filename => ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (module, filename) => module._compile(compile(filename), filename)
@@ -135,4 +134,52 @@ test('refresh and report generation neither initialize nor capture nor clear his
   h.calls.length = 0
   for (let i = 0; i < 3; i++) assert.equal(m.diagnosticReport(h.runtime.telemetrySnapshot()).lastRequestError.status, 429)
   assert.equal(h.calls.length, 0)
+})
+
+function feedbackHarness(state = {}, send = async () => new Response(null, { status: 200 })) {
+  const requests = []
+  const feedback = {}
+  vm.runInNewContext(compile(require.resolve('../lib/telemetry/feedback.ts')), {
+    exports: feedback, URL, AbortSignal,
+    require: name => ({
+      '../telemetry': { TELEMETRY_CONFIG: { POSTHOG_HOST: 'https://feedback.invalid', POSTHOG_KEY: 'public-test-token' } },
+      './runtime': { telemetrySnapshot: () => snapshot(state) },
+    })[name],
+    fetch: async (url, init) => { requests.push({ url, init }); return send() },
+  })
+  return { feedback, requests }
+}
+
+test('feedback requires valid text and current browser and SDK capture permission', async () => {
+  for (const state of [{ preference: { enabled: false } }, { preference: { enabled: null } }, { optedOut: true }, { optedOut: null }, { initialized: false }, { runtimeError: true }, { configured: false }]) {
+    const { feedback, requests } = feedbackHarness(state)
+    assert.equal(await feedback.sendFeedback('Example', 'submission'), 'disabled')
+    assert.equal(requests.length, 0)
+  }
+  const { feedback, requests } = feedbackHarness()
+  for (const value of [' \n ', 'x'.repeat(1001)]) assert.equal(await feedback.sendFeedback(value, 'submission'), 'invalid')
+  assert.equal(requests.length, 0)
+})
+
+test('explicit feedback sends just the trimmed message with a submission-scoped ID', async () => {
+  const { feedback, requests } = feedbackHarness()
+  assert.equal(await feedback.sendFeedback('  Example  ', 'submission'), 'sent')
+  assert.equal(requests.length, 1)
+  const { url, init } = requests[0]
+  assert.equal(url.href, 'https://feedback.invalid/i/v0/e/')
+  assert.equal(init.credentials, 'omit')
+  assert.equal(init.referrerPolicy, 'no-referrer')
+  assert.equal(init.redirect, 'error')
+  assert.deepEqual(JSON.parse(init.body), {
+    event: 'feedback_submitted', api_key: 'public-test-token', distinct_id: 'submission', uuid: 'submission',
+    properties: { message: 'Example', $process_person_profile: false, $geoip_disable: true },
+  })
+})
+
+test('feedback never reports receipt after a rejection or timeout and never retries automatically', async () => {
+  for (const send of [() => new Response(null, { status: 429 }), () => { throw Error('Timeout') }]) {
+    const { feedback, requests } = feedbackHarness({}, send)
+    assert.equal(await feedback.sendFeedback('Example', 'submission'), 'unconfirmed')
+    assert.equal(requests.length, 1)
+  }
 })

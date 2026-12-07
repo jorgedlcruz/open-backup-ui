@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 export interface RestorePoint {
   recoveryKinds?: import('./recovery-picker').RecoveryKind[];
   // Membership established by VBR's object-scoped restore-point collection.
@@ -19,7 +19,7 @@ export interface BackupEvidence {
 }
 export interface RestorePointSnapshot {
   sourceName: string; sourceKey?: string; fetchedAt: string; objectId?: string; backupId?: string;
-  subject: { id: string; name?: string | null; platformName?: string | null; type?: string | null; size?: number | null } | null;
+  subject: { id: string; name?: string | null; platformName?: string | null; type?: string | null; size?: number | null; cloud?:{workload?:string|null} } | null;
   data: RestorePoint[]; pointsComplete: boolean; backups: BackupEvidence[]; files: BackupFile[];
   filesComplete: boolean; repositories: { id: string; name?: string | null; isOnline?: boolean | null }[]; warnings: string[];
 }

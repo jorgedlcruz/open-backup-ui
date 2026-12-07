@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
@@ -43,7 +42,7 @@ class ShareError extends Error {
 }
 const bodyReader = mocked('../lib/server/kiosk-http.ts', {
   'next/server':response,'./config-store':{},'./request-origin':origin,
-  '../labs/sharing':{},'./kiosk-shares':{ShareError},
+  '../labs/model':require('../lib/labs/model.ts'),'../labs/sharing':{},'./kiosk-shares':{ShareError},
 })
 function request(opts = {}) {
   const url = new URL('/api/vbr/entra-inventory/add',app)

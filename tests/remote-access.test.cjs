@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path')
 function load(file,extras={}) {
@@ -89,6 +89,30 @@ test('cached metadata never restores authentication, credentials or injected fie
 test('server API calls use loopback even when a public app URL is configured',()=>{
   const m=load('lib/api/application-url.ts',{process:{env:{NEXT_PUBLIC_APP_URL:'https://backup.trycloudflare.com'}}})
   assert.equal(m.applicationApiUrl('/api/veeam/jobs'),'http://127.0.0.1:3000/api/veeam/jobs')
+})
+test('inventory lookup uses the internal listener for both the root and vCenter requests', async () => {
+  const api = load('lib/api/application-url.ts', {process: {env: {PORT: '8100'}}})
+  const calls = []
+  const modules = {
+    'next/server': {NextResponse: Response},
+    'next/headers': {cookies: async () => ({getAll: () => []})},
+    '@/lib/api/application-url': api,
+  }
+  const route = load('app/api/veeam/inventory/lookup-by-objectid/route.ts', {
+    require: name => modules[name],
+    fetch: async (url, options) => {
+      calls.push([url, options.redirect])
+      return Response.json({data: calls.length === 1
+        ? [{type: 'vCenterServer', hostName: 'vcenter.example.test'}]
+        : [{type: 'VirtualMachine', name: 'demo'}]})
+    },
+  })
+  const result = await route.POST({headers: new Headers({host: 'console.example.test'}), json: async () => ({name: 'demo'})})
+  assert.equal((await result.json()).workload.name, 'demo')
+  assert.deepEqual(calls, [
+    ['http://127.0.0.1:8100/api/veeam/inventory', 'error'],
+    ['http://127.0.0.1:8100/api/veeam/inventory/vcenter.example.test', 'error'],
+  ])
 })
 test('server API calls support a configured internal port or origin; browser calls stay relative',()=>{
   assert.equal(load('lib/api/application-url.ts',{process:{env:{PORT:'3100'}}}).applicationApiUrl('/api/veeam/jobs'),'http://127.0.0.1:3100/api/veeam/jobs')

@@ -1,5 +1,10 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { RecoverySession } from './model'
+
+export function recoverySessionHref(session: Pick<RecoverySession, 'id' | 'parentSessionId'>) {
+  const target = session.parentSessionId || session.id
+  return '/vbm/recovery-center/' + encodeURIComponent(target) + (session.parentSessionId ? '#operations' : '')
+}
 
 /** Compact display reference. Navigation and Veeam requests always use the full UUID. */
 export function recoverySessionReference(id: string): string | undefined {

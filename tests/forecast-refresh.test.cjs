@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
@@ -12,7 +11,9 @@ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText, file)
 
-const { ForecastCache, FORECAST_CACHE_INTERVAL } = require('../lib/forecast/cache.ts')
+const { ForecastCache } = require('../lib/forecast/cache.ts')
+const { DEFAULT_CACHE_MINUTES } = require('../lib/cache/settings.ts')
+const defaultInterval = () => DEFAULT_CACHE_MINUTES * 60_000
 const { readCacheScope } = require('../lib/server/read-cache-scope.ts')
 const { TopologyRequestError } = require('../lib/topology/load.ts')
 const base = Date.parse('2026-10-27T12:00:00Z')
@@ -33,7 +34,7 @@ function harness(options = {}) {
   let now = base, interval
   const records = new Map((options.sources || [source()]).map(item => [item.id, item]))
   const calls = [], measurements = [], authentications = [], renewals = [], loads = [], collectorReads = []
-  const cache = new ForecastCache(() => now)
+  const cache = new ForecastCache(() => now, 20, options.interval ?? defaultInterval)
   class Clock extends Date { constructor(...args) { super(...(args.length ? args : [now])) } static now() { return now } }
   const file = require.resolve('../lib/server/forecast-cache.ts'), realRequire = createRequire(file), exports = {}
   const snapshot = name => ({
@@ -91,18 +92,18 @@ function harness(options = {}) {
   }
 }
 
-test('server startup warms planning without a browser and refreshes at the 30-minute boundary', async () => {
+test('server startup warms planning without a browser and refreshes at the configured freshness boundary', async () => {
   const h = harness()
   h.exports.startForecastRefresh()
   await h.settled()
   assert.equal(h.loads.length, 1)
   h.exports.startForecastRefresh()
-  h.advance(FORECAST_CACHE_INTERVAL - 1); h.tick(); await h.settled()
+  h.advance(defaultInterval() - 1); h.tick(); await h.settled()
   assert.equal(h.loads.length, 1)
   h.advance(1); h.tick(); await h.settled()
   assert.equal(h.loads.length, 2)
   assert.equal(h.measurements.length, 2)
-  assert.equal(h.measurements[1].at - h.measurements[0].at, 1800000)
+  assert.equal(h.measurements[1].at - h.measurements[0].at, 3600000)
 })
 
 test('cached page reads preserve snapshot time and do not record old capacity as a new sample', async () => {
@@ -115,7 +116,25 @@ test('cached page reads preserve snapshot time and do not record old capacity as
   assert.equal(h.measurements.length, 1)
   assert.equal(h.collectorReads.length, 2)
   assert.equal(second.collector.intervalMinutes, 15)
-  assert.equal(second.cache.intervalMinutes, 30)
+  assert.equal(second.cache.intervalMinutes, DEFAULT_CACHE_MINUTES)
+})
+
+test('a running scheduler recalculates existing source deadlines after a change in Settings', async () => {
+  let minutes = 60
+  const h = harness({ interval: () => minutes * 60_000 })
+  h.exports.startForecastRefresh()
+  await h.settled()
+  h.advance(40 * 60_000)
+  h.tick(); await h.settled()
+  assert.equal(h.loads.length, 1)
+  minutes = 30
+  h.tick(); await h.settled()
+  assert.equal(h.loads.length, 2)
+  minutes = 120
+  h.advance(60 * 60_000)
+  h.tick(); await h.settled()
+  assert.equal(h.loads.length, 2)
+  assert.equal((await h.request()).cache.intervalMinutes, 120)
 })
 
 test('mini preview reads only its current scope and rejects reconfigured credentials', async () => {

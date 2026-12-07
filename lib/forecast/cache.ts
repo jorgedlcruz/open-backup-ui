@@ -1,13 +1,13 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { ForecastSnapshot } from './model'
+import { cacheRefreshMs } from '../server/cache-settings'
 
-export const FORECAST_CACHE_INTERVAL = 30 * 60 * 1000
+const FAILURE_RETRY_MS = 30 * 60_000
 
 type CacheOptions = { force?: boolean; background?: boolean; signal?: AbortSignal }
 type Entry = {
   value?: ForecastSnapshot
-  freshUntil: number
-  nextRefresh: number
+  lastAttemptAt?: number
   refreshFailed: boolean
   lastError?: unknown
   pending?: Promise<ForecastSnapshot>
@@ -39,7 +39,7 @@ function waitFor<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
 export class ForecastCache {
   private entries = new Map<string, Entry>()
 
-  constructor(private clock = Date.now, private limit = 20) {}
+  constructor(private clock = Date.now, private limit = 20, private interval = cacheRefreshMs) {}
 
   has(key: string) { return this.entries.has(key) }
 
@@ -51,7 +51,12 @@ export class ForecastCache {
 
   due(key: string) {
     const entry = this.entries.get(key)
-    return !entry || !entry.pending && entry.nextRefresh <= this.clock()
+    return !entry || !entry.pending && this.nextRefresh(entry) <= this.clock()
+  }
+
+  private nextRefresh(entry: Entry, interval = this.interval()) {
+    if (entry.lastAttemptAt === undefined) return 0
+    return entry.lastAttemptAt + (entry.refreshFailed ? FAILURE_RETRY_MS : interval)
   }
 
   delete(key: string) {
@@ -68,7 +73,7 @@ export class ForecastCache {
   private entry(key: string): Entry {
     const existing = this.entries.get(key)
     if (existing) return existing
-    const entry: Entry = { freshUntil: 0, nextRefresh: 0, refreshFailed: false }
+    const entry: Entry = { refreshFailed: false }
     // Never interrupt a shared refresh to make room. An overflow request can still
     // load uncached when every slot is busy, without growing the retained map.
     if (this.entries.size >= this.limit) {
@@ -81,16 +86,18 @@ export class ForecastCache {
 
   private snapshot(entry: Entry, background: boolean): ForecastSnapshot {
     const value = entry.value!
+    const interval = this.interval()
+    const nextRefresh = this.nextRefresh(entry, interval)
     return {
       ...value,
       warnings: [...value.warnings],
       observations: [...value.observations],
       cache: {
-        intervalMinutes: 30,
+        intervalMinutes: interval / 60_000,
         updatedAt: value.fetchedAt,
-        nextRefreshAt: entry.nextRefresh ? new Date(entry.nextRefresh).toISOString() : null,
+        nextRefreshAt: new Date(nextRefresh).toISOString(),
         refreshing: !!entry.pending,
-        stale: entry.refreshFailed || entry.freshUntil <= this.clock(),
+        stale: entry.refreshFailed || nextRefresh <= this.clock(),
         refreshFailed: entry.refreshFailed,
         background,
       },
@@ -104,8 +111,7 @@ export class ForecastCache {
       if (!options.background && options.signal?.aborted) throw cancelled()
       if (entry.invalidated) throw invalidated()
       entry.value = value
-      entry.freshUntil = this.clock() + FORECAST_CACHE_INTERVAL
-      entry.nextRefresh = entry.freshUntil
+      entry.lastAttemptAt = this.clock()
       entry.refreshFailed = false
       entry.lastError = undefined
       return value
@@ -113,10 +119,9 @@ export class ForecastCache {
       if (!options.background && options.signal?.aborted) error = cancelled()
       if (denied(error) || entry.invalidated) {
         entry.value = undefined
-        entry.freshUntil = 0
         entry.refreshFailed = true
         entry.lastError = error
-        entry.nextRefresh = this.clock() + FORECAST_CACHE_INTERVAL
+        entry.lastAttemptAt = this.clock()
         if (entry.invalidated && this.entries.get(key) === entry) this.entries.delete(key)
       } else if (isCancelled(error)) {
         if (!entry.value && this.entries.get(key) === entry) this.entries.delete(key)
@@ -125,7 +130,7 @@ export class ForecastCache {
         // avoid hammering an unavailable source on every page or scheduler tick.
         entry.refreshFailed = true
         entry.lastError = error
-        entry.nextRefresh = this.clock() + FORECAST_CACHE_INTERVAL
+        entry.lastAttemptAt = this.clock()
       }
       throw error
     }).finally(() => {
@@ -144,13 +149,13 @@ export class ForecastCache {
     const background = !!options.background
 
     if (!options.force && entry.value) {
-      if (entry.nextRefresh > this.clock()) return this.snapshot(entry, background)
+      if (this.nextRefresh(entry) > this.clock()) return this.snapshot(entry, background)
       if (background) {
         if (!entry.pending) this.start(key, entry, load, options)
         return this.snapshot(entry, background)
       }
     }
-    if (!options.force && !entry.value && !entry.pending && entry.lastError && entry.nextRefresh > this.clock()) throw entry.lastError
+    if (!options.force && !entry.value && !entry.pending && entry.lastError && this.nextRefresh(entry) > this.clock()) throw entry.lastError
 
     const joined = !!entry.pending
     try {

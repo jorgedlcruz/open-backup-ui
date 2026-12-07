@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { useI18n } from '@/components/providers/i18n-provider'
 
 import { Suspense } from 'react'
@@ -9,7 +9,8 @@ import { RestorePointExplorer } from '@/components/restore-points/restore-point-
 export const dynamic = 'force-dynamic'
 function RestorePointsContent() {
   const params = useSearchParams();
-  return <RestorePointExplorer objectId={params.get('objectId') || undefined} backupId={params.get('backupId') || undefined} name={params.get('name') || undefined} />;
+  return <RestorePointExplorer objectId={params.get('objectId') || undefined} backupId={params.get('backupId') || undefined}
+    pointId={params.get('pointId') || undefined} name={params.get('name') || undefined} />;
 }
 export default function RestorePointsPage() {
   const { t } = useI18n()
