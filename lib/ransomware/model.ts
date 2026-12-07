@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 import { type Evidence, type Session, type Task, validId, time } from '../investigation/model'
 import { knownSize } from '../restore-points/model'
@@ -28,7 +28,7 @@ export type Indicator = {
 export type TaskCoverage = { sessionId: string; name: string; count: number; available: boolean; complete: boolean; error?: string }
 export type Snapshot = {
   sourceName: string; fetchedAt: string; apiRevision: string; warnings: string[];
-  events: Evidence<MalwareEvent>; settings: DetectionSettings | null;
+  events: Evidence<MalwareEvent>; settings: DetectionSettings | null; settingsRequireUpgrade?: boolean;
   sessions: Evidence<Session>; tasks: TaskCoverage[]; anomalies: Indicator[];
   metadata: { scannedSessions: number; scannedTasks: number; measuredTasks: number; globalDataReduction: number | null; readSize: number | null; transferredSize: number | null };
 }

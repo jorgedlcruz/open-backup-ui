@@ -1,0 +1,30 @@
+/* Open Backup UI v1.4.0 */
+.bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-block-end:1.1rem; }
+.trigger, .time { display:inline-flex; min-height:2.25rem; align-items:center; gap:.55rem; border:1px solid var(--border); border-radius:.5rem; background:var(--card); padding:.4rem .7rem; color:var(--foreground); font-size:.8rem; }
+.trigger { cursor:pointer; justify-content:space-between; }
+.trigger > span, .time > span { color:var(--muted-foreground); }
+.trigger > strong { font-weight:600; }
+.trigger:hover, .time:hover { border-color:var(--muted-foreground); }
+.time { position:relative; }
+.time select { cursor:pointer; appearance:none; background:transparent; padding-right:1.3rem; font:inherit; font-weight:600; color:inherit; }
+.time select option { background:var(--popover); color:var(--popover-foreground); }
+.time > svg:last-child { pointer-events:none; position:absolute; right:.7rem; }
+.choices { display:grid; max-height:min(24rem,70vh); overflow:auto; }
+.choices label { display:flex; align-items:center; gap:.65rem; border-radius:.3rem; padding:.4rem .55rem; cursor:pointer; font-size:.85rem; }
+.choices label:hover, .choices label:focus-within { background:var(--accent); color:var(--accent-foreground); }
+.choices input { width:.95rem; height:.95rem; accent-color:var(--primary); }
+.choices .all { border-bottom:1px solid var(--border); margin-bottom:.2rem; padding-bottom:.6rem; }
+.modeSwitch {
+  margin-inline-start: auto; min-height: 2.25rem; max-width: 100%;
+  display: flex; gap: 3px; padding: 3px; border: 1px solid var(--border);
+  border-radius: 7px; background: var(--muted);
+}
+.modeSwitch button { cursor: pointer; padding: .3rem .65rem; border-radius: 4px; font-size: .77rem; white-space: nowrap; }
+.modeSwitch button[aria-pressed="true"] {
+  color: var(--foreground); background: var(--card); box-shadow: 0 0 0 1px var(--border);
+}
+.modeSwitch button:hover { color:var(--ops-accent); }
+@media (max-width: 40rem) {
+  .modeSwitch { margin-inline-start: 0; }
+  .modeSwitch button { white-space: normal; }
+}

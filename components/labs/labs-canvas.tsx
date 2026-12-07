@@ -1,12 +1,12 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
-import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ArrowUpRight, Check, Copy, FlaskConical, Hand, LayoutGrid, LockKeyhole, Magnet, Maximize, MousePointer2, Plus, Redo2, RefreshCw, Share2, SlidersHorizontal, Trash2, Undo2, Unlock, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ArrowUpRight, Check, Copy, Hand, LayoutGrid, LockKeyhole, Magnet, Maximize, MousePointer2, Plus, Redo2, RefreshCw, Share2, SlidersHorizontal, Trash2, Undo2, Unlock, X } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { dataKey, loadDatasets, type DatasetRequest } from '@/lib/labs/data'
-import { CANVAS_WIDTH, createWidget, newWidgetId, emptyBoard, parseBoard, sources, views, type Board, type Dataset, type SourceId, type Widget } from '@/lib/labs/model'
+import { CANVAS_WIDTH, createWidget, newWidgetId, emptyBoard, isM365Source, parseBoard, sources, views, widgetSourcesFor, type Board, type Dataset, type SourceId, type Widget } from '@/lib/labs/model'
 import { boundedBox, canvasHeight, magnetBox, normalizeLayout, placeBox, repelLayout, tidyLayout, type Guide } from '@/lib/labs/layout'
 import { WidgetInspector } from './widget-inspector'
 import { WidgetView } from './widget-view'
@@ -17,7 +17,10 @@ import styles from './labs.module.css'
 
 type Box = Pick<Widget, 'x' | 'y' | 'w' | 'h'>
 type Gesture = { kind: 'draw' | 'move' | 'resize' | 'pan'; x: number; y: number; original: Box; widget?: Widget; pointer: number }
-export function LabsCanvas({ sourceScope }: { sourceScope: string }) {
+const missingVbr = new Error('Connect a VBR source to see live operations data.')
+const missingVb365 = new Error('Connect a Microsoft 365 data source first.')
+
+export function LabsCanvas({ sourceScope, hasVbr, hasVb365 }: { sourceScope: string; hasVbr: boolean; hasVb365: boolean }) {
   const { t } = useI18n()
   const [board, setBoard] = useState<Board>(emptyBoard), [ready, setReady] = useState(false), [saveState, setSaveState] = useState('Loading canvas…')
   const [selected, setSelected] = useState<string | null>(null), [inspector, setInspector] = useState(false)
@@ -92,7 +95,14 @@ export function LabsCanvas({ sourceScope }: { sourceScope: string }) {
     const observer = new ResizeObserver(entries => setFit(Math.max(.2, (entries[0].contentRect.width - 32) / CANVAS_WIDTH)))
     observer.observe(element); return () => observer.disconnect()
   }, [ready])
-  const requestKey = JSON.stringify([...new Map(board.widgets.map(w => [dataKey(w), { source: w.source, range: w.range, repositoryId: w.repositoryId, forecastMode: w.forecastMode, horizon: w.horizon }])).values()])
+  const availableSources = widgetSourcesFor(hasVbr, hasVb365)
+  const availableIds = new Set<SourceId>(availableSources.map(item => item.id))
+  const readableWidgets = board.widgets.filter(widget => availableIds.has(widget.source))
+  const requestKey = JSON.stringify([...new Map(readableWidgets.map(w => [dataKey(w), { source: w.source, range: w.range, repositoryId: w.repositoryId, forecastMode: w.forecastMode, horizon: w.horizon }])).values()])
+  function widgetData(widget: Widget) {
+    if (availableIds.has(widget.source)) return datasets[dataKey(widget)]
+    return isM365Source(widget.source) ? missingVb365 : missingVbr
+  }
   useEffect(() => {
     const requests = JSON.parse(requestKey) as DatasetRequest[]
     if (!requests.length) { setDatasets({}); setRefreshing(false); return }
@@ -161,6 +171,7 @@ export function LabsCanvas({ sourceScope }: { sourceScope: string }) {
   function create(view: Widget['view']) {
     if (!source || !box) return
     const widget = createWidget(source, view, box, newWidgetId())
+    if (isM365Source(source)) widget.title = t(widget.title)
     try { commit({ ...board, widgets: repelLayout([...board.widgets, widget], widget.id, box, gap) }) }
     catch (error) { setNotice(error instanceof Error ? error.message : 'There is no free space for this widget.'); return }
     setChooser(false); setSelected(widget.id); setInspector(true)
@@ -180,11 +191,10 @@ export function LabsCanvas({ sourceScope }: { sourceScope: string }) {
   }
   const current = board.widgets.find(w => w.id === selected)
   const iconButton = (label: string, icon: React.ReactNode, action: () => void, disabled = false) => <button className={styles.iconButton} title={t(label)} aria-label={t(label)} onClick={action} disabled={disabled}>{icon}</button>
-  if (!ready) return <div className={styles.loadingPage} role="status">{t('Opening your atelier…')}</div>
+  if (!ready) return <div className={styles.loadingPage} role="status">{t('Loading canvas…')}</div>
   return <div className={styles.labs}>
     <header className={styles.masthead}>
-      <div><div className={styles.eyebrow}><FlaskConical size={14} />{t('LABS')}<span />{t('YOUR DATA, WITH INTENTION')}</div><h1>{t('Kiosk')} <em>{t('Builder.')}</em></h1><p>{t('Compose a living view of your backup world. Every name, every measure, exactly where it belongs.')}</p></div>
-      <div className={styles.mastheadEnd}><span className={styles.edition}>EXPERIMENT № 001</span><div className={styles.orbitMark} aria-hidden="true"><i /><i /><i /><b /></div></div>
+      <h1>{t('Kiosk Builder')}</h1>
     </header>
     <div className={styles.boardBar}>
       <div className={styles.boardIdentity}><input aria-label={t('Canvas name')} value={board.name} maxLength={100} onChange={e => commit({ ...board, name: e.target.value || 'Untitled exploration' })} /><span role="status"><Check size={11} />{t(saveState)}</span></div>
@@ -209,7 +219,7 @@ export function LabsCanvas({ sourceScope }: { sourceScope: string }) {
                     {iconButton('Duplicate widget', <Copy size={14} />, () => { if (board.widgets.length >= 40) return; const copy = { ...widget, ...placeBox({ ...widget, x: widget.x + 40, y: widget.y + 40 }, board.widgets, gap), id: newWidgetId(), title: `${widget.title.slice(0, 112)} · copy` }; commit({ ...board, widgets: [...board.widgets, copy] }); setSelected(copy.id) }, locked || board.widgets.length >= 40)}
                     {iconButton('Delete widget', <Trash2 size={14} />, () => { commit({ ...board, widgets: board.widgets.filter(w => w.id !== widget.id) }); if (selected === widget.id) setInspector(false) }, locked)}
                   </div></div>
-                  <div className={styles.widgetBody}><WidgetView widget={widget} data={datasets[dataKey(widget)]} refreshing={refreshing} onChange={patch => update(widget.id, patch)} /></div>
+                  <div className={styles.widgetBody}><WidgetView widget={widget} data={widgetData(widget)} refreshing={refreshing} onChange={patch => update(widget.id, patch)} /></div>
                   {!locked && <div className={styles.resize} onPointerDown={e => start(e, 'resize', widget)} aria-hidden="true">⌟</div>}
                 </section>
               })}
@@ -218,14 +228,14 @@ export function LabsCanvas({ sourceScope }: { sourceScope: string }) {
             </div>
           </div>
         </div>
-        <footer className={styles.canvasFooter}><span><i />{t('VBR · DATA SOURCES')}<b>{board.widgets.length} {t(board.widgets.length === 1 ? 'widget' : 'widgets')}</b></span><div><RefreshControls value={board.refresh} onChange={refresh => commit({ ...board, refresh })} />{iconButton('Refresh data', <RefreshCw size={14} className={refreshing ? styles.spinning : ''} />, () => setRefresh(r => r + 1), refreshing || !board.widgets.length)}</div></footer>
+        <footer className={styles.canvasFooter}><span><i />{t('Data sources')}<b>{board.widgets.length} {t(board.widgets.length === 1 ? 'widget' : 'widgets')}</b></span><div><RefreshControls value={board.refresh} onChange={refresh => commit({ ...board, refresh })} />{iconButton('Refresh data', <RefreshCw size={14} className={refreshing ? styles.spinning : ''} />, () => setRefresh(r => r + 1), refreshing || !board.widgets.length)}</div></footer>
       </div>
-      {inspector && current && <WidgetInspector key={current.id} widget={current} data={datasets[dataKey(current)]} locked={locked} onChange={patch => update(current.id, patch)} onClose={() => setInspector(false)} />}
+      {inspector && current && <WidgetInspector key={current.id} widget={current} data={widgetData(current)} locked={locked} onChange={patch => update(current.id, patch)} onClose={() => setInspector(false)} />}
     </div>
     {sharing && <ShareDialog board={board} onClose={() => setSharing(false)} onRefresh={refresh => commit({ ...board, refresh })} />}
     <Dialog open={chooser} onOpenChange={setChooser}><DialogContent className={styles.chooser}>
-      <DialogHeader><div className={styles.eyebrow}>{t(source ? '02 / GIVE IT A SHAPE' : '01 / FOLLOW YOUR CURIOSITY')}</div><DialogTitle className={styles.chooserTitle}>{t(source ? 'How do you want to see it?' : 'Every perspective starts with data.')}</DialogTitle><DialogDescription>{t(source ? 'Choose a starting form. Every detail is yours to change in the inspector.' : 'Choose a data source from your connected VBR environment.')}</DialogDescription></DialogHeader>
-      {!source ? <div className={styles.sourceChoices}>{sources.map(item => <button key={item.id} onClick={() => setSource(item.id)}><span className={styles.sourceBadge}><SourceIcon source={item.id} size={24} /></span><div><small>{t(item.family)}</small><strong>{t(item.name)}</strong><p>{t(item.detail)}</p></div><span aria-hidden="true"><ArrowUpRight size={16} strokeWidth={1.75} /></span></button>)}</div> : <><button className={styles.textButton} onClick={() => setSource(null)}><ArrowLeft size={14} aria-hidden="true" />{t('Change source')} · <SourceIcon source={source} size={16} />{t(sources.find(s => s.id === source)!.name)}</button><div className={styles.viewChoices}>{views.map(view => <button key={view.id} onClick={() => create(view.id)}><span className={styles.viewSymbol}><ViewIcon view={view.id} size={30} /></span><strong>{t(view.name)}</strong></button>)}</div></>}
+      <DialogHeader><div className={styles.eyebrow}>{t(source ? '02 / GIVE IT A SHAPE' : '01 / FOLLOW YOUR CURIOSITY')}</div><DialogTitle className={styles.chooserTitle}>{t(source ? 'How do you want to see it?' : 'Every perspective starts with data.')}</DialogTitle><DialogDescription>{t(source ? 'Choose a starting form. Every detail is yours to change in the inspector.' : 'Choose a VBR or Microsoft 365 data source.')}</DialogDescription></DialogHeader>
+      {!source ? <div className={styles.sourceChoices}>{availableSources.map(item => <button key={item.id} onClick={() => setSource(item.id)}><span className={styles.sourceBadge}><SourceIcon source={item.id} size={24} /></span><div><small>{t(item.family)}</small><strong>{t(item.name)}</strong><p>{t(item.detail)}</p></div><span aria-hidden="true"><ArrowUpRight size={16} strokeWidth={1.75} /></span></button>)}</div> : <><button className={styles.textButton} onClick={() => setSource(null)}><ArrowLeft size={14} aria-hidden="true" />{t('Change source')} · <SourceIcon source={source} size={16} />{t(sources.find(s => s.id === source)!.name)}</button><div className={styles.viewChoices}>{views.map(view => <button key={view.id} onClick={() => create(view.id)}><span className={styles.viewSymbol}><ViewIcon view={view.id} size={30} /></span><strong>{t(view.name)}</strong></button>)}</div></>}
       <div className={styles.chooserFoot}><span>{box?.w} × {box?.h}</span>{t('Live data. Your composition. Endless perspectives.')}</div>
     </DialogContent></Dialog>
   </div>

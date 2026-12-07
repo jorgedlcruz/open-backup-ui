@@ -1,8 +1,8 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../../../../lib/vbr/compatible-fetch'
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { tokenManager } from '@/lib/server/token-manager';
+import { vbrProxyConnection } from '@/lib/server/vbr-proxy-connection';
 import { configStore } from '@/lib/server/config-store';
 
 export const dynamic = 'force-dynamic';
@@ -10,37 +10,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
     try {
         const cookieStore = await cookies();
-        let sourceId = cookieStore.get('veeam_source_id')?.value;
-        const cookieUrl = cookieStore.get('veeam_vbr_token_url')?.value;
-        let baseUrl = cookieUrl || process.env.VEEAM_API_URL || process.env.VBR_API_URL || '';
+        const sourceId = cookieStore.get('veeam_source_id')?.value ??
+            configStore.getAll().find(source => source.platform === 'vbr' && source.authMethod !== 'application')?.id;
 
-        // Check global config if no session context
-        if (!sourceId) {
-            const storedSources = configStore.getAll();
-            const vbrSource = storedSources.find(s => s.platform === 'vbr');
-            if (vbrSource) {
-                sourceId = vbrSource.id;
-                baseUrl = `${vbrSource.protocol}://${vbrSource.host}:${vbrSource.port}`;
-            }
-        }
-
-        if (!baseUrl && !sourceId) {
+        const { baseUrl, token, refresh } = await vbrProxyConnection(request, { sourceId, useSavedToken: true });
+        if (!baseUrl) {
             return NextResponse.json(
                 { error: 'Server configuration error: No configured Data Source' },
                 { status: 500 }
             );
-        }
-
-        let token: string | null = null;
-        if (sourceId) {
-            token = await tokenManager.getToken(sourceId);
-        }
-
-        if (!token) {
-            const authHeader = request.headers.get('authorization');
-            if (authHeader?.startsWith('Bearer ')) {
-                token = authHeader.substring(7);
-            }
         }
 
         if (!token) {
@@ -59,9 +37,9 @@ export async function GET(request: NextRequest) {
         } as RequestInit);
 
         // Auto-refresh mechanism
-        if (response.status === 401 && sourceId) {
+        if (response.status === 401 && refresh) {
             console.log('[License] 401 received, refreshing token...');
-            const newToken = await tokenManager.refreshToken(sourceId);
+            const newToken = await refresh();
             if (newToken) {
                 response = await fetchVbrCompatible(`${baseUrl}/api/v1/license`, {
                     method: 'GET',

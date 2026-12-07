@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
 

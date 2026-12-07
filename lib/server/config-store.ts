@@ -1,6 +1,6 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import fs from 'fs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { withFileLease } from './file-lease';
 import { replaceFile } from './atomic-file';
 import path from 'path';
@@ -21,6 +21,7 @@ export interface VBRSource {
     host: string;
     port: number;
     username: string;
+    authMethod?: 'password' | 'application';
     password?: string; // Only used internally, never returned in list
     protocol: string;
     platform: 'vbr' | 'vb365' | 'vro' | 'one' | 'kasten';
@@ -69,6 +70,15 @@ function publicSource(source: StoredSource): VBRSource {
 }
 function storedSources(): StoredSource[] {
     return fs.existsSync(CONFIG_FILE) ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) : [];
+}
+
+// The request selector is derived from the encrypted credential revision. An
+// in-flight request cannot acquire a different account on its next token lookup.
+const applicationPrefix = 'selected-vbr-app:';
+function applicationSelector(source: StoredSource) {
+    return applicationPrefix + createHash('sha256').update(JSON.stringify([
+        source.id, vbrOrigin(source), source.username, source.encryptedPassword
+    ])).digest('hex');
 }
 // Each writer rechecks the slot under the same lock, including legacy sign-in.
 async function updateCatalog<T>(modify: (stored: StoredSource[]) => Promise<T> | T) {
@@ -161,10 +171,19 @@ export const configStore = {
         return saved ? publicSource(saved) : env;
     },
 
+    getVbrApplicationSelection() {
+        const source = activeStoredVbr(storedSources(), environmentVbr());
+        return source?.authMethod === 'application'
+            ? { id: source.id, origin: vbrOrigin(source), selector: applicationSelector(source) }
+            : null;
+    },
+
     getById(id: string, includePassword = true): VBRSource | null {
         // Handle Environment Variable Sources
         if (id === 'env-vbr') {
-            return environmentVbr();
+            const env = environmentVbr();
+            if (env && activeStoredVbr(storedSources(), env)?.authMethod === 'application') return null;
+            return env;
         }
         if (id === 'env-vb365') {
             const urlStr = process.env.VBM_API_URL;
@@ -196,8 +215,11 @@ export const configStore = {
         if (!fs.existsSync(CONFIG_FILE)) return null;
         const data = fs.readFileSync(CONFIG_FILE, 'utf-8');
         const stored: StoredSource[] = JSON.parse(data);
-        const found = stored.find(s => s.id === id);
-        if (!found || (found.platform === 'vbr' && found !== activeStoredVbr(stored, environmentVbr()))) return null;
+        const active = activeStoredVbr(stored, environmentVbr());
+        const found = id.startsWith(applicationPrefix)
+            ? (active?.authMethod === 'application' && applicationSelector(active) === id ? active : undefined)
+            : stored.find(s => s.id === id);
+        if (!found || (found.platform === 'vbr' && found !== active)) return null;
         if (!includePassword) return publicSource(found);
 
         const { encryptedPassword, ...rest } = found;
@@ -242,6 +264,7 @@ export const configStore = {
                 host: source.host,
                 port: source.port,
                 username: source.username,
+                ...(source.authMethod === 'application' ? {authMethod: 'application' as const} : {}),
                 protocol: source.protocol || 'https',
                 platform: source.platform,
                 ...(source.name ? {name:source.name} : {}),

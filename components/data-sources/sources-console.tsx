@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { SortableGrid } from '@/components/ui/sortable-grid'
@@ -29,7 +29,7 @@ function Authentication({ row }: { row: Row }) {
   const { t } = useI18n()
   return <><span className={cn(ops.badge, row.health.authentication === 'verified' ? ops.success : ['required', 'rejected', 'forbidden'].includes(row.health.authentication) ? ops.warning : ops.neutral)}>{t(authLabels[row.health.authentication])}</span><p className={shared.sub}>{t(row.hasCredentials ? 'Saved credentials available' : 'No saved credentials')}</p></>
 }
-export function SourcesConsole() {
+export function SourcesConsole({account}:{account?:React.ReactNode}) {
   const { t, formatNumber, formatDate } = useI18n()
   const date = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? formatDate(value, { dateStyle: 'medium', timeStyle: 'short' }) : t('Not reported')
   const [, setClock] = useState(0)
@@ -63,6 +63,7 @@ export function SourcesConsole() {
   ] : []
   return <div className={cn(ops.console, styles.page)}>
     <header className={ops.header}><div><h1>{t('Data Sources')}</h1><p className={ops.subtitle}>{t('Verify platform access, investigate connection issues and manage the sources behind your operations views.')}</p></div><div className={styles.toolbar}><Button variant="outline" size="sm" disabled={loading || !!checking} onClick={refresh}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />{t('Check all connections')}</Button><Button size="sm" disabled={!data || loading || !!error} onClick={() => setAction({ type: 'add' })}><Plus size={14} />{t('Add Data Source')}</Button></div></header>
+    {account}
     {(error || checkError) && <Notice error>{sourceMessage(t, error || checkError || '')}{data && ` ${t('Previous evidence remains visible.')}`}</Notice>}
     {loading && data && <p className={shared.refreshing} role="status">{t('Checking connections · previous evidence remains visible.')}</p>}
     {!data && loading ? <Loading>{t('Checking configured endpoints and API access…')}</Loading> : <>
@@ -81,7 +82,7 @@ export function SourcesConsole() {
           {rows.length ? <div className={ops.tableScroll} role="region" aria-label={t('Data source connections')} tabIndex={0}><SortableGrid rows={rows} columns={columns.filter(column => visible.includes(column.id)).map(column => ({ id: column.id, kind: column.id === 'checked' ? 'date' as const : 'auto' as const, value: (r: typeof rows[number]) => ({ name: r.name, connection: r.health.connection, authentication: r.health.authentication, api: r.health.apiVersion, checked: r.health.checkedAt, configuration: r.managed } as Record<string, unknown>)[column.id] }))} key={filters.sort} onSortChange={() => setPage(0)}>{rows => (<table className={cn(ops.table, styles.table)} style={{ minWidth: Math.max(560, visible.length * 150 + 250) }}><thead><tr>{columns.filter(column => visible.includes(column.id)).map(column => <th key={column.id}>{t(column.name)}</th>)}<th>{t('Actions')}</th></tr></thead><tbody>{rows.slice(current * 10, current * 10 + 10).map(row => <tr key={row.id}>
             {visible.includes('name') && <td><button className={styles.name} onClick={() => setSelected(row.id)} aria-label={t('Investigate {name}', { name: row.name })}>{row.name}</button><p className={shared.sub}>{platforms[row.type].name}</p>{row.name !== row.url && <p className={shared.sub}>{row.url}</p>}<p className={styles.selection}>{t(row.selected ? 'Selected in this browser' : 'Not selected in this browser')}</p></td>}
             {visible.includes('connection') && <td><Connection row={row} />{stale(row) && <p className={cn(shared.sub, ops.warning)}>{t('Check needed')}</p>}</td>}
-            {visible.includes('authentication') && <td><Authentication row={row} /><p className={shared.sub}>{row.username || t('Account not saved')}</p></td>}
+            {visible.includes('authentication') && <td><Authentication row={row}/>{row.type==='vbr' && row.hasCredentials && <p className={shared.sub}>{t(row.authMethod==='application' ? 'Application credentials':'Username and password')}</p>}<p className={shared.sub}>{row.username || t('Account not saved')}</p></td>}
             {visible.includes('api') && <td><strong>{row.health.apiVersion || t('Not verified')}</strong><p className={shared.sub}>{row.health.api === 'verified' ? t('API verified by request') : row.health.api === 'unsupported' ? t('API compatibility review') : t('Configured API: {version}', { version: row.health.expectedApi || t('Not implemented') })}</p><p className={shared.sub}>{t('Product {version}', { version: row.health.productVersion || t('build not reported') })}</p></td>}
             {visible.includes('checked') && <td>{date(row.health.checkedAt)}</td>}{visible.includes('configuration') && <td><span className={cn(ops.badge, ops.neutral)}>{t(row.managed === 'environment' ? 'Environment' : 'Saved on server')}</span><p className={shared.sub}>{t(new URL(row.url).protocol === 'https:' ? 'HTTPS endpoint' : 'HTTP endpoint')}</p>{row.health.api !== 'verified' && <p className={shared.sub}>{sourceMessage(t, row.health.detail)}</p>}</td>}
             <td>{actions(row)}</td>

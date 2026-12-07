@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), ts = require('typescript'), vm = require('node:vm'), assert = require('node:assert/strict'), { test } = require('node:test')
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (mod, file) => mod._compile(compile(file), file)
@@ -74,7 +73,7 @@ test('share ownership, password rotation, brute-force limits, persistence and re
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kiosk-sharing-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
   const store = load('lib/server/kiosk-shares.ts', {}, { process: { ...process, cwd: () => root } })
-  const owner = store.opaqueToken(), source = { id: 'saved-source', binding: 'source-binding' }, input = { board: { ...model.emptyBoard(), widgets: [fixture()] }, theme: {}, mode: 'dark', access: 'password', password: 'synthetic-password' }
+  const owner = store.opaqueToken(), source = { id: 'saved-source', binding: 'source-binding', platform: 'vbr' }, input = { board: { ...model.emptyBoard(), widgets: [fixture()] }, theme: {}, mode: 'dark', access: 'password', password: 'synthetic-password' }
   const record = await store.publishShare(owner, source, input)
   assert.equal(store.validToken(record.id), true); assert.notEqual(record.owner, owner); assert.equal(record.password.hash.length, 128)
   assert.ok(!JSON.stringify(record).includes('synthetic-password')); assert.ok(!JSON.stringify(record).includes(owner))
@@ -128,6 +127,7 @@ test('public reader uses only bound saved credentials and GET; caches without ac
   let source = { ...original, platform: 'vbr' }, calls = 0, requested
   const fixtureFetch = async (url, options) => { calls++; requested = { url: url.href, options }; return { ok: true, json: async () => ({}) } }
   const h = load('lib/server/kiosk-reader.ts', {
+    './forecast-cache': {}, './capacity-collector': {},
     '../vbr/compatible-fetch': {fetchVbrCompatible: fixtureFetch},
     './config-store': { configStore: { getById: id => { assert.equal(id, original.id); return source } } },
     './token-manager': { tokenManager: { getToken: async id => { assert.equal(id, original.id); return 'private-token' } } },
@@ -140,6 +140,32 @@ test('public reader uses only bound saved credentials and GET; caches without ac
   await h.readPublicKiosk(record); assert.equal(calls, 1)
   source = { ...source, host: 'changed.invalid' }
   assert.throws(() => h.readPublicKiosk(record), { status: 503 })
+})
+
+test('the guest hostname shares the UI port and serves only its viewer surface', () => {
+  const { kioskOriginForEditor } = require('../lib/labs/sharing.ts')
+  const { NextRequest } = require('next/server')
+  const { middleware } = load('middleware.ts', {}, { process: { env: {} } })
+  const editor = 'http://127.0.0.1:3131', guest = 'http://kiosk.localhost:3131', id = 'a'.repeat(43)
+  const page = '/share/kiosk/' + id, data = '/api/public/kiosks/' + id
+  function visit(origin, path, method = 'GET', headers = {}) {
+    return middleware(new NextRequest(origin + path, { method, headers: { host: new URL(origin).host, ...headers } }))
+  }
+  assert.equal(kioskOriginForEditor(editor, null), guest)
+  assert.equal(kioskOriginForEditor('http://192.0.2.1:3131', null), null)
+  assert.equal(kioskOriginForEditor('https://console.example:8443', 'https://viewer.example:8443'), 'https://viewer.example:8443')
+  for (const path of ['/', '/connect', '/settings', '/overview/kiosk-builder', '/vbr/kiosk-builder', '/api/labs/shares', '/api/labs/m365']) {
+    assert.equal(visit(guest, path).status, 404, path)
+  }
+  assert.equal(visit(editor, '/connect').status, 200)
+  assert.equal(visit(editor, page).status, 404)
+  assert.equal(visit(guest, page).status, 200)
+  assert.equal(visit(guest, data, 'DELETE').status, 404)
+  assert.equal(visit(guest, data + '/unlock', 'POST').status, 200)
+  const ticket = '1234567890123.' + 'b'.repeat(43)
+  const headers = visit(guest, data, 'GET', { cookie: 'veeam_source_id=owner; kiosk-view-access=' + ticket, authorization: 'Bearer fixture' }).headers
+  assert.equal(headers.get('x-middleware-request-cookie'), 'kiosk-view-access=' + ticket)
+  assert.equal(headers.get('x-middleware-request-authorization'), null)
 })
 
 test('sharing HTTP rejects cross-origin writes and oversized streamed bodies', async () => {
@@ -176,4 +202,158 @@ test('management API binds publication to the saved source and owner cookie, nev
   assert.equal((await single.PUT(request('PUT', input, owner), context)).status, 200)
   assert.equal((await single.DELETE(request('DELETE', null, owner), context)).status, 200)
   assert.equal(removed[0].sourceId, savedSource.id); assert.equal(removed[0].owner, owner)
+})
+
+test('Microsoft 365 totals distinguish zero, missing evidence and incomplete collections', async () => {
+  const { loadM365Dataset } = require('../lib/labs/m365-data.ts')
+  const page = results => ({ results, totalCount: results.length })
+  const privateRow = { id: 'private-id', name: 'private-name', email: 'private-mail', licenseID: 'private-license', organizationId: 'private-tenant' }
+  const read = async path => {
+    const url = new URL(path, 'https://fixture.invalid')
+    switch (url.pathname) {
+      case '/v8/License': return { ...privateRow, totalNumber: 20, usedNumber: 25 }
+      case '/v8/ProtectedUsers': return page([privateRow, { ...privateRow, organizationId: 'another-tenant' }])
+      case '/v8/ProtectedSites': throw Error('private-denied')
+      case '/v8/ProtectedTeams': return page([privateRow, privateRow])
+      case '/v8/ProtectedGroups': return page([])
+      case '/v8/Jobs': return page(['Succeeded', 'Succeeded', 'Warning', 'private-status', null].map((lastStatus, i) => ({ ...privateRow, id: 'private-job-' + i, lastStatus })))
+      default: throw Error('Unexpected fixture read: ' + path)
+    }
+  }
+  const [license, workloads, jobs] = await Promise.all(['m365Licenses', 'm365Protection', 'm365Jobs'].map(source => loadM365Dataset(read, source)))
+  assert.equal(license.rows[0].remaining, -5); assert.equal(license.rows[0].utilization, 125)
+  const protectedCounts = Object.fromEntries(workloads.rows.map(row => [row.name, row.workloads]))
+  assert.deepEqual(protectedCounts, { Users: 2, Groups: 0, Sites: null, Teams: 1 })
+  assert.equal(workloads.complete, false); assert.equal(workloads.rows.find(row => row.name === 'Teams').status, 'Partial evidence')
+  assert.deepEqual(Object.fromEntries(jobs.rows.map(row => [row.name, row.jobs])), { Success: 2, Warning: 1, Failed: 0, Running: 0, Stopped: 0, Other: 1, Unknown: 1 })
+  assert.ok(!JSON.stringify([license, workloads, jobs]).includes('private-'))
+  const empty = await loadM365Dataset(async () => page([]), 'm365Jobs')
+  assert.ok(empty.available && empty.complete); assert.ok(empty.rows.length && empty.rows.every(row => row.jobs === 0))
+  const missing = await loadM365Dataset(async () => ({}), 'm365Licenses')
+  assert.equal(missing.available, false); assert.equal(missing.rows[0].consumed, null)
+  const partial = await loadM365Dataset(async () => page([{ id: 'same', lastStatus: 'Failed' }, { id: 'same', lastStatus: 'Failed' }]), 'm365Jobs')
+  assert.equal(partial.complete, false); assert.deepEqual(partial.rows, [{ id: 'Failed', name: 'Failed', status: 'Failed', jobs: 1 }])
+})
+
+test('publishing Microsoft 365 widgets requires an explicit match with the active saved connection', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'm365-board-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const store = load('lib/server/kiosk-shares.ts', {}, { process: { ...process, cwd: () => root } })
+  const primary = { id: 'board-source', platform: 'vbr', protocol: 'https', host: 'primary.invalid', port: 9419, username: 'owner' }
+  const source = { ...primary, platform: 'vb365', id: 'chosen-m365', host: 'tenant.invalid', port: 4443, name: 'Test tenant', hasCredentials: true }
+  const http = load('lib/server/kiosk-http.ts', { './config-store': { configStore: { getById: id => id === source.id ? source : null } } })
+  const request = value => ({ cookies: { get: name => name === 'veeam_vb365_source_id' && value ? { value } : undefined } })
+  const input = { board: { ...model.emptyBoard(), widgets: [fixture('m365Jobs')] }, theme: {}, mode: 'dark', access: 'public' }
+  assert.deepEqual(plain(http.m365SourceInfo(request(source.id))), { id: source.id, name: source.name })
+  assert.equal(http.m365SourceInfo(request()), null)
+  assert.throws(() => http.publicationSources(request(source.id), primary, input), { status: 400 })
+  const approved = { ...input, m365SourceId: source.id }
+  assert.throws(() => http.publicationSources(request('other'), primary, approved), { status: 400 })
+  const owner = store.opaqueToken(), bindings = http.publicationSources(request(source.id), primary, approved)
+  await assert.rejects(() => store.publishShare(owner, bindings, input), { status: 400 })
+  const saved = await store.publishShare(owner, bindings, approved)
+  assert.equal(saved.sourceId, primary.id); assert.deepEqual(plain(saved.m365), { id: source.id, binding: store.sourceBinding(source) })
+  const vbrOnly = { ...input, board: { ...input.board, widgets: [fixture('jobs')] } }
+  const updated = await store.publishShare(owner, bindings, vbrOnly, saved.id)
+  assert.equal(updated.m365, undefined); assert.equal(updated.id, saved.id)
+})
+
+test('shared Microsoft 365 reads use the bound account and recheck the binding on cache hits', async () => {
+  const store = require('../lib/server/kiosk-shares.ts')
+  const primary = { id: 'primary-id', protocol: 'https', host: 'primary.invalid', port: 9419, username: 'reader', password: 'private-auth', platform: 'vbr' }
+  let selected = { ...primary, id: 'selected-id', platform: 'vb365', host: 'tenant.invalid', port: 4443 }
+  const calls = []
+  const h = load('lib/server/kiosk-reader.ts', {
+    './forecast-cache': {}, './capacity-collector': {},
+    './config-store': { configStore: { getById: id => id === primary.id ? primary : id === selected.id ? selected : null } },
+    './token-manager': { tokenManager: { getToken: async id => { assert.equal(id, selected.id); return 'private-token' } } },
+  }, { fetch: async (url, options) => {
+    calls.push(url.href); assert.equal(options.method, 'GET'); assert.equal(options.redirect, 'error')
+    assert.equal(options.headers.Authorization, 'Bearer private-token')
+    assert.equal(url.href, 'https://tenant.invalid:4443/v8/License')
+    return { ok: true, json: async () => ({ usedNumber: 3, totalNumber: 10, licensedTo: 'private-owner', email: 'private-email' }) }
+  } })
+  const widget = { ...fixture('m365Licenses', 'table'), columns: ['consumed'] }
+  const record = { id: 'b'.repeat(43), revision: 'v1', sourceId: primary.id, sourceBinding: store.sourceBinding(primary),
+    m365: { id: selected.id, binding: store.sourceBinding(selected) }, theme: {}, mode: 'dark', board: { ...model.emptyBoard(), widgets: [widget] } }
+  const result = await h.readPublicKiosk(record)
+  assert.deepEqual(plain(result.widgets[0].presentation.rows), [{ consumed: 3 }])
+  for (const secret of ['private-', 'tenant.invalid', 'selected-id', 'primary-id']) assert.ok(!JSON.stringify(result).includes(secret))
+  await h.readPublicKiosk(record); assert.equal(calls.length, 1)
+  assert.throws(() => h.readPublicKiosk({ ...record, m365: undefined }), { status: 503 })
+  selected = { ...selected, username: 'replacement' }
+  assert.throws(() => h.readPublicKiosk(record), { status: 503 }); assert.equal(calls.length, 1)
+})
+
+test('a VB365-only workspace publishes, refreshes and revokes a kiosk against its confirmed account', async t => {
+  const { NextRequest } = require('next/server')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vb365-only-kiosk-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const store = load('lib/server/kiosk-shares.ts', {}, { process: { ...process, cwd: () => root } })
+  const saved = { id: 'selected-vb365', platform: 'vb365', name: 'Primary tenant', host: 'tenant.invalid', protocol: 'https', port: 4443, username: 'reader', password: 'private-value', hasCredentials: true }
+  let active = saved
+  const config = { configStore: { getById: id => id === saved.id ? active : null } }
+  const http = load('lib/server/kiosk-http.ts', { './config-store': config, './kiosk-shares': store }, { process: { ...process, env: { KIOSK_PUBLIC_ORIGIN: 'https://guest.invalid' } } })
+  const deps = { '@/lib/server/kiosk-http': http, '@/lib/server/kiosk-shares': store }
+  const collection = load('app/api/labs/shares/route.ts', deps), single = load('app/api/labs/shares/[id]/route.ts', deps)
+  const request = (method, input, owner, source = saved.id) => new NextRequest('https://editor.invalid/api/labs/shares', {
+    method, headers: { origin: 'https://editor.invalid', host: 'editor.invalid', 'content-type': 'application/json',
+      cookie: `veeam_vb365_source_id=${source}${owner ? '; kiosk-share-owner=' + owner : ''}` },
+    ...(input ? { body: JSON.stringify(input) } : {}),
+  })
+  const widget = { ...fixture('m365Licenses', 'table'), columns: ['consumed'] }
+  const board = { ...model.emptyBoard(), widgets: [widget] }
+  const input = { board, theme: {}, mode: 'dark', access: 'public', m365SourceId: saved.id }
+  assert.equal((await collection.POST(request('POST', input, null, ''))).status, 400)
+  assert.equal((await collection.POST(request('POST', { ...input, m365SourceId: 'different-account' }))).status, 400)
+  for (const widgets of [[fixture('jobs')], [widget, { ...fixture('jobs'), id: 'vbr-job' }]]) {
+    assert.equal((await collection.POST(request('POST', { ...input, board: { ...board, widgets } }))).status, 400)
+  }
+  const created = await collection.POST(request('POST', input))
+  assert.equal(created.status, 201)
+  const owner = created.cookies.get(http.OWNER_COOKIE).value, { share } = await created.json()
+  const context = { params: Promise.resolve({ id: share.id }) }
+  const record = await store.readShare(share.id)
+  assert.equal(record.sourceId, saved.id)
+  assert.equal(record.sourceBinding, store.sourceBinding(saved))
+  assert.equal(record.sourcePlatform, 'vb365')
+  const listing = await (await collection.GET(request('GET', null, owner))).json()
+  assert.deepEqual(listing.shares.map(s => s.id), [share.id])
+  assert.deepEqual(listing.m365Source, { id: saved.id, name: saved.name })
+  assert.equal((await single.PUT(request('PUT', input, owner), context)).status, 200)
+  let reads = 0
+  const reader = load('lib/server/kiosk-reader.ts', {
+    './config-store': config, './kiosk-shares': store, './forecast-cache': {}, './capacity-collector': {},
+    './token-manager': { tokenManager: { getToken: async id => { assert.equal(id, saved.id); return 'fixture-token' } } },
+  }, { fetch: async (url, options) => {
+    assert.equal(url.href, 'https://tenant.invalid:4443/v8/License')
+    assert.equal(options.method, 'GET')
+    assert.equal(options.headers.Authorization, 'Bearer fixture-token')
+    reads++
+    return { ok: true, json: async () => ({ totalNumber: 10, usedNumber: 3, licensedTo: 'private-owner' }) }
+  } })
+  const result = await reader.readPublicKiosk(record)
+  assert.deepEqual(plain(result.widgets[0].presentation.rows), [{ consumed: 3 }])
+  for (const secret of [saved.id, saved.host, saved.password, 'private-owner', 'fixture-token']) assert.ok(!JSON.stringify(result).includes(secret))
+  assert.throws(() => reader.readPublicKiosk({ ...record, board: { ...board, widgets: [fixture('jobs')] } }), { status: 503 })
+  active = { ...saved, username: 'another-principal' }
+  assert.throws(() => reader.readPublicKiosk(record), { status: 503 })
+  assert.equal(reads, 1)
+  assert.equal((await single.DELETE(request('DELETE', null, owner), context)).status, 200)
+  assert.equal(await store.readShare(record.id), null)
+})
+
+test('the builder reads only an aggregate for an explicitly active Microsoft 365 source', async () => {
+  const { NextRequest } = require('next/server'), requested = []
+  const h = load('app/api/labs/m365/route.ts', {
+    '@/lib/labs/model': model, '@/lib/labs/m365-data': require('../lib/labs/m365-data.ts'),
+    '@/lib/server/kiosk-http': { json: (value, status) => ({ value, status }) },
+    '@/lib/server/vbm-read': { withVbmRead: (_req, run) => run(async path => { requested.push(path); return { totalNumber: 50, usedNumber: 0, licensedTo: 'private-owner' } }) },
+  })
+  const request = (source, cookie = '') => new NextRequest('https://fixture.invalid/api/labs/m365?source=' + source, { headers: { cookie } })
+  assert.equal(h.GET(request('m365Licenses')).status, 400)
+  assert.equal(h.GET(request('unknown', 'veeam_vb365_source_id=selected')).status, 400)
+  assert.deepEqual(requested, [])
+  const data = await h.GET(request('m365Licenses', 'veeam_vb365_source_id=selected'))
+  assert.deepEqual(requested, ['/v8/License']); assert.equal(data.rows[0].consumed, 0); assert.ok(!JSON.stringify(data).includes('private-owner'))
 })

@@ -1,5 +1,6 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
+import { managedServerTypes } from '../inventory-catalog/platforms'
 import { uuid, validId, type Evidence } from '../investigation/model'
 import { proxyConfigSchema, proxyStateSchema, proxyHref, proxyType, type ProxyConfig, type ProxyState } from '../proxies/model'
 import { repositoryHref } from '../repositories/model'
@@ -15,6 +16,7 @@ export const serverSchema = z.object({
   id, name: text, description: text, type: text, status: text, viHostType: text,
   updatesState: text, autoUpdateDeadline: text, isBackupServer: flag, isDefaultMountServer: flag,
   isVBRLinuxAppliance: flag, parentHostId: reference, parentHostName: text,
+  platformServiceDetails: z.object({tag:text,name:text}).nullish(),
   networkSettings: ports, sshSettings: ports,
   optionalComponents: z.object({ optionalComponents: z.array(z.object({ displayName: text, optionalComponent: text })).nullish() }).nullish(),
 })
@@ -45,7 +47,8 @@ export type ServerInventory = {
   servers: Evidence<ManagedServer>; proxies: Evidence<ProxyConfig>; proxyStates: Evidence<ProxyState>;
   repositories: Evidence<RepositoryRoleConfig>; repositoryStates: Evidence<RepositoryRoleState>; mounts: Evidence<MountRole>;
 }
-export const serverHref = (id: string) => `/vbr/infrastructure/managed-servers/${encodeURIComponent(id)}`
+export const serverHref = (id: string, service?: string | null) => '/vbr/infrastructure/managed-servers/'+encodeURIComponent(id)+(service?'?service='+encodeURIComponent(service):'')
+export const serverIdentity = (s: ManagedServer) => s.platformServiceDetails?.tag ? s.id+'|'+s.platformServiceDetails.tag : s.id
 export type RoleKind = 'backup' | 'proxy' | 'repository' | 'mount' | 'defaultMount' | 'gateway'
 export const roleNames: Record<RoleKind, string> = { backup: 'Backup server', proxy: 'Backup proxy', repository: 'Repository host', mount: 'Mount server', defaultMount: 'Default mount server', gateway: 'Gateway' }
 export type ServerRole = { key: string; kind: RoleKind; name: string; href?: string; evidence: string; online?: boolean | null; disabled?: boolean | null; outdated?: boolean | null }
@@ -64,7 +67,7 @@ export function hostUpdate(server: ManagedServer): UpdateInfo {
     issue, failed, active, unknown: value ? !labels[value] : applicable || !server.type }
 }
 export function buildServers(data: ServerInventory): ServerRow[] {
-  const rows = new Map(data.servers.data.map(server => [server.id, { server, roles: [], rolesComplete: data.proxies.complete && data.proxyStates.complete && data.repositories.complete && data.repositoryStates.complete && data.mounts.complete, conflicts: [] } as ServerRow]))
+  const rows = new Map(data.servers.data.map(server => [serverIdentity(server), { server, roles: [], rolesComplete: data.proxies.complete && data.proxyStates.complete && data.repositories.complete && data.repositoryStates.complete && data.mounts.complete, conflicts: [] } as ServerRow]))
   const add = (hostId: string | null | undefined, role: ServerRole) => {
     if (!validId(hostId)) return
     const row = rows.get(hostId)
@@ -139,7 +142,8 @@ export const defaultServerFilters: ServerFilters = { query: '', issue: 'all', ty
 export function matchesServer(row: ServerRow, filters: ServerFilters) {
   const s = row.server, query = filters.query.trim().toLowerCase()
   if (query && ![s.id, s.name, s.description, s.type, serverType(s.type), s.parentHostName, ...row.roles.map(r => `${roleNames[r.kind]} ${r.name}`)].join(' ').toLowerCase().includes(query)) return false
-  if (filters.type !== 'all' && filters.type !== (s.type || 'unknown')) return false
+  const types = Object.hasOwn(managedServerTypes,filters.type) ? managedServerTypes[filters.type] : [filters.type]
+  if (filters.type !== 'all' && !types.includes(s.type || 'unknown')) return false
   if (filters.role === 'none' ? row.roles.length > 0 : filters.role !== 'all' && !row.roles.some(r => r.kind === filters.role)) return false
   if (filters.update !== 'all' && (filters.update === 'unknown' ? !hostUpdate(s).unknown : s.updatesState !== filters.update)) return false
   return filters.issue === 'all' || (filters.issue === 'attention' ? needsServerAttention(row) : filters.issue === 'available' ? s.status === 'Available' : serverIssues(row)[filters.issue])

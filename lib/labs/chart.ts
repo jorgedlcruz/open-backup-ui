@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { aggregate, categoryFor, groupRows, metricOperation, type Dataset, type RecordRow, type Widget } from './model'
 
 export type Series = { id: string; key: string; name: string; metric: string; value: number | null; colorIndex: number }
@@ -34,6 +34,15 @@ export function chartModel(rows: RecordRow[], data: Dataset, w: Widget) {
 }
 
 export function recommendedViews(source: Widget['source']): { name: string; detail: string; patch: Partial<Widget> }[] {
+  if (source === 'm365Licenses') return [
+    { name: 'License Usage', detail: 'Used, remaining and total user licenses.', patch: { view: 'kpi', groupBy: 'name', splitBy: '', kpiMode: 'total', metrics: ['consumed', 'licensed', 'remaining', 'utilization'] } },
+  ]
+  if (source === 'm365Protection') return [
+    { name: 'Protected workloads', detail: 'Protected users, groups, sites and teams by workload type.', patch: { view: 'bar', groupBy: 'name', splitBy: '', metrics: ['workloads'], horizontal: true } },
+  ]
+  if (source === 'm365Jobs') return [
+    { name: 'Job status', detail: 'Backup jobs grouped by their latest reported status.', patch: { view: 'donut', groupBy: 'name', splitBy: '', metrics: ['jobs'] } },
+  ]
   if (source === 'forecast') return [
     { name: 'History and forecast', detail: 'Daily observations and a dashed projection for the selected repository.', patch: { view: 'line', groupBy: 'time', splitBy: '', metrics: ['recorded', 'projected'], aggregate: 'avg', bucket: 'day', limit: 500, smooth: false, legendValues: false } },
     { name: 'Capacity ceiling', detail: 'Recorded volume usage, its projected trend and reported capacity.', patch: { view: 'line', forecastMode: 'capacity', groupBy: 'time', splitBy: '', metrics: ['recorded', 'projected', 'capacity'], aggregate: 'avg', bucket: 'day', limit: 500, smooth: false, legendValues: false } },

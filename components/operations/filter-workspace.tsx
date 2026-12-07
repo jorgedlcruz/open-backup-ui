@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -20,13 +20,19 @@ export function FilterWorkspace({ search, filters, children, actions, activeCoun
   initiallyOpen?: boolean
 }) {
   const id = useId()
-  const { t } = useI18n()
+  const { t, formatNumber } = useI18n()
   const [open, setOpen] = useState(initiallyOpen)
+  const countLabel = activeCount && activeCount > 0 ? formatNumber(activeCount) : null
   return <div className={styles.workspace}>
     <div className={styles.toolbar}>
       {search && <div className={styles.search}>{search}</div>}
       <div className={styles.filterActions}>
-        {filters && <Button variant="outline" size="sm" aria-expanded={open} aria-controls={`${id}-filters`} title={t(open ? 'Hide filters' : 'Show filters')} onClick={() => setOpen(value => !value)}><PanelLeft size={14} />{t('Filters')}{activeCount !== undefined && activeCount > 0 && <span className={styles.count}>{activeCount}</span>}</Button>}
+        {filters && <Button variant="outline" size="sm" aria-expanded={open} aria-controls={`${id}-filters`}
+          className={countLabel ? styles.applied : undefined}
+          aria-label={countLabel ? `${t('Filters')} (${countLabel})` : t('Filters')}
+          title={t(open ? 'Hide filters' : 'Show filters')} onClick={() => setOpen(value => !value)}>
+          <PanelLeft size={14} />{t('Filters')}{countLabel && <span aria-hidden="true" className={styles.count}>{countLabel}</span>}
+        </Button>}
         <Button variant="ghost" size="sm" disabled={activeCount === 0} onClick={onClear}>{t('Clear all')}</Button>
       </div>
       {actions && <div className={styles.actions}>{actions}</div>}

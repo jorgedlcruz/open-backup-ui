@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 // Package an already prepared Git bundle for offline GitHub Desktop import.
 // This builder never mutates Git repositories or copies local runtime state.
 const fs = require('node:fs')
@@ -281,7 +280,8 @@ function buildDesktopPackage(options = {}) {
     const content = bundle.subarray(index * PART_BYTES, Math.min(bundle.length, (index + 1) * PART_BYTES))
     return { number: index + 1, file: `${bundleName}.part${number(index + 1)}`, bytes: content.length, sha256: sha256(content), archiveFile: `${distribution}-part-${number(index + 1)}-of-${number(partCount)}.zip`, content }
   })
-  const manifest = { schemaVersion: 1, ...metadata, targetDirectory: 'open-backup-ui', bundle: { file: bundleName, bytes: bundle.length, sha256: sha256(bundle) }, parts: chunks.map(({ content, ...part }) => part) }
+  const parts = chunks.map(({ number, file, bytes, sha256, archiveFile }) => ({ number, file, bytes, sha256, archiveFile }))
+  const manifest = { schemaVersion: 1, ...metadata, targetDirectory: 'open-backup-ui', bundle: { file: bundleName, bytes: bundle.length, sha256: sha256(bundle) }, parts }
   const documents = [
     ['PR.md', path.join(root, 'docs/releases/v1.0.0-pull-request.md')],
     ['RELEASE.md', path.join(root, 'artifacts/github-release.md')],

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import posthog from 'posthog-js'
 import { PostHogProvider as PHProvider } from 'posthog-js/react'

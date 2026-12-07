@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const http = require('node:http'), assert = require('node:assert/strict'), { test } = require('node:test')
 const { createKioskServer } = require('../scripts/lib/kiosk-gateway.cjs')
 const id = 'a'.repeat(43), origin = 'http://kiosk.example:3102'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { normalizeVbrPlatform } from '../vbr/platform'
 import { z } from 'zod'
 import { jobSchema, type Collection } from '../operations/model'
@@ -50,8 +50,11 @@ export type TaskInvestigation = { task: Task; logs: Logs; fetchedAt: string; api
 
 export type LegacyReadRevision = '1.3-rev0' | '1.3-rev1' | '1.3-rev2'
 export function revisionForBuild(build: unknown): LegacyReadRevision {
-  // Veeam's published release boundary for 1.3-rev2; unknown/pre-release builds stay on rev1.
-  if (typeof build !== 'string' || !/^\d+\.\d+\.\d+\.\d+$/.test(build)) return '1.3-rev1'
+  return knownReadRevision(build) ?? '1.3-rev1'
+}
+export function knownReadRevision(build: unknown): LegacyReadRevision | undefined {
+  // Veeam's published release boundary for 1.3-rev2.
+  if (typeof build !== 'string' || !/^\d+\.\d+\.\d+\.\d+$/.test(build)) return
   const parts = build.split('.').map(Number), minimum = [13, 1, 0, 411]
   // The first v13 release (13.0.0.4967) only supports 1.3-rev0.
   if (parts[0] === 13 && parts[1] === 0 && parts[2] === 0) return '1.3-rev0'

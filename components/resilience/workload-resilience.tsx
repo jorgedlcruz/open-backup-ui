@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { Trans } from '@/components/providers/i18n-provider'
 
@@ -62,7 +62,7 @@ export function WorkloadResilience({ id }: { id: string }) {
       {(evidence.warnings.length > 0 || !assessment.freshEvidence) && <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-sm">{evidence.warnings.map(w => <p key={w}>{w}</p>)}{!assessment.freshEvidence && <p>Evidence is older than 15 minutes or its timestamp is invalid. Refresh before relying on the policy checks.</p>}</div>}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resilience summary">
         <div className="rounded-xl border bg-card p-5"><ShieldCheck className="mb-3 size-5 text-primary" /><p className="text-sm text-muted-foreground">Overall resilience score</p><p className="my-2 text-3xl font-semibold">{assessment.score === null ? 'Pending' : `${assessment.score}/100`}</p><p className="text-xs text-muted-foreground">Essential evidence is missing. {assessment.earned} of 100 possible policy points confirmed.</p></div>
-        <div className="rounded-xl border bg-card p-5"><AlertTriangle className="mb-3 size-5 text-amber-500" /><p className="text-sm text-muted-foreground">Assessment status</p><p className="my-2 text-lg font-semibold">{assessment.status}</p><p className="text-xs text-muted-foreground">Evidence coverage: {assessment.knownWeight}% of weighted checks</p></div>
+        <div className="rounded-xl border bg-card p-5"><AlertTriangle className="mb-3 size-5 text-amber-500" /><p className="text-sm text-muted-foreground">Assessment status</p><p className="my-2 text-lg font-semibold">{assessment.status}</p></div>
         <div className="rounded-xl border bg-card p-5"><Clock3 className="mb-3 size-5 text-sky-400" /><p className="text-sm text-muted-foreground">Latest observed recovery point</p><p className="my-2 text-lg font-semibold">{assessment.latest ? formatTime(assessment.latest.creationTime) : 'None observed'}</p><p className="text-xs text-muted-foreground">Freshness alone does not prove recoverability.</p></div>
         <div className="rounded-xl border bg-card p-5"><Database className="mb-3 size-5 text-teal-400" /><p className="text-sm text-muted-foreground">Repositories with recent points</p><p className="my-2 text-3xl font-semibold">{assessment.recentRepositories} <span className="text-sm text-muted-foreground">/ 2 target</span></p><p className="text-xs text-muted-foreground">Separate failure domains remain unverified.</p></div>
       </section>

@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs')
 const ts = require('typescript')
 const assert = require('node:assert/strict')
@@ -8,7 +7,9 @@ const { test } = require('node:test')
 require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText, file)
-const { ForecastCache, FORECAST_CACHE_INTERVAL } = require('../lib/forecast/cache.ts')
+const { ForecastCache } = require('../lib/forecast/cache.ts')
+const { DEFAULT_CACHE_MINUTES } = require('../lib/cache/settings.ts')
+const defaultInterval = () => DEFAULT_CACHE_MINUTES * 60_000
 const base = Date.parse('2026-10-27T12:00:00Z')
 const collection = () => ({ data: [], available: true, complete: true })
 const snapshot = (at = base, sourceName = 'VBR') => ({
@@ -23,15 +24,15 @@ const deferred = () => {
 }
 const flush = () => new Promise(setImmediate)
 
-test('fresh planning evidence is reused for exactly thirty minutes without new loads', async () => {
+test('fresh planning evidence is reused for the default hour without new loads', async () => {
   let now = base, calls = 0
-  const cache = new ForecastCache(() => now)
+  const cache = new ForecastCache(() => now, 20, defaultInterval)
   const load = async () => { calls++; return snapshot(now) }
   const first = await cache.read('source-a', load, { background: true })
-  assert.equal(FORECAST_CACHE_INTERVAL, 1800000)
+  assert.equal(defaultInterval(), 3600000)
   assert.equal(first.cache.updatedAt, new Date(base).toISOString())
-  assert.equal(first.cache.nextRefreshAt, new Date(base + FORECAST_CACHE_INTERVAL).toISOString())
-  now += FORECAST_CACHE_INTERVAL - 1
+  assert.equal(first.cache.nextRefreshAt, new Date(base + defaultInterval()).toISOString())
+  now += defaultInterval() - 1
   const cached = await cache.read('source-a', load, { background: true })
   assert.equal(calls, 1)
   assert.equal(cached.fetchedAt, first.fetchedAt)
@@ -47,9 +48,9 @@ test('fresh planning evidence is reused for exactly thirty minutes without new l
 
 test('a warm expired source returns immediately while one shared refresh runs', async () => {
   let now = base, calls = 0
-  const cache = new ForecastCache(() => now), next = deferred()
+  const cache = new ForecastCache(() => now, 20, defaultInterval), next = deferred()
   await cache.read('source', async () => snapshot())
-  now += FORECAST_CACHE_INTERVAL
+  now += defaultInterval()
   const load = () => { calls++; return next.promise }
   const stale = await cache.read('source', load, { background: true })
   const second = await cache.read('source', load, { background: true })
@@ -69,7 +70,7 @@ test('a warm expired source returns immediately while one shared refresh runs', 
 
 test('simultaneous cold page and scheduler loads share work and freshness starts at completion', async () => {
   let now = base, calls = 0
-  const cache = new ForecastCache(() => now), next = deferred()
+  const cache = new ForecastCache(() => now, 20, defaultInterval), next = deferred()
   const load = () => { calls++; return next.promise }
   const first = cache.read('source', load, { background: true })
   const second = cache.read('source', load, { force: true, background: true })
@@ -79,14 +80,14 @@ test('simultaneous cold page and scheduler loads share work and freshness starts
   next.resolve(snapshot(now))
   const [a, b] = await Promise.all([first, second])
   assert.equal(a.fetchedAt, b.fetchedAt)
-  assert.equal(a.cache.nextRefreshAt, new Date(now + FORECAST_CACHE_INTERVAL).toISOString())
+  assert.equal(a.cache.nextRefreshAt, new Date(now + defaultInterval()).toISOString())
 })
 
 test('transient refresh failure preserves old evidence and backs off until thirty minutes', async () => {
   let now = base, calls = 0
-  const cache = new ForecastCache(() => now)
+  const cache = new ForecastCache(() => now, 20, defaultInterval)
   await cache.read('source', async () => snapshot())
-  now += FORECAST_CACHE_INTERVAL
+  now += defaultInterval()
   const unavailable = async () => { calls++; throw new Error('Source unavailable') }
   const first = await cache.read('source', unavailable, { force: true, background: true })
   assert.equal(first.cache.refreshFailed, true)
@@ -94,7 +95,7 @@ test('transient refresh failure preserves old evidence and backs off until thirt
   assert.equal(first.fetchedAt, new Date(base).toISOString())
   assert.equal(first.observations[0].at, new Date(base).toISOString())
   assert.equal(cache.due('source'), false)
-  now += FORECAST_CACHE_INTERVAL - 1
+  now += 30 * 60_000 - 1
   await cache.read('source', unavailable, { background: true })
   assert.equal(calls, 1)
   now++
@@ -105,14 +106,34 @@ test('transient refresh failure preserves old evidence and backs off until thirt
 
 test('background refresh errors are handled and visible on the next cached response', async () => {
   let now = base
-  const cache = new ForecastCache(() => now)
+  const cache = new ForecastCache(() => now, 20, defaultInterval)
   await cache.read('source', async () => snapshot())
-  now += FORECAST_CACHE_INTERVAL
+  now += defaultInterval()
   await cache.read('source', async () => { throw new Error('Offline') }, { background: true })
   await flush()
   const result = await cache.read('source', async () => { assert.fail('backoff must avoid another request') }, { background: true })
   assert.equal(result.cache.refreshing, false)
   assert.equal(result.cache.refreshFailed, true)
+})
+
+test('changing the interval moves a warm forecast deadline without resetting its collection time', async () => {
+  let now = base, minutes = 60, calls = 0
+  const cache = new ForecastCache(() => now, 20, () => minutes * 60_000)
+  const load = async () => { calls++; return snapshot(now) }
+  await cache.read('scope', load)
+  now += 40 * 60_000
+  minutes = 30
+  assert.equal(cache.due('scope'), true)
+  assert.equal(cache.peek('scope').cache.stale, true)
+  minutes = 120
+  const warm = await cache.read('scope', load)
+  assert.equal(warm.cache.intervalMinutes, 120)
+  assert.equal(warm.cache.updatedAt, new Date(base).toISOString())
+  assert.equal(warm.cache.nextRefreshAt, new Date(base + 120 * 60_000).toISOString())
+  assert.equal(calls, 1)
+  minutes = 30
+  await cache.read('scope', load)
+  assert.equal(calls, 2)
 })
 
 test('manual refresh bypasses a transient failure backoff and clears the error after success', async () => {
@@ -127,13 +148,13 @@ test('manual refresh bypasses a transient failure backoff and clears the error a
 
 test('a failed cold load is throttled until scheduled retry or manual refresh', async () => {
   let now = base, calls = 0
-  const cache = new ForecastCache(() => now)
+  const cache = new ForecastCache(() => now, 20, defaultInterval)
   const load = async () => { calls++; throw new Error('Offline') }
   await assert.rejects(cache.read('source', load), /Offline/)
   await assert.rejects(cache.read('source', load), /Offline/)
   assert.equal(calls, 1)
   assert.equal(cache.due('source'), false)
-  now += FORECAST_CACHE_INTERVAL
+  now += defaultInterval()
   await assert.rejects(cache.read('source', load), /Offline/)
   assert.equal(calls, 2)
 })

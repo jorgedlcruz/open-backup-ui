@@ -1,3 +1,3 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { ProxyConsole } from '@/components/vbm-proxies/proxy-console'
 export default function Page() {return <ProxyConsole/>}

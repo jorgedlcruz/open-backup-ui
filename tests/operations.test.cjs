@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs')
 const ts = require('typescript')
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
@@ -8,9 +7,10 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { z } = require('zod')
-const { filterJobs, filterRepositories, capacityRepositories, needsAttention, utilization, repositoryRisk, capacitySummary, sessionSummary, activityBuckets, exportJobsCsv } = require('../lib/operations/model.ts')
+const { filterJobs, filterRepositories, capacityRepositories, needsAttention, latestJobResults, utilization, repositoryRisk, capacitySummary, sessionSummary, activityBuckets, exportJobsCsv } = require('../lib/operations/model.ts')
 const { readOperationsCollection, loadOperations } = require('../lib/operations/load.ts')
 const { TopologyRequestError } = require('../lib/topology/load.ts')
+const { UnsupportedVbrRevision } = require('../lib/vbr/revision.ts')
 const now = new Date('2026-10-16T12:00:00Z')
 const collection = data => ({ data, available: true, complete: true })
 const session = (id, result, extra = {}) => ({ id, jobId: 'j1', name: 'Backup', sessionType: 'BackupJob', state: 'Stopped', creationTime: '2026-10-16T01:00:00Z', result: { result }, ...extra })
@@ -21,6 +21,28 @@ test('current job results drive triage, active retries do not become unresolved 
   assert.equal(needsAttention({ lastResult: 'Success', status: 'Stopped' }), false)
   assert.equal(needsAttention({ lastResult: 'Failed', status: 'Disabled' }), true)
   assert.equal(needsAttention({ status: 'Stopped' }), false)
+})
+test('latest job results count VBR job states, including running or disabled jobs, and reconcile with the successful jobs filter', () => {
+  const jobs = [
+    { id: 'last', name: 'Daily', lastResult: 'Success', status: 'Stopped' },
+    { id: 'prior', name: 'Weekly', lastResult: 'Success', status: 'Disabled', lastRun: '2026-09-10T00:00:00Z' },
+    { id: 'running', name: 'Daily copy', lastResult: 'Success', status: 'Running' },
+    { id: 'warn', name: 'Warning', lastResult: 'Warning' },
+    { id: 'fail', name: 'Failed', lastResult: 'Failed' },
+    { id: 'none', name: 'Never run', lastResult: 'None' },
+    { id: 'missing', name: 'Missing' },
+  ]
+  assert.deepEqual(latestJobResults(jobs), { success: 3, warning: 1, failed: 1, known: 5, unknown: 2, percent: 60 })
+  assert.deepEqual(filterJobs(jobs, 'success', '').map(j => j.id).sort(), ['last', 'prior', 'running'])
+  assert.deepEqual(filterJobs(jobs, 'success', ' COPY ').map(j => j.id), ['running'])
+  // The session's own warning can differ from the native last result on its job state.
+  assert.equal(sessionSummary(snapshot([session('run', 'Warning', { jobId: 'last' })])).percent, 0)
+})
+test('unreported job outcomes remain unknown and a known failure can produce a genuine zero', () => {
+  assert.equal(latestJobResults([]).percent, null)
+  assert.deepEqual(latestJobResults([{ lastResult: 'None' }, { lastResult: null }]),
+    { success: 0, warning: 0, failed: 0, known: 0, unknown: 2, percent: null })
+  assert.equal(latestJobResults([{ lastResult: 'Failed' }]).percent, 0)
 })
 test('failed jobs rank before warnings and search includes repositories', () => {
   const jobs = [{ id: 'a', name: 'Warning', lastResult: 'Warning' }, { id: 'b', name: 'Failed', lastResult: 'Failed', repositoryName: 'Offsite' }, { id: 'c', name: 'Active', status: 'Running' }]
@@ -127,6 +149,69 @@ test('pagination preserves history filters and follows server totals', async () 
   assert.equal(result.data.length, 3)
   assert.equal(result.complete, true)
   assert.ok(paths.every(path => path.includes('createdAfterFilter=yesterday')))
+})
+for (const maximum of ['1.3-rev3', '1.3-rev2', '1.3-rev1', '1.3-rev0']) {
+  test('operations read the richest session contract and reuse it on following pages on ' + maximum, async () => {
+    const calls = []
+    const richer = maximum >= '1.3-rev2'
+    const data = await loadOperations(async (path, revision) => {
+      const url = new URL(path, 'https://test.invalid')
+      if (url.pathname === '/api/v1/serverInfo') throw new TopologyRequestError('Server info denied', 403)
+      if (url.pathname !== '/api/v1/sessions') {
+        assert.equal(revision, undefined)
+        return url.pathname.endsWith('bestPractices') ? { items: [] } : { data: [] }
+      }
+      const skip = Number(url.searchParams.get('skip'))
+      calls.push([skip, revision])
+      if (revision > maximum) throw new UnsupportedVbrRevision()
+      // Older session contracts return valid pages with some backup families omitted.
+      const total = richer ? 3 : 1
+      const type = ['BackupJob', 'EndpointBackup', 'PlatformBackupJob'][skip]
+      return { data: [session(String(skip), skip === 0 ? 'Warning' : 'Success', { sessionType: type })], pagination: { skip, count: 1, total } }
+    }, 'VBR', '24h', now)
+    const negotiated = ['1.3-rev3', '1.3-rev2', '1.3-rev1', '1.3-rev0']
+    const expected = negotiated.slice(0, negotiated.indexOf(maximum) + 1).map(revision => [0, revision])
+    if (richer) expected.push([1, maximum], [2, maximum])
+    assert.deepEqual(calls, expected)
+    assert.equal(data.sessions.complete, true)
+    assert.equal(sessionSummary(data).completed, richer ? 3 : 1)
+    assert.equal(sessionSummary(data).success, richer ? 2 : 0)
+  })
+}
+test('a permission denial or ordinary validation error on session reads never retries using another revision', async () => {
+  for (const status of [400, 403, 502]) {
+    const revisions = []
+    const data = await loadOperations(async (path, revision) => {
+      if (path.startsWith('/api/v1/sessions?')) {
+        revisions.push(revision)
+        throw new TopologyRequestError('Cannot read this collection', status)
+      }
+      return path.endsWith('bestPractices') ? { items: [] } : { data: [] }
+    }, 'VBR', '24h', now)
+    assert.deepEqual(revisions, ['1.3-rev3'])
+    assert.equal(data.sessions.available, false)
+  }
+})
+test('an interrupted later history page retains validated counts while an authorization failure discards them', async () => {
+  const withFailure = (error, failOffset = 1) => loadOperations(async path => {
+    if (!path.startsWith('/api/v1/sessions?')) return path.endsWith('bestPractices') ? { items: [] } : { data: [] }
+    const skip = Number(new URL(path, 'https://test.invalid').searchParams.get('skip'))
+    if (skip === failOffset) throw error
+    return { data: [session('run', 'Success')], pagination: { skip, count: 1, total: 2 } }
+  }, 'VBR', '30d', now)
+  for (const error of [new DOMException('Timed out', 'TimeoutError'), new TopologyRequestError('Upstream unavailable', 502)]) {
+    const data = await withFailure(error)
+    assert.deepEqual(data.sessions.data.map(s => s.id), ['run'])
+    assert.equal(data.sessions.available, true)
+    assert.equal(data.sessions.complete, false)
+    assert.equal(sessionSummary(data).success, 1)
+    assert.ok(data.warnings.some(w => w.startsWith('Session history: partial collection.')))
+  }
+  for (const snapshot of [
+    await withFailure(new DOMException('Timed out', 'TimeoutError'), 0),
+    await withFailure(new TopologyRequestError('Access denied', 403)),
+  ]) assert.deepEqual(snapshot.sessions, { data: [], available: false, complete: false })
+  await assert.rejects(withFailure(new TopologyRequestError('Reconnect', 401)), { status: 401 })
 })
 test('repeated pages and view limits never claim complete coverage', async () => {
   const schema = z.object({ id: z.string() })

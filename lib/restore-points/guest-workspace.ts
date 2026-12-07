@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 import type { GuestSearch, GuestTask, GuestDownload } from './workflow'
 

@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 // Read-only source audit. This deliberately never imports application code or reads
 // data/, environment files, API responses, or browser/server state.
 const fs = require('node:fs')

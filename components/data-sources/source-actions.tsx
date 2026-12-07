@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useState, type FormEvent } from 'react'
@@ -30,6 +30,7 @@ export function SourceActionDialog({ action, vbrConfigured, onClose, onComplete 
   const { t } = useI18n()
   const row = 'row' in action ? action.row : null, router = useRouter()
   const initialType = row?.type ?? (vbrConfigured ? 'vb365' : 'vbr')
+  const [method,setMethod]=useState<'password'|'application'>(row?.authMethod || 'password')
   const [pending, setPending] = useState(false), [error, setError] = useState<string | null>(null), [type, setType] = useState<Platform>(initialType), [port, setPort] = useState(String(platforms[initialType].port)), [saved, setSaved] = useState(!!row?.hasCredentials), [show, setShow] = useState(false)
   const title = action.type === 'connect' ? t('Connect to {name}', { name: row?.name || '' }) : t(action.type === 'add' ? 'Add Data Source' : action.type === 'edit' ? 'Edit Data Source' : action.type === 'remove' ? 'Remove Data Source' : 'Disconnect session')
   const descriptions = {
@@ -55,7 +56,12 @@ export function SourceActionDialog({ action, vbrConfigured, onClose, onComplete 
         if (action.type === 'edit') await sourceRequest(path, 'PATCH', { name: String(form.get('name') || ''), url: validatedEndpoint(String(form.get('url'))) })
         if (action.type === 'remove') await sourceRequest(path, 'DELETE')
         if (action.type === 'disconnect') await sourceRequest(`${path}/disconnect`, 'POST')
-        if (action.type === 'connect') await sourceRequest(`${path}/connect`, 'POST', saved ? {} : { username: String(form.get('username') || ''), password: String(form.get('password') || '') })
+        if (action.type === 'connect') {
+          const credentials = method === 'application'
+            ? { method, clientId:form.get('clientId'), clientSecret:form.get('clientSecret') }
+            : { username:form.get('username'), password:form.get('password') }
+          await sourceRequest(`${path}/connect`, 'POST', saved ? {} : credentials)
+        }
       }
       if (row?.type === 'vbr' && (action.type === 'connect' || row.selected && (
         action.type === 'disconnect' || action.type === 'remove' ||
@@ -72,8 +78,22 @@ export function SourceActionDialog({ action, vbrConfigured, onClose, onComplete 
       {action.type === 'edit' && <label>{t('API URL')}<Input name="url" defaultValue={row?.url} required disabled={pending} /></label>}
       {(action.type === 'edit' || action.type === 'add') && <label>{t('Display Name')}<Input name="name" defaultValue={action.type === 'edit' ? row?.name : ''} maxLength={200} placeholder={t('Optional friendly name')} disabled={pending} /></label>}
       {action.type === 'connect' && <>
-        {row?.hasCredentials && <label className={styles.checkbox}><input type="checkbox" checked={saved} disabled={pending || row.managed === 'environment'} onChange={event => setSaved(event.target.checked)} />{t('Use saved credentials')}</label>}
-        {!saved && row?.managed !== 'environment' && <><label>{t('Username')}<Input name="username" defaultValue={row?.username} autoComplete="username" required disabled={pending} /></label><label>{t('Password')}<div className={styles.password}><Input name="password" type={show ? 'text' : 'password'} autoComplete="current-password" required disabled={pending} /><Button type="button" variant="ghost" size="icon" aria-label={t(show ? 'Hide password' : 'Show password')} onClick={() => setShow(!show)}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</Button></div></label></>}
+        {row?.type === 'vbr' && row.managed === 'saved' && <label>{t('Authentication')}<select value={method} disabled={pending} onChange={e=>{
+          setShow(false);setSaved(false);setMethod(e.target.value === 'application' ? 'application' : 'password')
+        }}>
+          <option value="password">{t('Username and password')}</option><option value="application">{t('Application credentials')}</option>
+        </select></label>}
+        {row?.hasCredentials && <label className={styles.checkbox}><input type="checkbox" checked={saved} disabled={pending || row.managed === 'environment'} onChange={event => {
+          setSaved(event.target.checked)
+          if (event.target.checked) {setMethod(row.authMethod || 'password');setShow(false)}
+        }} />{t('Use saved credentials')}</label>}
+        {!saved && row?.managed !== 'environment' && <>
+          <label>{t(method==='application' ? 'Client ID':'Username')}<Input key={method} name={method==='application'?'clientId':'username'} defaultValue={method===(row?.authMethod || 'password')?row?.username:''} autoComplete="username" required disabled={pending}/></label>
+          <label>{t(method==='application' ? 'Client secret':'Password')}<div className={styles.password}>
+            <Input key={method} name={method==='application'?'clientSecret':'password'} type={show?'text':'password'} autoComplete="current-password" required disabled={pending}/>
+            <Button type="button" variant="ghost" size="icon" aria-label={t(show?'Hide password':'Show password')} onClick={()=>setShow(!show)}>{show?<EyeOff size={14}/>:<Eye size={14}/>}</Button>
+          </div></label>
+        </>}
         {row?.managed === 'environment' && !row.hasCredentials && <p>{t('Set this source’s username and password in the server environment before connecting.')}</p>}
       </>}
       {error && <p role="alert" className={styles.error}>{sourceMessage(t, error)}</p>}

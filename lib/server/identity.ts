@@ -1,5 +1,6 @@
-// Open Backup UI v1.3.0
-import { fetchVbrCompatible } from '../vbr/compatible-fetch'
+// Open Backup UI v1.4.0
+import { fetchVbrCompatible, resolveForEndpoint } from '../vbr/compatible-fetch'
+import type { VbrRevision } from '../vbr/view-requirements'
 import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
@@ -12,7 +13,7 @@ import { idSchema } from '../identity/model'
 
 const headers = { 'Cache-Control': 'private, no-store' }
 const sourceRevision = (id: string | undefined, base: string) => createHash('sha256').update(JSON.stringify([id || 'environment', base])).digest('hex')
-async function withIdentity(request: NextRequest, load: (execute: Execute, name: string, key: string) => Promise<unknown>, expectedSource?: string) {
+async function withIdentity(request: NextRequest, load: (execute: Execute, name: string, key: string, getRevision: () => Promise<VbrRevision | undefined>) => Promise<unknown>, expectedSource?: string) {
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000)
   const abort = () => controller.abort(); request.signal.addEventListener('abort', abort, { once: true }); if (request.signal.aborted) controller.abort()
   let mutationSent = false
@@ -54,7 +55,8 @@ async function withIdentity(request: NextRequest, load: (execute: Execute, name:
       // Mutation response bodies are unnecessary and may contain sensitive account metadata.
       return method === 'GET' ? response.json() : { accepted: true }
     }
-    return NextResponse.json(await load(execute, source?.host || destination.hostname, sourceKey), { headers })
+    const getRevision = () => resolveForEndpoint(destination, 'Bearer ' + token, controller.signal).catch(() => undefined)
+    return NextResponse.json(await load(execute, source?.host || destination.hostname, sourceKey, getRevision), { headers })
   } catch (error) {
     return NextResponse.json({ error: error instanceof IdentityError ? error.message : mutationSent ? 'The action outcome could not be confirmed. Refresh the account before retrying.' : controller.signal.aborted ? 'Identity loading timed out. Refresh to retry.' : 'Identity data could not be read. Check the connection and refresh.' }, { status: error instanceof IdentityError ? error.status : controller.signal.aborted ? 504 : 502, headers })
   } finally { clearTimeout(timer); controller.abort(); request.signal.removeEventListener('abort', abort) }
@@ -62,7 +64,7 @@ async function withIdentity(request: NextRequest, load: (execute: Execute, name:
 export function readIdentity(request: NextRequest) {
   const roleId = request.nextUrl.searchParams.get('roleId'), expected = request.nextUrl.searchParams.get('sourceKey') || undefined
   if (roleId && !idSchema.safeParse(roleId).success) return Promise.resolve(NextResponse.json({ error: 'Invalid role ID.' }, { status: 400, headers }))
-  return withIdentity(request, (execute, name, key) => roleId ? loadRole(path => execute(path), roleId.toLowerCase(), key) : loadIdentity(path => execute(path), name, key, userRevision), expected)
+  return withIdentity(request, (execute, name, key, getRevision) => roleId ? loadRole(path => execute(path), roleId.toLowerCase(), key, getRevision) : loadIdentity(path => execute(path), name, key, userRevision), expected)
 }
 export async function mutateIdentity(request: NextRequest) {
   const origin = request.headers.get('origin')

@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { Worker } from 'node:worker_threads'
 import path from 'node:path'
 import { RecoveryError } from './model'

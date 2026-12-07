@@ -1,11 +1,11 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript'),assert=require('node:assert/strict'),{test}=require('node:test')
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,f)
 const {agentVolumes,volumeCommand}=require('../lib/recovery/agent-volumes.ts')
 const id=n=>'12344567-1111-4111-8111-'+String(n).padStart(12,'0'),sourceKey='a'.repeat(64),principal='b'.repeat(64)
 const backupId=id(1),objectId=id(2),restorePointId=id(3),targetId=id(4),sessionId=id(5),layoutId=id(6),mediaId=id(7),childBackupId=id(8)
 const scope={sourceKey,backupId,objectId,restorePointId},pager=data=>({data,pagination:{skip:0,total:data.length}})
-function fixture(){
+function fixture(revision='1.3-rev3'){
   const point={id:restorePointId,backupId,platformName:'WindowsPhysical',name:'PC',creationTime:'2026-01-01T12:00:00Z',allowedOperations:['StartFlrRestore']}
   const object={id:objectId,backupId,platformName:'WindowsPhysical',type:'Computer',name:'PC'}
   const grants=['CreateRecoveryToken','CreateRecoveryMedia'].map(operation=>({enabled:true,operation}))
@@ -13,7 +13,7 @@ function fixture(){
   const appliance={id:targetId,isVerified:true,isDetached:false,platformType:'WindowsPhysical',hostName:'Machine A'}
   const row={...object,id:restorePointId,objectId,childBackupId,itemIconType:'WindowsAgentMachine',operations:grants}
   const rights=['ViewBackupObjects','ViewRestorePoints','PerformVolumeRestore','DiskManagement','ViewAgentsRecoveryAppliances','CreateComputerRecoveryToken','ViewBackups','PerformRemoteBareMetalRecovery']
-  const data={point,objects:[object],rows:[row],targets:[appliance],rights,writes:[],checks:[],reject:'',taskType:'RecoveryMedia',
+  const data={point,objects:[object],rows:[row],targets:[appliance],rights,writes:[],checks:[],applianceReads:0,reject:'',taskType:'RecoveryMedia',
     layout:{id:targetId,diskManagementSessionId:layoutId,targetLayout:parts,sourceLayout:parts,volumeMatchingResults:parts}}
   const priv=async(url,opts={})=>{
     if(url.endsWith('/permissions'))return {permissions:data.rights}
@@ -29,7 +29,7 @@ function fixture(){
     if(url.includes('/restorePoints/'))return point
     if(url.includes('/restorePoints?'))return pager([point])
     if(url.includes('/objects?'))return pager(data.objects)
-    if(url.includes('/recoveryAppliances?'))return pager(data.targets)
+    if(url.includes('/recoveryAppliances?')){data.applianceReads++;return pager(data.targets)}
     if(url.endsWith('/diskManagement/init'))return {id:targetId,diskManagementSessionId:layoutId}
     if(url.endsWith('/diskManagement/automap'))return {success:true,restoreLayout:data.layout}
     if(url.endsWith('/applyDiskLayout'))return {}
@@ -37,8 +37,48 @@ function fixture(){
     if(url.endsWith('/startVolumeRestore'))return {id:sessionId}
     throw Error('Unexpected native request '+url)
   }
-  return {data,run:(action,value={},who=principal)=>agentVolumes(send,priv,who,volumeCommand.parse({...scope,...value,action}))}
+  return {data,run:(action,value={},who=principal)=>agentVolumes(send,priv,who,volumeCommand.parse({...scope,...value,action}),revision??undefined)}
 }
+test('older revisions preserve authorized recovery tokens and skip unsupported volume and ISO operations',async()=>{
+  for(const revision of ['1.3-rev0','1.3-rev1']){
+    const {run,data}=fixture(revision)
+    const options=await run('options')
+    assert.equal(options.token,true)
+    assert.equal(options.volume,false)
+    assert.equal(options.media,false)
+    assert.equal(options.allowRemoteBmr,false)
+    assert.deepEqual(options.targets,[])
+    for(const action of ['map','start','media','mediaStatus','download'])await assert.rejects(run(action),/1\.3-rev2/)
+    assert.equal(data.applianceReads,0)
+    assert.deepEqual(data.writes,[])
+    await run('token',{confirm:backupId})
+    data.rights=data.rights.filter(r=>r!=='CreateComputerRecoveryToken')
+    assert.equal((await run('options')).token,false)
+    await assert.rejects(run('token',{confirm:backupId}))
+    assert.equal(data.writes.length,1)
+  }
+  const {run}=fixture('1.3-rev2')
+  const options=await run('options')
+  assert.equal(options.volume,true)
+  assert.equal(options.media,true)
+})
+test('an unreadable revision leaves volume and media eligibility with the connected VBR account',async()=>{
+  const {run,data}=fixture(null)
+  const allowed=await run('options')
+  assert.equal(allowed.volume,true)
+  assert.equal(allowed.media,true)
+  assert.equal(allowed.token,true)
+  assert.equal(allowed.targets[0].id,targetId)
+  data.rights=data.rights.filter(r=>r!=='DiskManagement')
+  data.rows[0].operations=data.rows[0].operations.filter(op=>op.operation!=='CreateRecoveryMedia')
+  const denied=await run('options')
+  assert.equal(denied.volume,false)
+  assert.equal(denied.media,false)
+  assert.equal(denied.token,true)
+  await assert.rejects(run('map',{targetId}),/unavailable/)
+  await assert.rejects(run('media'),/unavailable/)
+  assert.deepEqual(data.writes,[])
+})
 test('agent token uses the native per-machine child chain; media requests the official ISO format and binds its task',async()=>{
   const {run,data}=fixture()
   assert.equal((await run('options')).tokenBackupId,childBackupId)

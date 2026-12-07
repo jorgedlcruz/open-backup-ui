@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), ts = require('typescript')
 const test = require('node:test'), assert = require('node:assert/strict')
 require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
@@ -107,6 +107,19 @@ test('application restore child links exclude the parent and unrelated records',
     {id:id(2),parentSessionId:sid},{id:id(3),parentSessionId:id(4)},{id:sid},
   ])}),'vbr',source,sid)
   assert.deepEqual(data.children.data.map(s=>s.id),[id(2)]); assert.equal(data.children.complete,false)
+})
+test('child application sessions require rev2 while parent details remain available and unknown builds retain their optional read', async () => {
+  for (const [buildVersion,expectRead] of [['13.0.0.4967',false],['13.0.1.180',false],['13.1.0.411',true],['13.2.0.1',true],[undefined,true]]) {
+    let reads=0
+    const data=await loadActivitySession(provider({
+      '/api/v1/serverInfo':{buildVersion},[path]:session('ApplicationLevelRestore'),
+      [path+'/logs']:{records:[{title:'Parent restore'}],totalRecords:1},
+      ['/api/v1/restore/applicationItems/'+sid+'/childSessions']:()=>{reads++;return page([{id:id(2),parentSessionId:sid}])},
+    }),'vbr',source,sid)
+    assert.equal(reads,Number(expectRead)); assert.equal(data.session.id,sid)
+    assert.equal(data.logs.data[0].title,'Parent restore')
+    assert.deepEqual(data.children?.data.map(child=>child.id) ?? null,expectRead ? [id(2)] : null)
+  }
 })
 test('regular sessions use the supported API revision and stay in Sessions', async () => {
   let logRevision

@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const { loadEnvConfig } = require('@next/env')
 const { createKioskServer } = require('./lib/kiosk-gateway.cjs')
 loadEnvConfig(process.cwd())

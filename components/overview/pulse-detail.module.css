@@ -1,0 +1,22 @@
+/* Open Backup UI v1.4.0 */
+.back, .link { color:var(--ops-accent); display:inline-flex; align-items:center; gap:.38rem; }
+.back { align-self:flex-start; font-size:.8rem; }
+.back:hover, .link:hover, .missedLink:hover { text-decoration:underline; }
+.links { display:flex; flex-direction:column; align-items:flex-start; gap:.35rem; min-width:5rem; }
+.sub { font-size:.73rem; color:var(--muted-foreground); margin-top:.2rem; }
+.table { min-width:48rem; }
+.table th:last-child, .table td:last-child { text-align:right; white-space:nowrap; }
+.table td:last-child a { display:inline-flex; padding:.3rem; color:var(--ops-accent); }
+.details { color:var(--muted-foreground); font-size:.77rem; margin:0 .15rem; }
+.details summary { cursor:pointer; }
+.details ul { list-style:disc; margin:.55rem 0 .2rem 1.2rem; }
+.missedBody { padding:1rem 1.25rem; display:flex; gap:1rem; flex-wrap:wrap; }
+.missedLink { display:flex; align-items:center; gap:.7rem; border:1px solid var(--border); border-radius:8px; padding:.7rem .9rem; color:inherit; min-width:145px; }
+.missedLink span { flex:1; }
+.missedLink strong { font-size:1.3rem; }
+.missedLink:hover { border-color:var(--ops-accent); }
+.missedNote { padding:0 1.25rem 1rem; color:var(--muted-foreground); font-size:.76rem; }
+.missedBox { min-width: 0; }
+.resultMessage { white-space: normal; max-inline-size: 26rem; }
+.resultMessage summary { color: var(--muted-foreground); cursor: pointer; }
+.resultMessage p { margin-block-start: .3rem; white-space: pre-wrap; overflow-wrap: anywhere; }

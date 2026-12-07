@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 export const browseCollectionNotFound = 'BROWSE_COLLECTION_NOT_FOUND'
 
 // A cold repository can take several minutes to publish its Explorer collection.

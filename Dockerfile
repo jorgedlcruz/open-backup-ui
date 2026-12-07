@@ -1,4 +1,4 @@
-# Open Backup UI v1.3.0
+# Open Backup UI v1.4.0
 # Stage 1: Dependencies
 FROM node:20-alpine AS deps
 WORKDIR /app
@@ -46,6 +46,7 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/scripts/https-server.cjs ./scripts/https-server.cjs
+COPY --from=builder /app/scripts/mcp-authorize.cjs ./scripts/mcp-authorize.cjs
 COPY --from=builder /app/scripts/kiosk-server.cjs ./scripts/kiosk-server.cjs
 COPY --from=builder /app/scripts/lib/kiosk-gateway.cjs ./scripts/lib/kiosk-gateway.cjs
 COPY --from=builder /app/lib/labs/public-paths.cjs ./lib/labs/public-paths.cjs

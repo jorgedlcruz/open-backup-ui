@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -130,6 +129,10 @@ test('Data Sources translates only registered app-authored diagnostics and prese
   assert.equal(sourceMessage(translated, http), `translated:${http}`)
   const auth = 'Authentication was not accepted (HTTP 401). Check credentials, permissions and any MFA requirements.'
   assert.equal(sourceMessage(translated, auth), `translated:${auth}`)
+  const service = 'The sign-in endpoint returned HTTP 503. Check the API endpoint and service status.'
+  assert.equal(sourceMessage(translated, service), `translated:${service}`)
+  const access = 'The application host was denied outbound network access. Check its network permissions.'
+  assert.equal(sourceMessage(translated, access), `translated:${access}`)
   assert.equal(sourceMessage(translated, `${exact} ${auth}`), `translated:${exact} translated:${auth}`)
 })
 

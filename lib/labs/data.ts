@@ -1,9 +1,9 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { applicationRequest } from '../api/application-request'
 import { capacityRepositories, isProtectionSession, jobStatus, repositoryRisk, utilization, type OperationsSnapshot } from '../operations/model'
 import { rowsFrom, repositoryName, type Snapshot as ProtectedSnapshot } from '../protected-data/model'
 import type { Snapshot as MalwareSnapshot } from '../ransomware/model'
-import { isCachedSource, type Dataset, type SourceId, type Widget } from './model'
+import { isCachedSource, isM365Source, type Dataset, type SourceId, type Widget } from './model'
 import { fieldsFor } from './catalog'
 import { monitoringDataset, type MonitoringSnapshot } from './monitoring-data'
 export { fieldsFor } from './catalog'
@@ -11,6 +11,7 @@ export { fieldsFor } from './catalog'
 export type DatasetRequest = Pick<Widget, 'source' | 'range'> & Partial<Pick<Widget, 'repositoryId' | 'forecastMode' | 'horizon'>>
 export type RawDataset = OperationsSnapshot | ProtectedSnapshot | MalwareSnapshot | MonitoringSnapshot | Dataset
 export function endpoint(source: SourceId, range: Widget['range'], selection: Partial<DatasetRequest> = {}) {
+  if (isM365Source(source)) return `/api/labs/m365?source=${source}`
   if (isCachedSource(source)) return `/api/labs/forecast?${new URLSearchParams({ source, repository: selection.repositoryId ?? '', mode: selection.forecastMode ?? 'capacity', horizon: String(selection.horizon ?? 30) })}`
   if (source === 'proxies') return '/api/vbr/proxies'
   if (source === 'servers') return '/api/vbr/managed-servers'
@@ -21,7 +22,7 @@ export function endpoint(source: SourceId, range: Widget['range'], selection: Pa
 }
 const measured = (value: number | null | undefined) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 export function toDataset(source: SourceId, raw: RawDataset): Dataset {
-  if (isCachedSource(source)) return raw as Dataset
+  if (isCachedSource(source) || isM365Source(source)) return raw as Dataset
   if (source === 'overview' || source === 'proxies' || source === 'servers' || source === 'licenses') return monitoringDataset(source, raw as MonitoringSnapshot)
   const base = { fields: fieldsFor(source), fetchedAt: raw.fetchedAt, sourceName: raw.sourceName, warnings: raw.warnings }
   if (source === 'protected' || source === 'objects') {

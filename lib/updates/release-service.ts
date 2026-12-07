@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { get } from 'node:https'
 import type { IncomingHttpHeaders } from 'node:http'

@@ -1,0 +1,27 @@
+/* Open Backup UI v1.4.0 */
+.card { min-width: 0; margin-block-start: 1.1rem; }
+.form, .toolbar, .tabs { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.form { padding: 0 1.25rem 1.1rem; }
+.form label { display: flex; align-items: center; gap: .55rem; font-size: .82rem; font-weight: 500; }
+.form input { color-scheme: light dark; font: inherit; padding: .35rem .55rem; min-height: 2rem; border: 1px solid var(--border); border-radius: .45rem; color: var(--foreground); background: var(--card); }
+.toolbar { justify-content: space-between; padding: 0 1.25rem .8rem; }
+.tabs button { min-height: 2rem; padding: .32rem .65rem; color: var(--muted-foreground); border: 1px solid var(--border); border-radius: .45rem; font-size: .78rem; cursor: pointer; }
+.tabs strong { margin-inline-start: .2rem; font-variant-numeric: tabular-nums; }
+.tabs button[aria-pressed="true"] { color: var(--foreground); background: var(--accent); border-color: var(--ops-accent); }
+.heading { padding: .85rem 1.25rem .6rem; border-block-start: 1px solid var(--border); font-weight: 600; font-size: .9rem; }
+.scroll { max-width: 100%; overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+.table th, .table td { padding: .6rem 1.25rem; text-align: start; border-block-start: 1px solid var(--border); overflow-wrap: anywhere; }
+.table th { font-weight: 600; }
+.table th:first-child { width: 42%; }
+.table thead th, .table small, .note, .muted { color: var(--muted-foreground); }
+.table small { display: block; font-size: .75rem; font-weight: 400; }
+.table a { display: inline-flex; align-items: center; gap: .25rem; color: var(--ops-accent); }
+.table a:hover { text-decoration: underline; }
+.table svg { flex-shrink: 0; }
+.note { padding: 0 1.25rem .8rem; font-size: .8rem; }
+@media (max-width: 42rem) {
+  .table th, .table td { padding: .52rem .55rem; }
+  .table th:first-child { width: 35%; }
+  .toolbar, .form { align-items: flex-start; }
+}

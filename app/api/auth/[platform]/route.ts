@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { setChunkedCookie, deleteChunkedCookie } from "@/lib/utils/cookie-manager"
@@ -7,7 +7,7 @@ import { tokenManager } from "@/lib/server/token-manager"
 import { isSecureApplicationRequest } from '@/lib/server/request-origin'
 
 import { authenticateSource, SourceError } from '@/lib/server/data-sources'
-import { endpoint } from '@/lib/data-sources/model'
+import { endpoint, vbrApplicationCredentials } from '@/lib/data-sources/model'
 
 // Platform-specific auth configurations
 const platformConfigs = {
@@ -61,9 +61,19 @@ export async function POST(
 
         const config = platformConfigs[platform as Platform]
         const body = await request.json()
-        const { url, username, password, sourceId } = body
+        const { url, ...grantInput } = body
+        const { username, password, sourceId } = grantInput
+        let application: { clientId: string; clientSecret: string } | undefined
+        if (body.method === 'application' || 'clientId' in body || 'clientSecret' in body) {
+            if (platform !== 'vbr' || sourceId || typeof url !== 'string' || !url)
+                return NextResponse.json({error:'Application credentials require a VBR endpoint.'},{status:400})
+            const parsed = vbrApplicationCredentials.safeParse(grantInput)
+            if (!parsed.success)
+                return NextResponse.json({error:'Enter the VBR client ID and client secret.'},{status:400})
+            application = parsed.data
+        }
 
-        if (!sourceId && (!url || !username || !password)) {
+        if (!application && !sourceId && (!url || !username || !password)) {
             return NextResponse.json(
                 { error: "Missing required fields: url, username, password" },
                 { status: 400 }
@@ -148,7 +158,8 @@ export async function POST(
             const sourceId = configured?.id ?? `vbr-${target.host}-${target.port}`
             const source: VBRSource = {
                 ...configured, id:sourceId, host:target.host, port:target.port, protocol:target.protocol,
-                platform:'vbr', username, password,
+                platform:'vbr', authMethod:application ? 'application' : 'password',
+                username:application?.clientId ?? username, password:application?.clientSecret ?? password,
             }
             // A failed login leaves the original credentials intact. Another
             // request cannot claim the single slot while this one signs in.
@@ -158,7 +169,8 @@ export async function POST(
                 return authenticateSource(source, request)
             })
             if (!login) throw new Error('The source did not return an authentication token.')
-            tokenManager.remember(sourceId, login.token, login.expiresIn)
+            if (!tokenManager.remember(sourceId, login.token, login.expiresIn, source))
+                return NextResponse.json({error:'The VBR credentials changed. Reconnect this source.'},{status:409})
 
             // Success: Set Source ID Cookie
             cookieStore.set('veeam_source_id', sourceId, {
@@ -365,8 +377,8 @@ export async function GET(
         if (platform === 'vbr') {
             const sourceId = cookieStore.get('veeam_source_id')?.value;
             if (sourceId) {
-                const source = configStore.getById(sourceId)
-                return NextResponse.json(source?.platform === 'vbr'
+                const source = configStore.getVbr()
+                return NextResponse.json(source?.id === sourceId
                     ? { authenticated: true, url: vbrOrigin(source) }
                     : { authenticated: false })
             }
@@ -377,7 +389,7 @@ export async function GET(
 
         if (platform === 'vbr' && token && url) {
             const active = configStore.getVbr()
-            if (active && new URL(url).origin !== vbrOrigin(active)) return NextResponse.json({authenticated:false})
+            if (active && (active.authMethod === 'application' || new URL(url).origin !== vbrOrigin(active))) return NextResponse.json({authenticated:false})
         }
         if (!token || !url) {
             return NextResponse.json({ authenticated: false })

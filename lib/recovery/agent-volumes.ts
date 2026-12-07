@@ -1,8 +1,9 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import {createHash,randomUUID} from 'node:crypto'
 import {z} from 'zod'
 import type {RecoverySend} from '../server/vbr-recovery'
 import {VbrRecoveryError} from './error'
+import {supportsVbrRevision,type VbrRevision} from '../vbr/view-requirements'
 import {collect,findPoint} from './options'
 import {applicationAccess,publicBackupObjects,verifiedBackupObjects} from './application-eligibility'
 const guid=z.string().uuid(), ids=z.object({sourceKey:z.string().regex(/^[a-f0-9]{64}$/),objectId:guid,backupId:guid,restorePointId:guid})
@@ -26,8 +27,13 @@ function reserve(t:Omit<Ticket,'until'>){
  const id=randomUUID();tickets.set(id,{...t,until:now+(t.type==='layout'?15:120)*60000});return id
 }
 const present=(ctx:z.infer<typeof context>|null|undefined)=>ctx?.disks.map(d=>({number:d.number,size:d.size,volumes:d.partitions.map(p=>p.additionalInfo?.displayName||p.name||p.description).filter(Boolean)}))||[]
-export async function agentVolumes(send:RecoverySend,priv:RecoverySend,principal:string,input:Input){
+export async function agentVolumes(send:RecoverySend,priv:RecoverySend,principal:string,input:Input,revision:VbrRevision|undefined){
  const {objectId,backupId,restorePointId,action}=input
+ // Reading serverInfo is a separate permission from restoring a computer.
+ // When the revision is unknown, keep using VBR's operation and role checks.
+ const supportsVolumeAndMedia=revision===undefined||supportsVbrRevision(revision,'1.3-rev2')
+ if(action!=='options'&&action!=='token'&&!supportsVolumeAndMedia)
+   return fail('Volume recovery and downloadable recovery media require VBR 13.1 (REST API 1.3-rev2) or later. Verify the connected server version.')
  const [point,rows,rights,members,inventory]=await Promise.all([findPoint(send,restorePointId,backupId),verifiedBackupObjects(priv,backupId,{ids:[objectId]}),applicationAccess(priv),
  collect(send,'/api/v1/backupObjects/'+objectId+'/restorePoints?backupIdFilter='+backupId,z.object({id:guid,backupId:guid})),
  publicBackupObjects((path)=>send(path),backupId)])
@@ -37,8 +43,9 @@ export async function agentVolumes(send:RecoverySend,priv:RecoverySend,principal
     point.platformName!=='WindowsPhysical'||(!onlyComputer&&row.id!==restorePointId)||!members.some(p=>p.id===restorePointId&&p.backupId===backupId)||
     !rights.has('ViewBackupObjects')||!rights.has('ViewRestorePoints'))return fail('This recovery point is unavailable for this computer.')
  const offered=(k:string)=>!!row.operations?.some(o=>o.operation===k&&o.enabled)
- const token=offered('CreateRecoveryToken')&&rights.has('CreateComputerRecoveryToken')&&rights.has('ViewBackups')&&!!(row.childBackupId||onlyComputer),media=offered('CreateRecoveryMedia'),
-   volume=['PerformVolumeRestore','ViewAgentsRecoveryAppliances','DiskManagement'].every(right=>rights.has(right))
+ const token=offered('CreateRecoveryToken')&&rights.has('CreateComputerRecoveryToken')&&rights.has('ViewBackups')&&!!(row.childBackupId||onlyComputer)
+ const media=supportsVolumeAndMedia&&offered('CreateRecoveryMedia')
+ const volume=supportsVolumeAndMedia&&['PerformVolumeRestore','ViewAgentsRecoveryAppliances','DiskManagement'].every(right=>rights.has(right))
  const scope=digest([principal,input.sourceKey,objectId,backupId,restorePointId])
  const list=async()=>volume?(await collect(send,'/api/v1/agents/recoveryAppliances',appliance)).filter(a=>a.isVerified&&!a.isDetached&&a.platformType==='WindowsPhysical').map(a=>({id:a.id,name:a.hostName})): []
  const tokenBackupId=row.childBackupId??backupId

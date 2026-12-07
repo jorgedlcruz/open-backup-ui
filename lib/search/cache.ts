@@ -1,15 +1,20 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { SearchIndex, PreviewResponse } from './model'
+import { cacheRefreshMs } from '../server/cache-settings'
 
-type Entry<T> = { value?: T; expires: number; pending?: Promise<T> }
+type Entry<T> = { value?: T; observedAt: number; pending?: Promise<T> }
 export class SearchCache<T extends { complete: boolean } = SearchIndex> {
   private entries = new Map<string, Entry<T>>()
-  constructor(private clock = Date.now, private limit = 8, private ttl = 5 * 60 * 1000) {}
+  constructor(private clock = Date.now, private limit = 8, private ttl: number | (() => number) = 5 * 60 * 1000,
+    private cacheable: (value: T) => boolean = () => true) {}
 
   async read(key: string, load: () => Promise<T>, signal: AbortSignal, refresh = false): Promise<T> {
     if (signal.aborted) throw new DOMException('Search cancelled', 'AbortError')
     const previous = this.entries.get(key)
-    if (!refresh && previous?.value && previous.expires > this.clock()) return previous.value
+    if (!refresh && previous?.value) {
+      const ttl = previous.value.complete ? (typeof this.ttl === 'function' ? this.ttl() : this.ttl) : 15_000
+      if (this.clock() - previous.observedAt < ttl) return previous.value
+    }
     if (previous?.pending) {
       try { return await previous.pending }
       catch (error) {
@@ -19,13 +24,17 @@ export class SearchCache<T extends { complete: boolean } = SearchIndex> {
         return this.read(key, load, signal)
       }
     }
-    const entry: Entry<T> = { expires: 0 }
+    const entry: Entry<T> = { observedAt: 0 }
     this.entries.set(key, entry)
     while (this.entries.size > this.limit) this.entries.delete(this.entries.keys().next().value!)
     entry.pending = load().then(value => {
       if (signal.aborted) throw new DOMException('Search cancelled', 'AbortError')
+      if (!this.cacheable(value)) {
+        if (this.entries.get(key) === entry) this.entries.delete(key)
+        return value
+      }
       entry.value = value
-      entry.expires = this.clock() + (value.complete ? this.ttl : 15000)
+      entry.observedAt = this.clock()
       return value
     }).catch(error => {
       if (this.entries.get(key) === entry) this.entries.delete(key)
@@ -37,5 +46,5 @@ export class SearchCache<T extends { complete: boolean } = SearchIndex> {
 }
 // Authenticated source/principal hashes only; never cache results across sources.
 const processCache = globalThis as typeof globalThis & { spotlightIndexV3?: SearchCache; spotlightPreview?: SearchCache<PreviewResponse> }
-export const searchCache = processCache.spotlightIndexV3 ??= new SearchCache()
-export const previewCache = processCache.spotlightPreview ??= new SearchCache<PreviewResponse>(Date.now, 64, 60000)
+export const searchCache = processCache.spotlightIndexV3 ??= new SearchCache(Date.now, 8, cacheRefreshMs)
+export const previewCache = processCache.spotlightPreview ??= new SearchCache<PreviewResponse>(Date.now, 64, cacheRefreshMs)

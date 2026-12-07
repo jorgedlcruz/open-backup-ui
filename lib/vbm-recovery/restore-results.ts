@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { record, type JsonRecord } from './model'
 
 export type RestoreItemResult = {
@@ -7,6 +7,7 @@ export type RestoreItemResult = {
   eventId?: string
   name: string
   result: string
+  itemType?: string
   source?: string
   target?: string
   path?: string
@@ -27,15 +28,17 @@ export function restoreResultCounts(statistics: unknown) {
   }
 }
 
-export function restoreItemResults(statistics: unknown, events: readonly JsonRecord[]): RestoreItemResult[] {
+export function restoreItemResults(statistics: unknown, events: readonly JsonRecord[], leafItemsOnly = false): RestoreItemResult[] {
   const stats = record(statistics)
   const rows: RestoreItemResult[] = []
   const pending = Array.isArray(stats.items) ? [...stats.items].reverse() : []
   while (pending.length) {
     const item = record(pending.pop())
     const name = text(item.name) || text(item.title)
-    if (name) rows.push({
+    const container = Array.isArray(item.childItems) && item.childItems.length > 0 || item.itemRestoreDetailsType === 'BulkMailbox'
+    if (name && !(leafItemsOnly && container)) rows.push({
       origin: 'statistics', id: text(item.id), name, result: text(item.status) || 'Unknown',
+      ...(text(item.itemType) ? {itemType: text(item.itemType)} : {}),
       path: text(item.path), error: text(item.error) || text(item.cannotContinueMailboxError),
       warnings: Array.isArray(item.warnings) ? item.warnings.flatMap(warning => text(warning) || []) : [],
     })

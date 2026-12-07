@@ -1,0 +1,38 @@
+/* Open Backup UI v1.4.0 */
+.fullWidth { grid-column:1 / -1; min-width:0; }
+.clientInstructions:not([hidden]) { display:grid; gap:12px; min-width:0; padding-top:8px; font-size:var(--ops-small,12px); line-height:1.6; }
+.clientCode { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.clientCli > summary { cursor:pointer; color:var(--primary); }
+.clientCli[open] > summary { margin-bottom:8px; }
+.stack,.secret { display:grid; gap:12px; font-size:var(--ops-small,12px); line-height:1.6; }
+.stack > button { justify-self:start; }
+.endpoint { display:block; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--muted); overflow-wrap:anywhere; font:12px/1.6 var(--font-geist-mono),monospace; }
+.status { color:var(--muted-foreground); font-size:12px; display:inline-flex; align-items:center; gap:6px; }
+.status::before { content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.status[data-enabled=true] { color:var(--ops-success); }
+.actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.actions p { flex-basis:100%; font-size:var(--ops-small,12px); }
+.examples { list-style:none; margin:0; padding:0 21px 12px; }
+.examples li { display:flex; align-items:center; gap:12px; padding:14px 0; border-top:1px solid var(--border); font-size:var(--ops-small,12px); line-height:1.6; }
+.examples li:first-child { border:0; }
+.examples svg { width:17px; color:var(--primary); flex-shrink:0; }
+.sources small { color:var(--muted-foreground); }
+.tokenFields { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+.tokenFields > label { flex:1 1 9rem; max-width:16rem; }
+.tokenFields > label:first-child { flex:2 1 16rem; max-width:26rem; }
+.tokenList { overflow-x:auto; }
+.tokenList table { width:100%; border-collapse:collapse; font-size:var(--ops-small,12px); line-height:1.5; }
+.tokenList th,.tokenList td { padding:10px; text-align:start; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.tokenList thead th { color:var(--muted-foreground); font-weight:500; }
+.tokenList time { white-space:nowrap; }
+.tokenList td:last-child { text-align:end; }
+.revoke { display:grid; justify-content:end; gap:6px; }
+.revoke .actions { justify-content:end; }
+@media (max-width:640px) {
+    .tokenFields > label,.tokenFields > label:first-child { max-width:none; }
+}
+.sources { display:flex; flex-wrap:wrap; gap:8px; }
+.sources legend { margin-bottom:8px; }
+.sources label { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border); border-radius:var(--radius); padding:6px 10px; overflow-wrap:anywhere; }
+.secret { padding:14px; border:1px solid var(--primary); border-radius:var(--radius); }
+.link { color:var(--primary); text-decoration:underline; }

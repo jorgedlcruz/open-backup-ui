@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm')
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename)
 const {test}=require('node:test'),assert=require('node:assert/strict')
@@ -55,6 +55,17 @@ test('401 with and without a token distinguish rejected access from required sig
 test('403 does not imply an offline server or a verified token',async()=>{const h=await p.probe('vb365',async()=>reply(403,{}),true,()=>now);assert.equal(h.authentication,'forbidden');assert.equal(h.connection,'reachable')})
 test('404 and unsupported revisions are compatibility issues, not fabricated versions',async()=>{for(const code of [400,404,405,406,410]){const h=await p.probe('vb365',async()=>reply(code,{}),true,()=>now);assert.equal(h.api,'unsupported');assert.equal(h.apiVersion,null)}})
 test('HTTP 500 and transport failures remain distinct',async()=>{const h=await p.probe('vb365',async()=>reply(500,{}),true,()=>now),down=await p.probe('vb365',async()=>{throw Error('private DNS detail')},true,()=>now);assert.equal(h.connection,'reachable');assert.equal(down.connection,'unreachable');assert.equal(down.httpStatus,null);assert.doesNotMatch(down.detail,/private DNS/)})
+test('pre-HTTP failures describe OS permissions, DNS, TCP and TLS without leaking diagnostics',async()=>{
+  for (const [code,detail] of [['EACCES',/denied outbound/],['ENOTFOUND',/resolve/],['ECONNREFUSED',/refused/],['EHOSTUNREACH',/route/],['UND_ERR_CONNECT_TIMEOUT',/timed out/],['SELF_SIGNED_CERT_IN_CHAIN',/certificate/],['secret-code',/No API response/]]) {
+    const wrapped = {message:'secret-message',cause:{errors:[{code,reason:'secret-reason'}]}}
+    const result=await p.probe('vb365',async()=>{throw wrapped},false)
+    assert.equal(result.httpStatus,null)
+    assert.equal(result.connection,'unreachable')
+    assert.equal(result.authentication,'unknown')
+    assert.match(result.detail,detail)
+    assert.doesNotMatch(JSON.stringify(result),/secret-/)
+  }
+})
 test('HTML, unrelated JSON and unauthenticated successes do not assert verified authentication',async()=>{const invalid=await p.probe('vbr',async()=>reply(200,{ok:true}),true,()=>now),html=await p.probe('vb365',async()=>({status:200,json:async()=>{throw Error('HTML')}}),true,()=>now),publicRead=await p.probe('vb365',async()=>reply(200,{version:'8'}),false,()=>now);assert.equal(invalid.api,'unknown');assert.equal(html.connection,'reachable');assert.equal(publicRead.authentication,'unknown')})
 test('unsupported Kasten probes make no network requests',async()=>{const h=await p.probe('kasten',async()=>{throw Error('must not call')},false,()=>now);assert.equal(h.connection,'unchecked');assert.equal(h.apiVersion,null)})
 
@@ -92,10 +103,11 @@ function harness(options={}) {
   class Response {constructor(body,init={}){this.body=body;this.status=init.status || 200;this.headers=init.headers}static json(body,init){return new Response(body,init)}}
   const dependencies={'node:crypto':{randomUUID:()=> '11111111-1111-4111-8111-111111111111'},'next/server':{NextResponse:Response},'next/headers':{cookies:async()=>jar},'./config-store':{configStore},'./token-manager':{tokenManager},'../utils/cookie-manager':{getChunkedCookie:(jar,key)=>jar.get(key)?.value,setChunkedCookie:async(jar,key,value)=>jar.set(key,value),deleteChunkedCookie:async(jar,key)=>jar.delete(key)},'../data-sources/model':m,'../data-sources/probe':p}
   dependencies['../vbr/version-response']=require('../lib/vbr/version-response.ts')
+  dependencies['./application-grant']=require('../lib/server/application-grant.ts')
   dependencies['./request-origin']=require('../lib/server/request-origin.ts')
   dependencies['./read-cache-scope']=require('../lib/server/read-cache-scope.ts')
   dependencies['../data-sources/connection-summary']=require('../lib/data-sources/connection-summary.ts')
-  const exports={},context={exports,require:key=>{if(!dependencies[key])throw Error(key);return dependencies[key]},URL,URLSearchParams,AbortSignal,Date,
+  const exports={},context={exports,require:key=>{if(!dependencies[key])throw Error(key);return dependencies[key]},URL,URLSearchParams,AbortSignal,Date,console:options.console||console,
     fetch:async(url,init)=>{calls.push({url:String(url),...init});return options.fetch ? options.fetch(url,init):reply(200,{access_token:'returned-secret-token',expires_in:900})}}
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(require.resolve('../lib/server/data-sources.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,context)
   const request=(body={},query='')=>({headers:new Headers({origin:options.origin || 'http://localhost:3000'}),nextUrl:new URL(`http://localhost:3000/api/administration/data-sources${query}`),signal:new AbortController().signal,json:async()=>body})
@@ -105,6 +117,54 @@ test('catalog binds selection to the exact source rather than every source of a 
 test('environment credentials are independent and duplicate endpoints appear only once',()=>{const h=harness({sources:[{id:'source-a',platform:'vbr',host:'host.test',port:9419,protocol:'https',username:'a',password:'secret'},{id:'env-vbr',platform:'vbr',host:'host.test',port:9419,protocol:'https',username:'a',password:'secret'},{id:'env-vb365',platform:'vb365',host:'m365.test',port:4443,protocol:'https',username:'b'}]});const rows=h.exports.catalog(h.jar);assert.equal(rows.length,2);assert.equal(rows.find(row=>row.type==='vb365').hasCredentials,false)})
 test('legacy cookie selection requires the same endpoint and alias normalization',()=>{const h=harness({sources:[{id:'one-a',platform:'veeam-one',host:'one.test',port:1239,protocol:'https',username:'a'}],cookies:{veeam_one_token:'secret',veeam_one_token_url:'https://one.test:1239'}});assert.equal(h.exports.catalog(h.jar)[0].selected,true);assert.equal(h.exports.catalog(h.jar)[0].type,'one')})
 test('source creation persists name without credentials and rejects duplicate endpoint',async()=>{const h=harness(),result=await h.exports.mutateSource(h.request({type:'vb365',name:'Cloud',url:'https://cloud.test:4443'}),'add');assert.equal(result.status,201);assert.equal(h.saved[0].name,'Cloud');assert.equal(h.saved[0].password,undefined);const duplicate=await h.exports.mutateSource(h.request({type:'vbr',name:'Dup',url:'https://backup.test:9419/'}),'add');assert.equal(duplicate.status,409)})
+test('changing a saved VBR grant preserves every other source and its selected browser session',async()=>{
+  const platforms=['vbr','vb365','one','vro']
+  const sources=platforms.map(platform=>({id:'id-'+platform,platform,host:platform+'.test',port:443,protocol:'https',username:platform,password:'fixture'}))
+  const cookies={}
+  for(const platform of platforms){
+    const keys=m.sessionKeys[platform]
+    cookies[keys.id]='id-'+platform
+    cookies[keys.token]='existing-'+platform
+    cookies[keys.token+'_url']='https://'+platform+'.test'
+  }
+  const h=harness({sources,cookies,fetch:async()=>reply(200,{access_token:'vbr-grant',expires_in:900})})
+  const app={method:'application',clientId:'urn:test-client',clientSecret:'test-only'}
+  for(const credentials of [app,{username:'vbr',password:'fixture'}]){
+    assert.equal((await h.exports.mutateSource(h.request(credentials),'connect','id-vbr')).status,200)
+    for(const source of sources.slice(1)){
+      assert.deepEqual(h.records.get(source.id),source)
+      const keys=m.sessionKeys[source.platform]
+      for(const key of [keys.id,keys.token,keys.token+'_url'])assert.equal(h.cookies.get(key),cookies[key])
+    }
+  }
+  const previousCalls=h.calls.length
+  for(const source of sources.slice(1)){
+    assert.equal((await h.exports.mutateSource(h.request(app),'connect',source.id)).status,400)
+  }
+  assert.equal(h.calls.length,previousCalls)
+})
+test('a saved VBR connector can change grants in both directions and validates before replacing credentials',async()=>{
+  let accepted=true
+  const h=harness({fetch:async()=>accepted?reply(200,{access_token:'ticket',expires_in:900}):reply(401,{})})
+  const change=body=>h.exports.mutateSource(h.request(body),'connect','source-a')
+  const app={method:'application',clientId:'urn:veeam:fixture',clientSecret:'test-only & value'}
+  assert.equal((await change(app)).status,200)
+  assert.equal(h.records.get('source-a').authMethod,'application')
+  assert.equal(h.exports.catalog(h.jar)[0].authMethod,'application')
+  assert(!JSON.stringify(h.exports.catalog(h.jar)).includes(app.clientSecret))
+  assert.equal((await change({})).status,200)
+  for(const call of h.calls.slice(-2)){
+    assert.equal(call.body.toString(),'grant_type=client_credentials')
+    assert.equal(call.headers.Authorization,'Basic '+Buffer.from('urn%3Aveeam%3Afixture:test-only+%26+value').toString('base64'))
+  }
+  accepted=false
+  assert.equal((await change({username:'fixture',password:'other'})).status,401)
+  assert.equal(h.records.get('source-a').authMethod,'application')
+  accepted=true
+  assert.equal((await change({username:'fixture',password:'other'})).status,200)
+  assert.equal(h.records.get('source-a').authMethod,'password')
+  assert.equal(h.calls.at(-1).body.get('grant_type'),'password')
+})
 test('foreign origins and unknown source IDs cannot change configuration or trigger authentication',async()=>{const h=harness({origin:'https://foreign.test'});assert.equal((await h.exports.mutateSource(h.request({}),'connect','source-a')).status,403);assert.equal(h.calls.length,0);const good=harness();assert.equal((await good.exports.mutateSource(good.request({}),'remove','missing')).status,404);assert.equal(good.deleted.length,0)})
 test('display-name edits preserve the endpoint, credentials and browser selection',async()=>{const h=harness(),result=await h.exports.mutateSource(h.request({name:'Renamed',url:'https://backup.test:9419/'}),'edit','source-a');assert.equal(result.status,200);assert.equal(h.records.get('source-a').name,'Renamed');assert.equal(h.records.get('source-a').password,'stored-secret');assert.equal(h.cookies.get('veeam_source_id'),'source-a');assert.equal(h.forgot.length,0)})
 test('endpoint edits clear credentials and cached tokens instead of sending old secrets to the new host',async()=>{const h=harness(),result=await h.exports.mutateSource(h.request({name:'Moved',url:'https://new.test:9419'}),'edit','source-a');assert.equal(result.body.requiresAuthentication,true);assert.equal(h.records.get('source-a').password,undefined);assert.equal(h.records.get('source-a').username,'');assert.equal(h.cookies.has('veeam_source_id'),false);assert.deepEqual(h.forgot,['source-a']);assert.equal(h.calls.length,0)})
@@ -112,6 +172,24 @@ test('disconnect removes only the selected browser session and never deletes con
 test('remove targets exactly one source and leaves a different selected session intact',async()=>{const h=harness();await h.exports.mutateSource(h.request(),'remove','source-b');assert.deepEqual(h.deleted,['source-b']);assert.equal(h.cookies.get('veeam_source_id'),'source-a');assert.equal(h.records.has('source-a'),true)})
 test('environment sources cannot be edited, removed or have credentials replaced from the UI',async()=>{const h=harness({sources:[{id:'env-vbr',platform:'vbr',host:'env.test',protocol:'https',port:9419,username:'admin',password:'env-secret'}]});for(const [action,body] of [['remove',{}],['edit',{name:'New',url:'https://new.test'}],['connect',{username:'new',password:'new'}]])assert.equal((await h.exports.mutateSource(h.request(body),action,'env-vbr')).status,409);assert.equal(h.saved.length,0);assert.equal(h.calls.length,0)})
 test('failed authentication preserves existing credentials and selection and excludes error bodies',async()=>{const h=harness({fetch:async()=>reply(401,{message:'secret stack credentials'})}),result=await h.exports.mutateSource(h.request({username:'new',password:'bad-secret'}),'connect','source-a');assert.equal(result.status,401);assert.equal(h.saved.length,0);assert.equal(h.records.get('source-a').password,'stored-secret');assert.equal(h.cookies.get('veeam_source_id'),'source-a');assert.doesNotMatch(JSON.stringify(result),/bad-secret|stored-secret|secret stack/)})
+test('a blocked sign-in uses a safe transport diagnostic and never claims an upstream HTTP status',async()=>{
+  const events=[]
+  const h=harness({console:{warn:(_message,fields)=>events.push(fields)},fetch:async()=>{throw {cause:{code:'EACCES',message:'private-diagnostic'}}}})
+  const r=await h.exports.mutateSource(h.request({}),'connect','source-a')
+  assert.equal(r.status,502)
+  assert.match(r.body.error,/denied outbound/)
+  assert.deepEqual(JSON.parse(JSON.stringify(events)),[{platform:'vbr',stage:'authentication',code:'EACCES'}])
+  assert.doesNotMatch(JSON.stringify([r,events]),/stored-secret|private-diagnostic|HTTP/)
+})
+test('a failed sign-in endpoint reports the upstream response status without logging its content',async()=>{
+  const events=[]
+  const h=harness({console:{warn:(_message,fields)=>events.push(fields)},fetch:async()=>reply(503,{message:'private-body'})})
+  const r=await h.exports.mutateSource(h.request({}),'connect','source-a')
+  assert.equal(r.status,502)
+  assert.match(r.body.error,/endpoint returned HTTP 503/)
+  assert.equal(events[0].httpStatus,503)
+  assert.doesNotMatch(JSON.stringify([r,events]),/private-body/)
+})
 test('successful connection keeps stable source identity and only saves credentials after authentication',async()=>{const h=harness(),result=await h.exports.mutateSource(h.request({username:'updated',password:'new-secret'}),'connect','source-a');assert.equal(result.status,200);assert.equal(h.records.get('source-a').username,'updated');assert.equal(h.cookies.get('veeam_source_id'),'source-a');assert.equal(h.remembered[0][0],'source-a');assert.equal(h.calls[0].url,'https://backup.test:9419/api/oauth2/token');assert.equal(h.calls[0].headers['x-api-version'],'1.3-rev0');assert.equal(h.calls[0].redirect,'error');assert.doesNotMatch(JSON.stringify(result),/returned-secret-token|new-secret/)})
 test('saved-credential connection resolves credentials from the target source only',async()=>{const h=harness();await h.exports.mutateSource(h.request({}),'connect','source-b');assert.equal(h.calls[0].url,'https://other.test:9419/api/oauth2/token');assert.equal(h.calls[0].body.get('password'),'other-secret');assert.equal(h.saved.length,0);assert.equal(h.cookies.get('veeam_source_id'),'source-b')})
 test('source reads use each source origin/token and expose only allowlisted health metadata',async()=>{const h=harness({fetch:async()=>reply(200,{...serverInfo,name:'host',password:'response-secret'}),cache:{expiresAt:2000000000,authenticatedAt:1900000000,expiryReported:true,accessToken:'cached-secret'}}),result=await h.exports.readSources(h.request({},'?check=1'));assert.equal(result.status,200);assert.equal(h.calls.length,2);assert.ok(h.calls.every(call=>call.headers.Authorization===`Bearer token:${call.url.includes('other.test') ? 'source-b':'source-a'}`));assert.doesNotMatch(JSON.stringify(result),/response-secret|cached-secret|stored-secret/);assert.equal(result.headers['Cache-Control'],'private, no-store')})

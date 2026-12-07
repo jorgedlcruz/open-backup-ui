@@ -1,6 +1,6 @@
-# Kiosk Builder (Labs)
+# Kiosk Builder
 
-Kiosk Builder is an experimental personal workspace introduced in v1.0.1. Enable it in **Administration → Settings → Labs**. The **Kiosk Builder** entry then appears in the top bar and main menu, at the existing `/labs` route. The preference belongs to this browser and is disabled by default. Turning it off hides the entry and canvas; it retains saved compositions.
+Open **Protection Pulse → Kiosk Builder** to build a dashboard using Veeam Backup & Replication, Microsoft 365, or both. The editor lives at `/overview/kiosk-builder` and offers widgets for the platforms you have configured. Existing `/labs` and `/vbr/kiosk-builder` bookmarks open the new location. Previously saved VBR canvases load as before. A Microsoft 365-only workspace saves its canvas in this browser for the selected Microsoft 365 source.
 
 ## Create and shape a view
 
@@ -26,7 +26,7 @@ Grid nodes open a record inspector. Table headings sort the visible records. Cha
 
 ## Evidence and scope
 
-The initial source catalog is VBR. Sources use the selected VBR connection and its existing read APIs, credentials, pagination limits, caches, and permissions. Labs does not introduce a new backend connection or write to backup systems. Microsoft 365 and Veeam ONE sources are not part of this first catalog.
+The catalog includes sixteen VBR sources and three Microsoft 365 sources. Each widget reads from the selected connection for its platform and uses that connection’s permissions. The Microsoft 365 sources return aggregate counts.
 
 | Source | Meaning |
 | --- | --- |
@@ -46,26 +46,29 @@ The initial source catalog is VBR. Sources use the selected VBR connection and i
 | Backup Proxies | Readiness, reported online/disabled/outdated state, transport, host and configured task limits. Task limits are not active task counts. |
 | Managed Servers | Reported status, update state, infrastructure role assignments and update deadlines. |
 | License Health | Entitlement usage, units, expiry and support days. Filter by unit before combining license quantities. |
+| Microsoft 365 License Usage | Consumed, licensed and remaining user seats, with utilization as a percentage of the reported entitlement. |
+| Microsoft 365 Protected Workloads | Counts of protected users, groups, sites and teams. |
+| Microsoft 365 Job Outcomes | Number of jobs in each latest reported status. Each job contributes once. |
 
 Unavailable sources show an explicit error. Partial evidence stays marked. Unknown numeric values remain missing, not zero. Numeric aggregates use reported values. Count measures count matching records; they do not imply unique workloads unless using Protected Objects. Time buckets use UTC and include only observed buckets, without inventing zero readings in missing periods. Date predicates accept ISO timestamps. Imported layout values are untrusted and validated before replacing the current composition.
 
 Requests with the same endpoint and selection are shared within a refresh. Each source appears as soon as its request completes; slow sources do not hold up other widgets. The canvas only requests sources used by its widgets. Refresh is manual unless the user enables auto refresh; automatic refresh pauses in hidden tabs. Previous readings remain visible during refresh with their collection timestamp and a refreshing indicator; changing the selected server clears them. An error can be retried with Refresh.
 
-The five cached planning sources (forecast, runway, footprint, retention and hygiene) never start a new collection when a screen refreshes. They read the same authenticated cache used by Capacity Forecast. The background collector normally updates it every 30 minutes. Cold caches, unavailable repositories, insufficient trend history, partial evidence and stale cache are explicit. The timestamp is the original collection time, not the time the kiosk polled. A restart clears this in-memory cache until the collector warms it again. Select **Repository** in the inspector; all repositories are available for inventory sources, while a forecast charts one selected repository. Recorded volume trends require sufficient history. File scenarios use the existing retention model and distinguish modeled files from total volume utilization.
+The five cached planning sources (forecast, runway, footprint, retention and hygiene) never start a new collection when a screen refreshes. They read the same authenticated cache used by Capacity Forecast. The background collector uses the refresh interval in **Settings > Data cache**, which defaults to 60 minutes. Cold caches, unavailable repositories, insufficient trend history, partial evidence and stale cache are explicit. The timestamp is the original collection time, not the time the kiosk polled. A restart clears this in-memory cache until the collector warms it again. Select **Repository** in the inspector; all repositories are available for inventory sources, while a forecast charts one selected repository. Recorded volume trends require sufficient history. File scenarios use the existing retention model and distinguish modeled files from total volume utilization.
 
 Every new source has suggested views under **Mapping & series**, while the existing column, measure, calculation, search, filter, alias and visibility controls remain available. Forecast lines distinguish recorded evidence from dashed future scenarios. Public widgets use the published selection and only expose the rendered fields, repository name and series; repository option lists and raw cached snapshots stay private.
 
 ## Saving and portability
 
-Layouts save automatically in browser storage, separately for each selected VBR source. They are personal to this browser and origin, not shared across users or devices. Export a JSON canvas for portability. It contains widget configuration, names, aliases, and filter text, but no fetched records or credentials. Import validates version, geometry, widget count and IDs. Version 1 and 2 layouts upgrade to version 3, preserving IDs and query configuration while resolving overlaps and outer padding. The original browser storage key remains supported. Import replaces the current composition and can be undone. A corrupt stored canvas is not silently overwritten. Browser storage failures are visible; export remains available.
+Layouts save automatically in browser storage. The selected VBR source identifies the canvas in VBR and mixed workspaces. In Microsoft 365-only workspaces, the selected Microsoft 365 source identifies the canvas. They are personal to this browser and origin, not shared across users or devices. Export a JSON canvas for portability. It contains widget configuration, names, aliases, and filter text, but no fetched records or credentials. Import validates version, geometry, widget count and IDs. Version 1 and 2 layouts upgrade to version 3, preserving IDs and query configuration while resolving overlaps and outer padding. The original browser storage key remains supported. Import replaces the current composition and can be undone. A corrupt stored canvas is not silently overwritten. Browser storage failures are visible; export remains available.
 
 Undo/redo retains fifty changes during the current visit. Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z work outside text inputs. Reloading preserves the canvas but clears undo history. The feature uses existing Recharts and CSS/SVG, with reduced-motion support and light/dark styling.
 
-Labs uses the existing translation provider; new experimental copy initially falls back to English while existing translated labels and number/date formatting follow the selected locale.
+Kiosk Builder follows the console language for translated labels and number and date formatting. Labels without a translation fall back to English.
 
 ## Validation
 
-`npm run test:labs` checks aggregation and unknown values, compound predicates, UTC grouping, sorting, import limits, every source/view default, protection-session filtering, running retries, capacity deduplication, workload identity, evidence availability, and the browser preference endpoint. Run `npm run typecheck`, `npm test`, and `npm run build` for repository integration validation.
+`npm run test:labs` checks aggregation and unknown values, compound predicates, UTC grouping, sorting, import limits, source and view defaults, protection-session filtering, running retries, capacity deduplication, workload identity, evidence availability, and access through current and legacy editor routes. Run `npm run typecheck`, `npm test`, and `npm run build` for repository integration validation.
 
 ## Branding and object cards
 
@@ -81,7 +84,7 @@ Choose **Full screen** in a shared kiosk for TV mode. **Fit to TV** automaticall
 
 Entering full screen turns on auto refresh at the selected interval. Move the pointer, touch the screen or press a key to reveal the refresh and exit controls; they fade when idle. **Escape** or **Exit full screen** returns to the regular viewer. Read-only access, passwords and revocation still apply. If the browser or embedded viewer refuses native fullscreen, TV mode still fits within the browser window. Exiting does not change the published layout or refresh defaults.
 
-Choose **Share** in the builder, select **Anyone with the link** or **Password protected**, configure refresh, then **Publish read-only link**. A published view captures the current layout, queries, visibility and branding. Its values come from the saved VBR connection. Editing your personal canvas does not change an existing shared view until you choose it in the dialog and select **Update shared view**. Passwords must have 10–128 characters; leave the password empty when updating to retain it. Changing a password invalidates existing viewer sessions. **Revoke link** stops subsequent reads. Data already viewed or downloaded cannot be recalled.
+Choose **Share** in the builder, select **Anyone with the link** or **Password protected**, configure refresh, then **Publish read-only link**. A published view captures the current layout, queries, visibility and branding. VBR widgets use the saved backup server. For Microsoft 365 widgets, confirm the displayed source in the Share dialog. The published board stays bound to the selected sources. Editing your personal canvas does not change an existing shared view until you choose it in the dialog and select **Update shared view**. Passwords must have 10–128 characters; leave the password empty when updating to retain it. Changing a password invalidates existing viewer sessions. **Revoke link** stops subsequent reads. Data already viewed or downloaded cannot be recalled.
 
 Viewers have no configuration, import, edit, deletion, connection or drill-through controls. Tables, grids and charts receive only the projected display data. Hidden columns, hidden series values, query/filter text, grouping IDs, raw records behind aggregates, source diagnostics and credentials are not included. Names and IDs explicitly displayed in selected columns or disambiguation labels remain visible. The data is not anonymized: review your widget names, visible fields, filters and chart labels before publishing. All public data reads use GET against the saved source; viewer cookies and query parameters cannot select another connection, data range or query.
 
@@ -91,7 +94,13 @@ Links and password hashes persist under `data/kiosk-shares/`. Persist that direc
 
 An HttpOnly ownership cookie allows the creating browser to list, update and revoke its links, scoped to the selected source. Keep that cookie; clearing it loses in-app ownership management. Operators can revoke a lost link by deleting its matching `<link-id>.json` file from `data/kiosk-shares/`. Up to 50 links per browser/source and 200 per instance are supported. This feature does not add application-wide user authentication to the existing management console.
 
-### A separate kiosk port on the same machine
+### Guest access on the UI port
+
+On the computer running the UI, open Kiosk Builder using localhost or its loopback address. Publishing a board at `http://127.0.0.1:3000` creates a viewer link at `http://kiosk.localhost:3000/share/kiosk/<id>`. Both use the same listener. The guest hostname serves the published page, its read-only data, password unlock and display assets. Connect, Settings and source APIs are unavailable there.
+
+For a TV or another computer, set `KIOSK_PUBLIC_ORIGIN` to a distinct guest hostname on the UI's port. For example, use `https://kiosk.example.com` if the editor also uses HTTPS on port 443. Route the guest hostname to the same application, preserve Host at the proxy, and keep the operator hostname behind its existing access controls. An editor accessed by LAN IP also needs a guest hostname. A localhost link opens on the viewing device. See the HTTPS proxy example below.
+
+### Optional separate listener
 
 The kiosk can have its own URL without another hostname or a new console login. Put these values in `.env.local` (or the launcher environment), then restart the app:
 
@@ -102,7 +111,7 @@ KIOSK_HOST=127.0.0.1
 KIOSK_PORT=3102
 ```
 
-Start the private app with `npm run start -- --hostname 127.0.0.1 --port 3101`, then start the viewer listener in a second process with `npm run start:kiosk`. Links created by **Share** now use `http://127.0.0.1:3102/share/kiosk/<id>`. The bare root URL intentionally returns 404: open a published link. Publishing requires `KIOSK_PUBLIC_ORIGIN`; it no longer falls back to the editor’s origin.
+Start the private app with `npm run start -- --hostname 127.0.0.1 --port 3101`, then start the viewer listener in a second process with `npm run start:kiosk`. Links created by **Share** now use `http://127.0.0.1:3102/share/kiosk/<id>`. The bare root URL intentionally returns 404: open a published link.
 
 The listener allows only shared pages, their GET/HEAD data routes, password unlock POSTs, static assets and icons. Private pages, source APIs, configuration, sharing management, server actions and upgrades are blocked before reaching Next.js. Only the shared-view access cookie is forwarded; console cookies, Authorization and internal middleware headers are discarded. Upstream redirects must stay inside the allowed kiosk paths. The same route policy is also used by Next middleware as a second boundary.
 

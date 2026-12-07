@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 export type Field = {
   key: string; label: string; type: 'text' | 'number' | 'date'
   unit?: 'bytes' | 'percent' | 'seconds' | 'gb' | 'days' | 'gb-day'
@@ -22,13 +22,19 @@ export const fieldCatalog = {
   footprint: [name('Backup name'), id, ...repository, field('job', 'Job'), field('status', 'Model evidence'), num('size', 'Retained file footprint', 'bytes'), num('files', 'Unique files'), num('objects', 'Workloads'), num('projected30', 'Modeled footprint in 30 days', 'bytes'), num('projected60', 'Modeled footprint in 60 days', 'bytes'), num('projected90', 'Modeled footprint in 90 days', 'bytes'), field('retention', 'Retention policy'), time],
   retention: [name('Backup file'), id, ...repository, field('backup', 'Backup'), field('job', 'Job'), field('status', 'Retention category'), num('size', 'File footprint', 'bytes'), time, field('holdUntil', 'Estimated hold until', 'date'), field('detail', 'Evidence')],
   hygiene: [name('Backup name'), id, ...repository, field('job', 'Job'), field('status', 'Review state'), field('issues', 'Review findings'), num('findings', 'Findings needing review'), num('size', 'Known file footprint', 'bytes'), num('age', 'Recovery point age', 'days'), time, field('latestFile', 'Latest file', 'date')],
-  overview: [name('Environment'), id, field('status', 'Evidence coverage'), time, num('jobs', 'Loaded jobs'), num('active', 'Active jobs'), num('attention', 'Jobs needing attention'), num('failed', 'Failed jobs'), num('warning', 'Warning jobs'), num('disabled', 'Disabled jobs'), num('completed', 'Completed protection runs'), num('successful', 'Successful runs'), num('failedRuns', 'Failed runs'), num('warningRuns', 'Warning runs'), num('successRate', 'Session success rate', 'percent'), num('repositories', 'Storage extents / repositories'), num('atRisk', 'Repositories at risk'), num('securityIssues', 'Security checks not passed')],
+  overview: [name('Environment'), id, field('status', 'Status'), time, num('jobs', 'Loaded jobs'), num('active', 'Active jobs'), num('attention', 'Jobs needing attention'), num('failed', 'Failed jobs'), num('warning', 'Warning jobs'), num('disabled', 'Disabled jobs'), num('completed', 'Completed protection runs'), num('successful', 'Successful runs'), num('failedRuns', 'Failed runs'), num('warningRuns', 'Warning runs'), num('successRate', 'Session success rate', 'percent'), num('repositories', 'Storage extents / repositories'), num('atRisk', 'Repositories at risk'), num('securityIssues', 'Security checks not passed')],
   proxies: [name('Proxy name'), id, field('type', 'Proxy type'), field('status', 'Proxy readiness'), field('host', 'Managed host'), field('transport', 'Transport mode'), num('tasks', 'Configured task limit'), field('online', 'Online'), field('enabled', 'Enabled'), field('outdated', 'Out of date'), field('fallback', 'Network fallback')],
   servers: [name('Managed server'), id, field('type', 'Server type'), field('status', 'Reported status'), field('updates', 'Update state'), field('roles', 'Infrastructure roles'), num('assignments', 'Role assignments'), field('deadline', 'Update deadline', 'date')],
   licenses: [name('Entitlement'), id, field('status', 'License status'), field('type', 'License type'), field('unit', 'Entitlement unit'), num('licensed', 'Licensed units'), num('consumed', 'Consumed units'), num('remaining', 'Remaining units'), num('utilization', 'Entitlement utilization', 'percent'), num('days', 'Days to license expiry', 'days'), num('supportDays', 'Days to support expiry', 'days'), field('expires', 'License expiry', 'date'), field('support', 'Support expiry', 'date'), field('issues', 'License findings')],
+  m365Licenses: [name('Entitlement'), id, field('status', 'Availability'), num('licensed', 'Licensed units'), num('consumed', 'Consumed units'), num('remaining', 'Remaining units'), num('utilization', 'Utilization', 'percent')],
+  m365Protection: [name('Workload type'), id, field('status', 'Availability'), num('workloads', 'Protected workloads')],
+  m365Jobs: [name('Latest result'), id, field('status', 'Job status'), num('jobs', 'Jobs')],
 } satisfies Record<string, Field[]>
 export const fieldsFor = (source: keyof typeof fieldCatalog): Field[] => fieldCatalog[source]
 export function defaultColumns(source: keyof typeof fieldCatalog): string[] {
+  if (source === 'm365Licenses') return ['name', 'consumed', 'licensed', 'remaining', 'utilization']
+  if (source === 'm365Protection') return ['name', 'workloads', 'status']
+  if (source === 'm365Jobs') return ['name', 'jobs']
   if (source === 'forecast') return ['repository', 'time', 'recorded', 'projected', 'peak']
   if (source === 'runway') return ['name', 'utilization', 'growth', 'days80', 'projected30']
   if (source === 'footprint') return ['name', 'repository', 'size', 'projected30', 'status']

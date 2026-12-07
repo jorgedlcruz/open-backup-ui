@@ -1,36 +1,21 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../../../../lib/vbr/compatible-fetch'
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { tokenManager } from '@/lib/server/token-manager';
+import { vbrProxyConnection } from '@/lib/server/vbr-proxy-connection';
 import { VeeamBackupFile } from '@/lib/types/veeam';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
     try {
-        const cookieStore = await cookies();
-        const sourceId = cookieStore.get('veeam_source_id')?.value;
-        const cookieUrl = cookieStore.get('veeam_vbr_token_url')?.value;
-        const baseUrl = cookieUrl || process.env.VEEAM_API_URL;
-
-        if (!baseUrl && !sourceId) {
+        const connection = await vbrProxyConnection(request, { useSavedToken: true });
+        const { baseUrl, refresh } = connection;
+        let { token } = connection;
+        if (!baseUrl) {
             return NextResponse.json(
                 { error: 'Server configuration error: No configured Data Source' },
                 { status: 500 }
             );
-        }
-
-        let token: string | null = null;
-        if (sourceId) {
-            token = await tokenManager.getToken(sourceId);
-        }
-
-        if (!token) {
-            const authHeader = request.headers.get('authorization');
-            if (authHeader?.startsWith('Bearer ')) {
-                token = authHeader.substring(7);
-            }
         }
 
         if (!token) {
@@ -50,9 +35,9 @@ export async function GET(request: NextRequest) {
         });
 
         // Auto-refresh mechanism
-        if (backupsRes.status === 401 && sourceId) {
+        if (backupsRes.status === 401 && refresh) {
             console.log('[StorageCapacity] 401 received, refreshing token...');
-            const newToken = await tokenManager.refreshToken(sourceId);
+            const newToken = await refresh();
             if (newToken) {
                 token = newToken; // Update local token variable used for subsequent calls
                 backupsRes = await fetchVbrCompatible(`${baseUrl}/api/v1/backups?limit=500`, {

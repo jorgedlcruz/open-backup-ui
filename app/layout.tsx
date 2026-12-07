@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Manrope, Roboto } from "next/font/google";
 import "./globals.css";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import { LOCALE_COOKIE, normalizePreference, resolveLocale } from "@/lib/i18n/model";
+import { loadLocaleMessages } from "@/lib/i18n/catalogs";
 import { readShare } from "@/lib/server/kiosk-shares";
 
 const geistSans = Geist({
@@ -84,7 +85,7 @@ export default async function RootLayout({
         style={themeOverrides(themeSettings) as React.CSSProperties}
         {...bodyAttributes}
       >
-        <I18nProvider initialLocale={locale} initialPreference={languagePreference}>
+        <I18nProvider initialLocale={locale} initialPreference={languagePreference} initialMessages={await loadLocaleMessages(locale)}>
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
@@ -93,7 +94,7 @@ export default async function RootLayout({
           forcedTheme={publicPage ? shared?.mode ?? 'dark' : undefined}
         >
           <ActiveThemeProvider initialTheme={themeSettings} persist={!publicPage}>
-            {pathname.startsWith('/share/kiosk/') ? children : <PostHogProvider>
+            {pathname.startsWith('/share/kiosk/') || pathname==='/vbr-viewer' || headersList.get('x-console-scoped')==='1' ? children : <PostHogProvider>
               {children}
               <Toaster />
             </PostHogProvider>}

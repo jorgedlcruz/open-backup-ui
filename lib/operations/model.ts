@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 
 const text = z.string().nullish()
@@ -30,17 +30,27 @@ export type OperationsSnapshot = {
   jobs: Collection<OperationJob>; sessions: Collection<OperationSession>
   repositories: Collection<OperationRepository>; security: Collection<z.infer<typeof securitySchema>>
 }
-export type JobFilter = 'attention' | 'running' | 'failed' | 'warning' | 'disabled' | 'all'
+export type JobFilter = 'attention' | 'running' | 'failed' | 'warning' | 'success' | 'disabled' | 'all'
 
 // Explicit protection activity types from the supplied VBR 1.3-rev2 specification.
 // Restore, maintenance, discovery, policy parents and health checks are excluded.
-const protectionTypes = new Set(['BackupJob', 'ReplicaJob', 'BackupCopyJob', 'AgentBackup',
+const protectionTypes = new Set(['BackupJob', 'ReplicaJob', 'BackupCopyJob', 'IrisBackup', 'AgentBackup',
   'EndpointBackup', 'UnstructuredDataBackupCopy', 'FileServerSave', 'SqlLogBackup',
   'OracleLogBackup', 'PostgreSqlLogBackup', 'PlatformBackupJob', 'PlatformSnapshotJob',
   'PlatformSnapshotCopyJob', 'AgentOperationBackupNow', 'AgentOperationActiveFull'])
-export function isProtectionSession(session: OperationSession) { return protectionTypes.has(session.sessionType) }
+export function isProtectionSession(session: { sessionType?: string | null }) { return protectionTypes.has(session.sessionType || '') }
 export function isRunning(job: OperationJob) { return ['Running', 'Starting', 'Stopping'].includes(job.status || '') }
 export function needsAttention(job: OperationJob) { return !isRunning(job) && ['Failed', 'Warning'].includes(job.lastResult || '') }
+/** VBR job state reports one last result per job, independently of its current run or schedule. */
+export function latestJobResults(jobs: readonly OperationJob[]) {
+  const counts = { Success: 0, Warning: 0, Failed: 0 }
+  for (const { lastResult } of jobs) {
+    if (lastResult === 'Success' || lastResult === 'Warning' || lastResult === 'Failed') counts[lastResult]++
+  }
+  const known = counts.Success + counts.Warning + counts.Failed
+  return { success: counts.Success, warning: counts.Warning, failed: counts.Failed, known, unknown: jobs.length - known,
+    percent: known ? counts.Success / known * 100 : null }
+}
 export function jobStatus(job: OperationJob) {
   if (isRunning(job)) return job.status || 'Running'
   if (job.status === 'Disabled') return 'Disabled'
@@ -49,7 +59,7 @@ export function jobStatus(job: OperationJob) {
 export function filterJobs(jobs: OperationJob[], filter: JobFilter, search: string) {
   const query = search.trim().toLowerCase()
   return jobs.filter(job => (!query || [job.name, job.type, job.repositoryName].some(v => v?.toLowerCase().includes(query))) && (
-    filter === 'all' || (filter === 'attention' && needsAttention(job)) ||
+    filter === 'all' || (filter === 'attention' && needsAttention(job)) || (filter === 'success' && job.lastResult === 'Success') ||
     (filter === 'running' && isRunning(job)) || (filter === 'disabled' && job.status === 'Disabled') ||
     (filter === 'failed' && !isRunning(job) && job.lastResult === 'Failed') ||
     (filter === 'warning' && !isRunning(job) && job.lastResult === 'Warning')

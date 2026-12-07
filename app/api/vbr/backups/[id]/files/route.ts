@@ -1,8 +1,7 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../../../../../../lib/vbr/compatible-fetch'
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { tokenManager } from '@/lib/server/token-manager';
+import { vbrProxyConnection } from '@/lib/server/vbr-proxy-connection';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,28 +10,12 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const cookieStore = await cookies();
-        const sourceId = cookieStore.get('veeam_source_id')?.value;
-        const cookieUrl = cookieStore.get('veeam_vbr_token_url')?.value;
-        const baseUrl = cookieUrl || process.env.VEEAM_API_URL;
-
-        if (!baseUrl && !sourceId) {
+        const { baseUrl, token, refresh } = await vbrProxyConnection(request, { useSavedToken: true });
+        if (!baseUrl) {
             return NextResponse.json(
                 { error: 'Server configuration error: No configured Data Source' },
                 { status: 500 }
             );
-        }
-
-        let token: string | null = null;
-        if (sourceId) {
-            token = await tokenManager.getToken(sourceId);
-        }
-
-        if (!token) {
-            const authHeader = request.headers.get('authorization');
-            if (authHeader?.startsWith('Bearer ')) {
-                token = authHeader.substring(7);
-            }
         }
 
         if (!token) {
@@ -56,9 +39,9 @@ export async function GET(
         });
 
         // Auto-refresh mechanism
-        if (response.status === 401 && sourceId) {
+        if (response.status === 401 && refresh) {
             console.log(`[BackupFiles ${id}] 401 received, refreshing token...`);
-            const newToken = await tokenManager.refreshToken(sourceId);
+            const newToken = await refresh();
             if (newToken) {
                 response = await fetchVbrCompatible(fullUrl, {
                     method: 'GET',

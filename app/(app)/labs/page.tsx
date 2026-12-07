@@ -1,11 +1,6 @@
-// Open Backup UI v1.3.0
-import { cookies } from 'next/headers'
-import { LABS_COOKIE } from '@/lib/labs/model'
-import { LabsCanvas } from '@/components/labs/labs-canvas'
-import { LabsSettings } from '@/components/labs/labs-settings'
+// Open Backup UI v1.4.0
+import { permanentRedirect } from 'next/navigation'
 
-export default async function LabsPage() {
-  const jar = await cookies()
-  if (jar.get(LABS_COOKIE)?.value !== 'true') return <LabsSettings />
-  return <LabsCanvas key={jar.get('veeam_source_id')?.value ?? 'environment'} sourceScope={jar.get('veeam_source_id')?.value ?? 'environment'} />
+export default function LabsPage() {
+  permanentRedirect('/overview/kiosk-builder')
 }

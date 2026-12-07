@@ -1,0 +1,59 @@
+/* Open Backup UI v1.4.0 */
+.dailyTotals { min-width: 0; border: 1px solid var(--border); border-radius: var(--ops-panel-radius,10px); background: var(--card); }
+.dailyTotals > summary { padding: .75rem 1.25rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.dailyTotals[open] > summary { border-block-end: 1px solid var(--border); }
+.body {
+  display: flex;
+  flex-direction: column;
+  block-size: 18.75rem;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar { display: grid; gap: .65rem; padding: .85rem 1.25rem; border-block-end: 1px solid var(--border); }
+.caption { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .2rem .75rem; font-size: .76rem; color: var(--muted-foreground); }
+.caption strong { color: var(--foreground); margin-inline-start: .25rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .4rem; }
+.filters button {
+  display: inline-flex; align-items: baseline; justify-content: center; gap: .45rem;
+  min-block-size: 2rem; padding: .3rem .65rem; border: 1px solid var(--border); border-radius: .4rem;
+  font-size: .78rem; color: var(--foreground); cursor: pointer;
+}
+.filters button > span { display: inline-flex; align-items: center; gap: .35rem; }
+.filters button > strong { font-weight: 650; }
+.filters button[aria-pressed="true"] { border-color: var(--ops-accent); background: color-mix(in srgb, var(--ops-accent) 12%, transparent); }
+.filters button:hover:not(:disabled) { background: var(--accent); }
+.filters button:disabled { cursor: default; opacity: .75; }
+.filters i { inline-size: .45rem; block-size: .45rem; flex: none; border-radius: 50%; }
+.body [data-outcome="success"] { background: var(--ops-chart-success, #319d7b); }
+.body [data-outcome="warning"] { background: var(--ops-chart-warning, #df9b31); }
+.body [data-outcome="failed"] { background: var(--ops-chart-danger, #d45c60); }
+.body [data-outcome="other"] { background: var(--muted-foreground); }
+.scroll { flex: 1; min-block-size: 0; overflow: auto; border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 41rem; font-size: .79rem; }
+.table[data-filtered="true"] { min-width: 100%; }
+.table th, .table td { padding: .55rem .8rem; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; text-align: end; }
+.table th:first-child { text-align: start; }
+.table thead th { position: sticky; top: 0; z-index: 2; background: var(--popover); font-weight: 550; color: var(--muted-foreground); }
+.table tbody th { font-weight: 550; }
+.table th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--popover); }
+.table thead th:first-child { z-index: 3; }
+.table tbody tr:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.table [data-selected="true"] { color: var(--foreground); font-weight: 650; }
+.table a { color: var(--ops-accent); text-underline-offset: .15em; }
+.table a:hover, .table a:focus-visible { text-decoration: underline; }
+.zero, .empty { color: var(--muted-foreground); }
+.rate { display: flex; justify-content: flex-end; align-items: center; gap: .65rem; }
+.track { display: inline-flex; inline-size: clamp(2.5rem, 5vw, 5.5rem); block-size: .28rem; border-radius: 1rem; overflow: hidden; }
+.track i { flex-basis: 0; }
+.empty { display: grid; place-items: center; flex: 1; padding: 1rem; text-align: center; font-size: .85rem; }
+@media (max-width: 550px) {
+  .toolbar { padding-inline: .75rem; }
+  .filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .2rem; }
+  .filters button { flex-direction: column; align-items: center; gap: .1rem; min-width: 0; padding: .3rem .08rem; }
+  .filters button > span { display: block; max-inline-size: 100%; overflow-wrap: anywhere; font-size: .67rem; line-height: 1.2; }
+  .filters i { display: none; }
+  .table th, .table td { padding-inline: .6rem; }
+  .table[data-filtered="true"] th, .table[data-filtered="true"] td { padding-inline: .35rem; }
+  .table[data-filtered="true"] thead th { white-space: normal; }
+  .table[data-filtered="true"] .track { display: none; }
+}

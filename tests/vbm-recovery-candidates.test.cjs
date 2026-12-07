@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript')
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename)
 const {test}=require('node:test'),assert=require('node:assert/strict')
@@ -21,7 +20,9 @@ test('candidate cache is scoped, coalesces concurrent reads, expires and honors 
   await recoveryCandidates(read,'a','test-scope-a',false,2000);assert.equal(calls,4)
   await recoveryCandidates(read,'b','test-scope-b',false,2000);assert.equal(calls,8)
   await recoveryCandidates(read,'a','test-scope-a',true,2000);assert.equal(calls,12)
-  await recoveryCandidates(read,'a','test-scope-a',false,1802001);assert.equal(calls,16)
+  const interval=require('../lib/server/cache-settings.ts').cacheRefreshMs()
+  await recoveryCandidates(read,'a','test-scope-a',false,2000+interval-1);assert.equal(calls,12)
+  await recoveryCandidates(read,'a','test-scope-a',false,2000+interval);assert.equal(calls,16)
 })
 test('partial categories remain explicit and authentication failures do not become empty inventory',async()=>{
   const data=await loadRecoveryCandidates(async path=>{if(path.includes('ProtectedSites'))throw new VbmRequestError('denied',403);return page([{id:path.split('?')[0]}])},'source')

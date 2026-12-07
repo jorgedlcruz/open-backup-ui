@@ -1,11 +1,11 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../../../../../lib/vbr/compatible-fetch'
 // API Route for Individual Veeam Backup Job Operations
 // This route proxies requests to the Veeam API for specific job operations
 
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { tokenManager } from '@/lib/server/token-manager';
+import { vbrProxyConnection } from '@/lib/server/vbr-proxy-connection';
 import { withVbrRead } from '@/lib/server/vbr-read';
 import { validId } from '@/lib/investigation/model';
 
@@ -16,8 +16,7 @@ export async function GET(
   try {
     const cookieStore = await cookies();
     const sourceId = cookieStore.get('veeam_source_id')?.value;
-    const cookieUrl = cookieStore.get('veeam_vbr_token_url')?.value;
-    const baseUrl = cookieUrl || process.env.VEEAM_API_URL || process.env.VBR_API_URL;
+
     const { id } = await params;
     if (id !== 'states' && !validId(id)) {
       return NextResponse.json({error: 'Invalid job identifier.'}, {status:400});
@@ -25,30 +24,19 @@ export async function GET(
     const path = `/api/v1/jobs/${id}${id === 'states' ? request.nextUrl.search : ''}`;
     // Configured sources and the environment endpoint share the same revision as job creation.
     // Older browser-only connections can still use their original bearer session below.
-    if (sourceId || (!cookieUrl && baseUrl)) {
+    if (sourceId || (!cookieStore.get('veeam_vbr_token_url') && (process.env.VEEAM_API_URL || process.env.VBR_API_URL))) {
       return withVbrRead(request,async(read,_name,_browse,context)=>{
         const revision=await context.getRevision().catch(()=>undefined);
         return read(path,revision);
       });
     }
 
-    if (!baseUrl && !sourceId) {
+    const { baseUrl, token } = await vbrProxyConnection(request, { useSavedToken: true });
+    if (!baseUrl) {
       return NextResponse.json(
         { error: 'Server configuration error: No configured Data Source' },
         { status: 500 }
       );
-    }
-
-    let token: string | null = null;
-    if (sourceId) {
-      token = await tokenManager.getToken(sourceId);
-    }
-
-    if (!token) {
-      const authHeader = request.headers.get('authorization');
-      if (authHeader?.startsWith('Bearer ')) {
-        token = authHeader.substring(7);
-      }
     }
 
     if (!token) {
@@ -59,7 +47,7 @@ export async function GET(
     }
 
     const url = `${baseUrl}${path}`;
-    let response = await fetchVbrCompatible(url, {
+    const response = await fetchVbrCompatible(url, {
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -68,23 +56,6 @@ export async function GET(
         'x-api-version': '1.3-rev1',
       },
     });
-
-    // Auto-refresh mechanism
-    if (response.status === 401 && sourceId) {
-      console.log(`[JOB ${id}] 401 received, refreshing token...`);
-      const newToken = await tokenManager.refreshToken(sourceId);
-      if (newToken) {
-        response = await fetchVbrCompatible(url, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${newToken}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'x-api-version': '1.3-rev1',
-          },
-        });
-      }
-    }
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -111,28 +82,12 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cookieStore = await cookies();
-    const sourceId = cookieStore.get('veeam_source_id')?.value;
-    const cookieUrl = cookieStore.get('veeam_vbr_token_url')?.value;
-    const baseUrl = cookieUrl || process.env.VEEAM_API_URL || process.env.VBR_API_URL;
-
-    if (!baseUrl && !sourceId) {
+    const { baseUrl, token, refresh } = await vbrProxyConnection(request, { useSavedToken: true });
+    if (!baseUrl) {
       return NextResponse.json(
         { error: 'Server configuration error: No configured Data Source' },
         { status: 500 }
       );
-    }
-
-    let token: string | null = null;
-    if (sourceId) {
-      token = await tokenManager.getToken(sourceId);
-    }
-
-    if (!token) {
-      const authHeader = request.headers.get('authorization');
-      if (authHeader?.startsWith('Bearer ')) {
-        token = authHeader.substring(7);
-      }
     }
 
     if (!token) {
@@ -167,9 +122,9 @@ export async function POST(
     });
 
     // Auto-refresh mechanism
-    if (response.status === 401 && sourceId) {
+    if (response.status === 401 && refresh) {
       console.log(`[JOB ${id} ACTION] 401 received, refreshing token...`);
-      const newToken = await tokenManager.refreshToken(sourceId);
+      const newToken = await refresh();
       if (newToken) {
         response = await fetchVbrCompatible(url, {
           method: 'POST',

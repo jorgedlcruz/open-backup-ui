@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { DataSource, PlatformType } from '../context/data-sources-context'
 import { applicationRequest } from '../api/application-request'
 
@@ -14,6 +14,7 @@ export function clientSources(value: unknown, cached = false): DataSource[] {
       // The catalog identifies the selected source, not just its platform.
       isAuthenticated: !cached && row.isAuthenticated === true,
       hasCredentials: !cached && row.hasCredentials === true,
+      ...(!cached && row.type === 'vbr' && row.authMethod === 'application' ? { authMethod: 'application' as const } : {}),
       ...(!cached && (row.managed === 'saved' || row.managed === 'environment') ? { managed: row.managed as 'saved' | 'environment' } : {}),
     }
   })

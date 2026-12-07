@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Cloud, Globe, Mail, Search, Users } from 'lucide-react'
@@ -29,8 +29,10 @@ function eligible(row:Row,workload:Workload) {
   if(row.summary.complete)return false
   return workload==='Exchange'?!!row.mailboxes?.length:workload==='OneDrive'?!!row.oneDrives?.length:workload==='SharePoint'?row.type==='Site'||!!row.sites?.length:row.type==='Team'
 }
-async function detailFor(row:Pick<Row,'type'|'id'>,signal:AbortSignal):Promise<Detail> {
-  const response=await fetch(`/api/vbm/protected-operations?${new URLSearchParams({type:row.type,id:row.id})}`,{signal,cache:'no-store'})
+async function detailFor(row:Pick<Row,'type'|'id'>,signal:AbortSignal,refresh:boolean):Promise<Detail> {
+  const query=new URLSearchParams({type:row.type,id:row.id})
+  if(refresh)query.set('refresh','true')
+  const response=await fetch(`/api/vbm/protected-operations?${query}`,{signal,cache:'no-store'})
   const data=await response.json()
   if(!response.ok)throw new Error(data.error||'Restore points could not be loaded.')
   return data
@@ -48,18 +50,18 @@ export function RecoveryPicker({entry,inventory,inventoryLoading,inventoryError,
   const [starting,setStarting]=useState<'waiting'|'opening'>(),[startError,setStartError]=useState(''),[uncertain,setUncertain]=useState(false),[revision,setRevision]=useState(0)
   const initialPoint=useRef(entry.pointId),initialSelection=useRef(true),submitted=useRef(false)
   const [waitingForProxy,setWaitingForProxy]=useState(false)
-  const detailCache=useRef(new Map<string,Detail>())
+  const lastRetry=useRef(0)
   const browseMonitor=useRef<AbortController|null>(null)
   useEffect(()=>()=>browseMonitor.current?.abort(),[])
   useEffect(()=>{if(workload)onLoadInventory()},[workload,onLoadInventory])
   useEffect(()=>{
     if(!selected||!workload)return
-    const controller=new AbortController(),key=JSON.stringify([selected.type,selected.id])
+    const controller=new AbortController(),refresh=lastRetry.current!==revision
+    lastRetry.current=revision
     setBusyDetail(true);setDetailError('');setPoint(undefined);setDetail(undefined)
-    const read=revision===0&&detailCache.current.has(key)?Promise.resolve(detailCache.current.get(key)!):detailFor(selected,controller.signal)
-    read.then(value=>{
+    detailFor(selected,controller.signal,refresh).then(value=>{
       if(controller.signal.aborted)return
-      detailCache.current.set(key,value);setDetail(value)
+      setDetail(value)
       const points=value.points.data.filter(p=>p.isDeleted===false&&content(p).includes(workload)&&Number.isFinite(pointDate(p).getTime())&&pointDate(p).getTime()<=Date.now()).sort((a,b)=>pointDate(b).getTime()-pointDate(a).getTime())
       const chosen=(initialSelection.current&&initialPoint.current?points.find(p=>p.id===initialPoint.current):undefined)||points[0]
       initialSelection.current=false

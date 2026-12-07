@@ -1,10 +1,24 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript')
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename)
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const {loadVbrSearch,loadVbmSearch}=require('../lib/search/load.ts')
 const {searchIndex,searchable}=require('../lib/search/model.ts')
 const {SearchCache}=require('../lib/search/cache.ts')
+
+test('changing the reporting interval applies to observations already in memory',async()=>{
+  let clock=0, ttl=60*60_000, reads=0
+  const cache=new SearchCache(()=>clock,8,()=>ttl)
+  const read=()=>cache.read('principal',async()=>({complete:true,sequence:++reads}),new AbortController().signal)
+  assert.equal((await read()).sequence,1)
+  clock=35*60_000
+  assert.equal((await read()).sequence,1)
+  ttl=30*60_000
+  assert.equal((await read()).sequence,2)
+  ttl=90*60_000
+  clock+=60*60_000
+  assert.equal((await read()).sequence,2)
+})
 const {searchPlatforms}=require('../lib/search/client.ts')
 const {TopologyRequestError}=require('../lib/topology/load.ts')
 const {VbmRequestError}=require('../lib/vbm-dashboard/load.ts')
@@ -17,6 +31,41 @@ const empty=(patch={})=>({items:[],warnings:[],complete:true,fetchedAt:'2026-10-
 const response=(patch={})=>({results:[],total:0,warnings:[],fetchedAt:'2026-10-26T12:00:00Z',...patch})
 const signal=()=>new AbortController().signal
 const deferred=()=>{let resolve,reject;const promise=new Promise((ok,no)=>{resolve=ok;reject=no});return {promise,resolve,reject}}
+
+test('both preview routes recheck membership and refresh only the selected evidence on request',async t=>{
+  const Module=require('node:module'), originalLoad=Module._load
+  let principal='one',indexReads=0,previewReads=0,platform
+  const indexCache=new SearchCache(Date.now,8,3600000),previewCache=new SearchCache(Date.now,16,3600000)
+  const read=async()=>{}
+  const loadIndex=async()=>{
+    indexReads++
+    return empty({items:[{key:platform+':test',name:'Record',id:id(1)}]})
+  }
+  const mocks={
+    '@/lib/server/vbr-read':{withVbrRead:(_,fn)=>fn(read,'src',null,{cacheKey:principal})},
+    '@/lib/server/vbm-read':{withVbmRead:(_,fn)=>fn(read,'src',{cacheKey:principal})},
+    '@/lib/search/load':{loadVbrSearch:loadIndex,loadVbmSearch:loadIndex},
+    '@/lib/search/preview':{loadPreview:async(_,result)=>({result,complete:true,sequence:++previewReads})},
+    '@/lib/search/cache':{searchCache:indexCache,previewCache},
+    '@/lib/topology/load':{TopologyRequestError},'@/lib/vbm-dashboard/load':{VbmRequestError},
+  }
+  t.mock.method(Module,'_load',function(name,...rest){return mocks[name] || originalLoad.call(this,name,...rest)})
+  for(const [path,kind] of [['vbr','vbr'],['vbm','vb365']]){
+    platform=kind
+    principal='one'
+    const route=require('../app/api/'+path+'/search/preview/route.ts')
+    const request=(key,refresh=false)=>route.GET({nextUrl:new URL('http://test.local/search/preview?'+new URLSearchParams({key,...(refresh&&{refresh:'1'})})),signal:signal()})
+    const key=kind+':test', start=indexReads
+    const first=await request(key)
+    assert.equal((await request(key)).sequence,first.sequence)
+    assert.equal((await request(key,true)).sequence,first.sequence+1)
+    assert.equal(indexReads,start+1)
+    principal='two'
+    assert.equal((await request(key)).sequence,first.sequence+2)
+    assert.equal(indexReads,start+2)
+    await assert.rejects(request(kind+':missing'),error=>error.status===404)
+  }
+})
 
 test('workload copies collapse into one result with distinct job identity and safe navigation',async()=>{
   const index=await loadVbrSearch(async path=>vbrPage(path.includes('/repositories/') ? [] : path.includes('/jobs/') ? [{id:id(1),name:'AD-DNS backup',type:'Backup'}] : [

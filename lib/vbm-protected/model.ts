@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 import { time } from '../investigation/model'
 import { organizationSchema, repositorySchema, jobSchema, usageSchema, type Evidence } from '../vbm-dashboard/model'
@@ -19,8 +19,9 @@ export type Summary={available:boolean;complete:boolean;error?:string;count:numb
 export type Row=ProtectedObject & {key:string;summary:Summary}
 export type Context={sourceName:string;fetchedAt:string;warnings:string[];organizations:Evidence<z.infer<typeof organizationSchema>>;repositories:Evidence<z.infer<typeof repositorySchema>>;jobs:Evidence<z.infer<typeof jobSchema>>}
 export type Inventory=Context & {objects:Evidence<Row>;usage:{organizationId:string;evidence:Evidence<z.infer<typeof usageSchema>>}[]}
-export type Detail=Context & {object:ProtectedObject|null;points:Evidence<Point>;summary:Summary}
+export type Detail=Context & {object:ProtectedObject|null;points:Evidence<Point>;summary:Summary;focusedPoint?:Point|null}
 export const objectKey=(object:ProtectedObject)=>JSON.stringify([object.type,object.organizationId || '',object.backedUpOrganizationId || '',object.id])
+export const organizationFilterKey=(object:ProtectedObject)=>(object.organizationId || object.backedUpOrganizationId || '').toLowerCase()
 export const pointKey=(point:Point)=>JSON.stringify([point.organizationId || '',point.repositoryId || '',point.id])
 export const name=(object:ProtectedObject)=>object.displayName || object.name || object.id
 export const lookup=(rows:{id:string;name?:string|null}[],id?:string|null)=>rows.find(row=>row.id.toLowerCase()===id?.toLowerCase())?.name || id || 'Not reported'
@@ -55,7 +56,7 @@ export function matches(row:Row,issue:string,hours:number,now:number) {
   return issue==='all' || (issue==='attention' ? state!=='Within threshold':issue==='available' ? coverage(row.summary)==='Restore points available':issue==='stale' ? state==='Outside threshold':issue==='none' ? state==='No restore points':issue==='unknown' ? state==='Unknown':issue==='partial' ? !row.summary.complete:false)
 }
 export function filterObjects(data:Inventory,filters:Filters,hours:number,now:number) {
-  return data.objects.data.filter(row=>(!filters.types.length || filters.types.includes(row.type)) && (!filters.organizations.length || filters.organizations.includes(row.organizationId || row.backedUpOrganizationId || ''))
+  return data.objects.data.filter(row=>(!filters.types.length || filters.types.includes(row.type)) && (!filters.organizations.length || filters.organizations.includes(organizationFilterKey(row)))
     && (!filters.statuses.length || filters.statuses.includes(freshness(row.summary,hours,now))) && matches(row,filters.issue,hours,now)
     && (filters.repository==='all' || row.summary.repositories.includes(filters.repository))
     && [name(row),row.id,row.msid,row.type,organization(row,data),row.backedUpOrganizationId,row.url,row.description,row.accountType,...(row.mailboxes || []).flatMap(item=>[item.email,item.displayName]),...(row.oneDrives || []).flatMap(item=>[item.url,item.displayName]),...(row.sites || []).flatMap(item=>[item.url,item.displayName])].join(' ').toLowerCase().includes(filters.query.trim().toLowerCase()))

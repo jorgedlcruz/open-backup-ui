@@ -1,19 +1,19 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../../../../../../lib/vbr/compatible-fetch'
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_BASE_URL = process.env.VEEAM_API_URL;
+import { vbrProxyConnection } from '@/lib/server/vbr-proxy-connection';
 
 async function proxy(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     try {
-        if (!API_BASE_URL) {
+        const { baseUrl, authorization: authHeader } = await vbrProxyConnection(request);
+        if (!baseUrl) {
             return NextResponse.json(
                 { error: 'Server configuration error: Missing VEEAM_API_URL' },
                 { status: 500 }
             );
         }
 
-        const authHeader = request.headers.get('authorization');
         if (!authHeader) {
             return NextResponse.json(
                 { error: 'Authorization header required' },
@@ -22,7 +22,7 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ id: s
         }
 
         const { id } = await params;
-        const fullUrl = `${API_BASE_URL}/api/v1/backupInfrastructure/proxies/${id}`;
+        const fullUrl = `${baseUrl}/api/v1/backupInfrastructure/proxies/${id}`;
 
         const options: RequestInit = {
             method: request.method,

@@ -1,38 +1,21 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../../../../lib/vbr/compatible-fetch'
 // API Route for Veeam Backup Jobs
 // This route proxies requests to the Veeam API to avoid CORS issues
 
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { tokenManager } from '@/lib/server/token-manager';
+import { vbrProxyConnection } from '@/lib/server/vbr-proxy-connection';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const sourceId = cookieStore.get('veeam_source_id')?.value;
-    const cookieUrl = cookieStore.get('veeam_vbr_token_url')?.value;
-    const baseUrl = cookieUrl || process.env.VEEAM_API_URL;
-
-    if (!baseUrl && !sourceId) {
+    const { baseUrl, token, refresh } = await vbrProxyConnection(request, { useSavedToken: true });
+    if (!baseUrl) {
       return NextResponse.json(
         { error: 'Server configuration error: No configured Data Source' },
         { status: 500 }
       );
-    }
-
-    let token: string | null = null;
-    if (sourceId) {
-      token = await tokenManager.getToken(sourceId);
-    }
-
-    if (!token) {
-      const authHeader = request.headers.get('authorization');
-      if (authHeader?.startsWith('Bearer ')) {
-        token = authHeader.substring(7);
-      }
     }
 
     if (!token) {
@@ -60,9 +43,9 @@ export async function GET(request: NextRequest) {
     });
 
     // Auto-refresh mechanism
-    if (response.status === 401 && sourceId) {
+    if (response.status === 401 && refresh) {
       console.log('[JOBS] 401 received, refreshing token...');
-      const newToken = await tokenManager.refreshToken(sourceId);
+      const newToken = await refresh();
       if (newToken) {
         response = await fetchVbrCompatible(fullUrl, {
           method: 'GET',
@@ -75,7 +58,6 @@ export async function GET(request: NextRequest) {
         });
       }
     }
-
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -99,28 +81,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const sourceId = cookieStore.get('veeam_source_id')?.value;
-    const cookieUrl = cookieStore.get('veeam_vbr_token_url')?.value;
-    const baseUrl = cookieUrl || process.env.VEEAM_API_URL;
-
-    if (!baseUrl && !sourceId) {
+    const { baseUrl, token, refresh } = await vbrProxyConnection(request, { useSavedToken: true });
+    if (!baseUrl) {
       return NextResponse.json(
         { error: 'Server configuration error: No configured Data Source' },
         { status: 500 }
       );
-    }
-
-    let token: string | null = null;
-    if (sourceId) {
-      token = await tokenManager.getToken(sourceId);
-    }
-
-    if (!token) {
-      const authHeader = request.headers.get('authorization');
-      if (authHeader?.startsWith('Bearer ')) {
-        token = authHeader.substring(7);
-      }
     }
 
     if (!token) {
@@ -145,9 +111,9 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify(body)
     });
 
-    if (response.status === 401 && sourceId) {
+    if (response.status === 401 && refresh) {
       console.log('[JOBS] 401 received on POST, refreshing token...');
-      const newToken = await tokenManager.refreshToken(sourceId);
+      const newToken = await refresh();
       if (newToken) {
         response = await fetchVbrCompatible(fullUrl, {
           method: 'POST',
@@ -163,15 +129,13 @@ export async function POST(request: NextRequest) {
     }
 
     if (!response.ok) {
-      let errorData;
+      const errorText = await response.text();
+      let errorData: unknown;
       try {
-        errorData = await response.json();
+        errorData = JSON.parse(errorText);
       } catch {
-        errorData = { message: await response.text() };
+        errorData = { message: errorText };
       }
-      console.error("[JOB CREATION] 400 Bad Request returned by Veeam.");
-      console.error("Payload sent:", JSON.stringify(body, null, 2));
-      console.error("Veeam Error Details:", JSON.stringify(errorData, null, 2));
 
       return NextResponse.json(
         { error: `Failed to create backup job`, details: errorData },
@@ -183,7 +147,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(data);
 
   } catch (error) {
-    console.error('Error creating backup job:', error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to create backup job' },
       { status: 500 }

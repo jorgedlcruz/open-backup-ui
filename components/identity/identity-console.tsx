@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'
@@ -22,6 +22,7 @@ import { IdentityActionDialog,type IdentityAction } from './identity-actions'
 import { RoleDialog,UserDialog } from './identity-details'
 import styles from './identity.module.css'
 import { Flag,identityRequest } from './shared'
+import { IdentityTabs } from './applications-tabs'
 
 const userColumns = [{ id: 'name', name: 'Account' }, { id: 'type', name: 'Type' }, { id: 'roles', name: 'Assigned roles' }, { id: 'mfa', name: 'MFA status' }, { id: 'service', name: 'Service account' }]
 const roleColumns = [{ id: 'name', name: 'Role' }, { id: 'description', name: 'Description' }, { id: 'kind', name: 'Kind' }, { id: 'assignments', name: 'Assignments' }, { id: 'permissions', name: 'Permissions' }]
@@ -47,7 +48,7 @@ export function IdentityConsole({ mode, initialRole = 'all' }: { mode: 'users' |
 
   return <div className={cn(ops.console, styles.page, 'ph-no-capture')}>
     <header className={ops.header}><div><h1>{mode === 'users' ? 'Users & groups' : 'Roles & permissions'}</h1><p>{mode === 'users' ? 'Investigate account access, MFA and service-account exemptions.' : 'Inspect permission inventories, account assignments and custom access scopes.'}</p></div><div className={styles.actions}><Button variant="outline" disabled={loading || !!action} onClick={() => { setRevision(value => value + 1); setNotice(null); setUser(null); setRole(null) }}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><Trans>{"Refresh"}</Trans></Button>{mode === 'users' && <Button disabled={!editable || !data?.roles.complete} onClick={() => setAction({ kind: 'add' })}><Plus size={14} />Add User</Button>}</div></header>
-    <div className={ops.toolbar}><nav className={ops.tabs} aria-label="Identity views"><Link href="/settings/identity/users" className={cn(ops.tab, mode === 'users' && ops.selectedTab)}><Users size={14} />Users & groups</Link><Link href="/settings/identity/roles" className={cn(ops.tab, mode === 'roles' && ops.selectedTab)}><KeyRound size={14} />Roles & permissions</Link></nav><span className={styles.source}>{data ? `${data.sourceName} · ${date(data.fetchedAt)}` : 'VBR source'}</span></div>
+    <div className={ops.toolbar}><IdentityTabs selected={mode}/><span className={styles.source}>{data ? `${data.sourceName} · ${date(data.fetchedAt)}` : 'VBR source'}</span></div>
     {error && <div className={ops.notice} role="alert"><TriangleAlert size={18} /><div>{error}{data && <p>Previously loaded evidence is retained. Refresh successfully before making changes.</p>}</div><Button variant="outline" onClick={() => setRevision(value => value + 1)}><Trans>{"Retry"}</Trans></Button><Link href="/connect">Connect source</Link></div>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
     {!data ? loading ? <Loading>Reading users, roles and permissions…</Loading> : <div className={ops.empty}>Identity evidence is unavailable. Connect a VBR source and retry.</div> : <>

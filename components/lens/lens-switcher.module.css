@@ -1,4 +1,4 @@
-/* Open Backup UI v1.3.0 */
+/* Open Backup UI v1.4.0 */
 .trigger { gap:7px; white-space:nowrap; }
 .trigger > svg:first-child { color:var(--ops-accent); }
 .triggerLabel { color:var(--muted-foreground); font-weight:400; }
@@ -11,6 +11,9 @@
 .heading p { font-size:10px; color:var(--muted-foreground); }
 .heading p span { display:inline-block; height:5px; width:5px; margin-right:6px; border-radius:50%; background:var(--ops-accent); }
 .deck { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.stages { display:flex; width:100%; align-items:center; justify-content:space-between; gap:3px; }
+.stages span { color:var(--foreground); font-size:11px; }
+.stages svg { color:var(--muted-foreground); flex-shrink:0; }
 .card { --lens-tint:var(--ops-accent); position:relative; min-width:0; border:1px solid var(--border); background:var(--card); border-radius:var(--ops-panel-radius,10px); overflow:hidden; transition:border-color .18s,box-shadow .18s; }
 .card:nth-child(2) { --lens-tint:var(--ops-chart-active); } .card:nth-child(3) { --lens-tint:var(--ops-chart-warning); }
 .card:hover,.card:focus-within { border-color:color-mix(in srgb,var(--lens-tint) 65%,var(--border)); }

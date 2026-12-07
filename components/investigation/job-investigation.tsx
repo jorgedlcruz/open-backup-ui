@@ -1,9 +1,10 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterFields } from '@/components/operations/filter-fields'
+import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
 import ops from '@/components/operations/operations.module.css'
@@ -73,7 +74,7 @@ export function JobInvestigationPage({ id }: { id: string }) {
     </div>
     {!data && loading ? <Loading>{t("Loading job and retained session history…")}</Loading> : <div className={styles.layout}>
       <Panel title={t("Session history")} subtitle={t("Select a run to investigate.")} action={<Clock3 size={17} className={ops.neutral} />}>
-        <FilterWorkspace label={t("Grid filters")} search={<><SearchBox label={t("Search sessions")} value={query} onChange={value => { setQuery(value); setPage(0) }} /></>} onClear={()=>{setQuery('');setFilter('all');setPage(0)}} filters={<FilterFields><FilterSelect label={"Session history range"} value={range} onValueChange={e => { setRange(e as HistoryRange); setPage(0) }}><option value="7d">{t("Last 7 days")}</option><option value="30d">{t("Last 30 days")}</option><option value="90d">{t("Last 90 days")}</option></FilterSelect>
+        <FilterWorkspace label={t("Grid filters")} activeCount={activeGridFilters({query,filter,range:range !== '7d'})} search={<><SearchBox label={t("Search sessions")} value={query} onChange={value => { setQuery(value); setPage(0) }} /></>} onClear={()=>{setQuery('');setFilter('all');setRange('7d');setPage(0)}} filters={<FilterFields><FilterSelect label={"Session history range"} value={range} onValueChange={e => { setRange(e as HistoryRange); setPage(0) }}><option value="7d">{t("Last 7 days")}</option><option value="30d">{t("Last 30 days")}</option><option value="90d">{t("Last 90 days")}</option></FilterSelect>
 <FilterSelect label={"Session history filter"} value={filter} onValueChange={e => { setFilter(e); setPage(0) }}><option value="all">{t("All results")}</option><option value="issues">{t("Needs investigation")}</option><option value="active">{t("Active sessions")}</option></FilterSelect></FilterFields>}>
 {data?.sessions.error && <Notice>{notice(data.sessions.error)}</Notice>}
 {data?.sessions.available && !data.sessions.complete && <Notice>{t("Partial history. More runs may exist.")}</Notice>}

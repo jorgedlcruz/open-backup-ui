@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -14,7 +14,6 @@ import { Panel } from '@/components/investigation/shared'
 import { cn } from '@/lib/utils'
 import ops from '@/components/operations/operations.module.css'
 import styles from './settings.module.css'
-import { LabsSettings } from '@/components/labs/labs-settings'
 
 type Certificate = {
     subject: string; issuer: string; subjectAltName: string; validFrom: string; validTo: string;
@@ -29,7 +28,7 @@ export function SettingsConsole() {
     const { t } = useI18n()
     const query = useSearchParams()
     const requested = query.get('tab')
-    const tab = requested === 'https' || requested === 'labs' ? requested : 'language'
+    const tab = requested === 'https' ? 'https' : 'language'
     function chooseTab(value: string) {
         const url = new URL(window.location.href)
         if (value === 'language') url.searchParams.delete('tab')
@@ -44,17 +43,15 @@ export function SettingsConsole() {
             <TabsList aria-label={t('Application settings')} className={styles.tabs}>
                 <TabsTrigger value="language"><Globe2 size={15} />{t('Language & region')}</TabsTrigger>
                 <TabsTrigger value="https"><LockKeyhole size={15} />{t('HTTPS & certificates')}</TabsTrigger>
-                <TabsTrigger value="labs">{t('Labs')}</TabsTrigger>
             </TabsList>
             <TabsContent value="language"><LanguageSettings /></TabsContent>
             <TabsContent value="https"><CertificateSettings /></TabsContent>
-            <TabsContent value="labs"><LabsSettings /></TabsContent>
         </Tabs>
     </div>
 }
 
 function LanguageSettings() {
-    const { t, locale, preference, setLocale, formatDate, formatNumber } = useI18n()
+    const { t, locale, preference, languageLoadError, setLocale, formatDate, formatNumber } = useI18n()
     // Browser and Node ICU versions can differ in date punctuation. Format the
     // sample after hydration instead of making the initial HTML inconsistent.
     const [mounted, setMounted] = useState(false)
@@ -70,6 +67,7 @@ function LanguageSettings() {
                     </select>
                 </div>
                 <div className={styles.applied} role="status"><Check size={16} /><span>{t('Active language')}: <strong lang={locale}>{selected?.nativeName}</strong></span></div>
+                {languageLoadError && <p role="alert">{t('Use Refresh to try again.')}</p>}
                 <p className={styles.hint}>{t('Translations are included with the app. No text or backup data is sent to a translation service.')}</p>
                 <p className={styles.hint}>{t('Product names, workload names, and messages from your backup servers remain as reported. Untranslated interface text falls back to English.')}</p>
             </div>

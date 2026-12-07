@@ -1,11 +1,11 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import * as React from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { OpenBackupLogo } from "@/components/brand/open-backup-logo"
-import { BookOpen, ChevronDown, Briefcase, Server, Shield, ShieldCheck, LayoutDashboard, Database, FileKey, Palette, Blocks, UserRoundCog, Building2, Bell, FileText, Star, ShieldAlert, Activity, Sparkles, Network, Aperture, Menu, X, Settings, ArrowLeft, ArrowDownCircle, Users } from "lucide-react"
+import { BookOpen, ChevronDown, Briefcase, Server, Shield, ShieldCheck, LayoutDashboard, PanelsTopLeft, Database, FileKey, Palette, Blocks, UserRoundCog, Building2, Bell, FileText, Star, ShieldAlert, Activity, Sparkles, Network, Aperture, Menu, X, Settings, ArrowLeft, ArrowDownCircle, Users, Plug } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import styles from "./mobile-navigation.module.css"
 import {
@@ -48,6 +48,7 @@ const vbrItems = [
     href: "/vbr/threat-center",
     icon: ShieldAlert,
   },
+  { title: navigationLabels["/vbr/security-compliance"], href: "/vbr/security-compliance", icon: ShieldCheck },
   {
     title: navigationLabels["/vbr/jobs"],
     href: "/vbr/jobs",
@@ -60,8 +61,10 @@ const vbrItems = [
   },
   {
     title: "Inventory",
+    href: "/vbr/inventory",
     icon: Database,
     items: [
+      { title: navigationLabels["/vbr/inventory/active-directory"], href: "/vbr/inventory/active-directory" },
       {
         title: navigationLabels["/vbr/inventory/virtual"],
         href: "/vbr/inventory/virtual",
@@ -213,15 +216,18 @@ const documentationItems = [
 const settingsItems = [
   { title: "General", href: "/settings", icon: Settings },
   { title: "Data Sources", href: "/settings/data-sources", icon: Blocks },
+  { title: navigationLabels["/settings/cache"], href: "/settings/cache", icon: Database },
   { title: "Licensing", href: "/settings/licensing", icon: FileKey },
   { title: "Branding", href: "/settings/branding", icon: Palette },
   { title: "AI Integrations", href: "/settings/ai-settings", icon: Sparkles },
+  { title: navigationLabels["/settings/mcp"], href: "/settings/mcp", icon: Plug },
   { title: "Telemetry", href: "/settings/telemetry", icon: Activity },
   { title: "Updates", href: "/settings/updates", icon: ArrowDownCircle },
 ]
 const identityItems = [
   { title: "Users", href: "/settings/identity/users", icon: Users },
   { title: "Roles", href: "/settings/identity/roles", icon: UserRoundCog },
+  { title: "Applications", href: "/settings/identity/applications", icon: Blocks },
 ]
 
 function SettingsMenuGroup({ label, items, pathname }: { label: string; items: typeof settingsItems; pathname: string }) {
@@ -242,23 +248,47 @@ function SettingsMenuGroup({ label, items, pathname }: { label: string; items: t
   </SidebarGroup>
 }
 
-function WorkspaceGroup({ label, children }: { label: string; children: React.ReactNode }) {
+function WorkspaceGroup({ section, label, children }: { section: Platform | "pulse" | "documentation"; label: string; children: React.ReactNode }) {
+  const { t } = useI18n()
+  const { state, isMobile } = useSidebar()
+  const iconRail = !isMobile && state === "collapsed"
+  const contentId = `sidebar-workspace-${section}`
+  const preferenceKey = `open-backup-ui.sidebar.collapsed.${section}`
+  const [collapsed, setCollapsed] = React.useState(false)
+
+  React.useEffect(() => {
+    try { setCollapsed(localStorage.getItem(preferenceKey) === "true") } catch { /* Storage may be disabled. */ }
+    function syncPreference(event: StorageEvent) {
+      if (event.key === preferenceKey || event.key === null) setCollapsed(event.newValue === "true")
+    }
+    window.addEventListener("storage", syncPreference)
+    return () => window.removeEventListener("storage", syncPreference)
+  }, [preferenceKey])
+
+  function toggleGroup() {
+    const next = !collapsed
+    setCollapsed(next)
+    try { localStorage.setItem(preferenceKey, String(next)) } catch { /* Keep the in-memory choice. */ }
+  }
+
   return <SidebarGroup role="group" aria-label={label}>
-    <SidebarGroupLabel className="min-w-0 shrink group-data-[collapsible=icon]:opacity-100 group-data-[collapsible=icon]:mt-0">
-      <span className="truncate group-data-[collapsible=icon]:hidden">{label}</span>
-      <span aria-hidden="true" className="hidden group-data-[collapsible=icon]:block font-bold">&mdash;</span>
-    </SidebarGroupLabel>
-    <SidebarGroupContent>{children}</SidebarGroupContent>
+    {iconRail ? <SidebarGroupLabel aria-hidden="true" className="font-bold group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:opacity-100">&mdash;</SidebarGroupLabel> :
+      <SidebarGroupLabel asChild className="h-11 w-full cursor-pointer justify-between gap-2 text-start hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:h-8">
+        <button type="button" aria-expanded={!collapsed} aria-controls={contentId}
+          aria-label={t(collapsed ? "Expand {section}" : "Collapse {section}", { section: label })} onClick={toggleGroup}>
+          <span className="truncate">{label}</span>
+          <ChevronDown aria-hidden="true" className={collapsed ? "-rotate-90 rtl:rotate-90" : undefined} />
+        </button>
+      </SidebarGroupLabel>}
+    <SidebarGroupContent id={contentId} hidden={!iconRail && collapsed}>{children}</SidebarGroupContent>
   </SidebarGroup>
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  labsEnabled?: boolean
   configuredPlatforms: readonly Platform[]
 }
 
 export function AppSidebar({
-  labsEnabled = false,
   configuredPlatforms,
   ...props
 }: AppSidebarProps) {
@@ -270,7 +300,9 @@ export function AppSidebar({
   const { sectionNames } = useSectionNames()
   const sectionLabel = (key: keyof typeof sectionNames) => sectionNames[key] === defaultSectionNames[key] ? t(sectionNames[key]) : sectionNames[key]
   // State for collapsible sub-menus in VBR
-  const [inventoryOpen, setInventoryOpen] = React.useState(false)
+  const inventoryActive = pathname === '/vbr/inventory' || pathname.startsWith('/vbr/inventory/')
+  const [inventoryOpen, setInventoryOpen] = React.useState(inventoryActive)
+  React.useEffect(() => { if (inventoryActive) setInventoryOpen(true) }, [inventoryActive, pathname])
   const [infrastructureOpen, setInfrastructureOpen] = React.useState(false)
   const jobsActive = pathname === '/vbr/jobs' || pathname.startsWith('/vbr/jobs/') || pathname.startsWith('/vbr/sessions/')
   const [jobsOpen, setJobsOpen] = React.useState(jobsActive)
@@ -289,6 +321,9 @@ export function AppSidebar({
   }
 
   const inSettings = isSettingsPath(pathname)
+  const overviewActive = pathname === "/overview" || pathname === "/overview/workloads" || pathname === "/overview/history"
+  const kioskActive = pathname === "/overview/kiosk-builder"
+  const kioskAvailable = configuredPlatforms.includes("vbr") || configuredPlatforms.includes("vb365")
   const [exitHref, setExitHref] = React.useState("/dashboard")
   const lastWorkspace = React.useRef<string | null>(null)
   React.useEffect(() => {
@@ -365,7 +400,20 @@ export function AppSidebar({
           <SettingsMenuGroup label={sectionNames.administration === defaultSectionNames.administration ? t("Settings") : sectionNames.administration} items={settingsItems} pathname={pathname} />
           {configuredPlatforms.includes("vbr") && <SettingsMenuGroup label={t("Identity")} items={identityItems} pathname={pathname} />}
         </> : <>
-        {labsEnabled && <SidebarGroup><SidebarGroupContent><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild isActive={pathname === '/labs'} tooltip={t('Kiosk Builder')}><Link href="/labs"><Sparkles size={16} /><span>{t('Kiosk Builder')}</span></Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarGroupContent></SidebarGroup>}
+        <WorkspaceGroup section="pulse" label={t("Protection Pulse")}>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={overviewActive} tooltip={t("Overview")}>
+                <Link href="/overview" prefetch={false} aria-current={overviewActive ? pathname === "/overview" ? "page" : "location" : undefined}><Activity /><span>{t("Overview")}</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            {kioskAvailable && <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={kioskActive} tooltip={t("Kiosk Builder")}>
+                <Link href="/overview/kiosk-builder" prefetch={false} aria-current={kioskActive ? "page" : undefined}><PanelsTopLeft /><span>{t("Kiosk Builder")}</span></Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>}
+          </SidebarMenu>
+        </WorkspaceGroup>
         {configuredPlatforms.length === 0 && <SidebarGroup>
           <SidebarMenu><SidebarMenuItem>
             <SidebarMenuButton asChild tooltip={t("Data Sources")}>
@@ -374,7 +422,7 @@ export function AppSidebar({
           </SidebarMenuItem></SidebarMenu>
         </SidebarGroup>}
         {/* Veeam Backup & Replication Group */}
-        {configuredPlatforms.includes("vbr") && <WorkspaceGroup label={sectionLabel('vbr')}>
+        {configuredPlatforms.includes("vbr") && <WorkspaceGroup section="vbr" label={sectionLabel('vbr')}>
           <SidebarMenu>
             <SidebarMenuItem>
               <div className="relative flex items-center">
@@ -387,7 +435,6 @@ export function AppSidebar({
             </SidebarMenuItem>
             {vbrItems.map((item) => {
               if (item.href === '/vbr/jobs') {
-                const profilesActive = pathname === '/vbr/jobs/profiles'
                 return <SidebarMenuItem key={item.title}>
                   <div className="relative flex items-center">
                     <SidebarMenuButton asChild isActive={jobsActive} tooltip={t(item.title)} className="pr-8 group-data-[collapsible=icon]:pr-2">
@@ -395,7 +442,14 @@ export function AppSidebar({
                     </SidebarMenuButton>
                     <button type="button" className="absolute right-1 rounded p-1 text-sidebar-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" aria-label={t(jobsOpen ? 'Collapse {section}' : 'Expand {section}', { section: t('Jobs & Policies') })} aria-expanded={jobsOpen} aria-controls="sidebar-jobs-policies" onClick={() => setJobsOpen(!jobsOpen)}><ChevronDown className={`h-4 w-4 transition-transform ${jobsOpen ? '' : '-rotate-90'}`}/></button>
                   </div>
-                  {jobsOpen && <SidebarMenuSub id="sidebar-jobs-policies"><SidebarMenuSubItem><SidebarMenuSubButton asChild isActive={profilesActive}><Link href="/vbr/jobs/profiles" aria-current={profilesActive ? 'page' : undefined}>{t(navigationLabels['/vbr/jobs/profiles'])}</Link></SidebarMenuSubButton></SidebarMenuSubItem></SidebarMenuSub>}
+                  {jobsOpen && <SidebarMenuSub id="sidebar-jobs-policies">
+                    {['/vbr/jobs/cloud-policies','/vbr/jobs/profiles'].map(href => {
+                      const active = pathname === href || pathname.startsWith(href + '/')
+                      return <SidebarMenuSubItem key={href}><SidebarMenuSubButton asChild isActive={active}>
+                        <Link href={href} aria-current={active ? pathname === href ? 'page' : 'location' : undefined}>{t(navigationLabels[href])}</Link>
+                      </SidebarMenuSubButton></SidebarMenuSubItem>
+                    })}
+                  </SidebarMenuSub>}
                 </SidebarMenuItem>
               }
               // Determine if this item is a sub-menu (like Inventory)
@@ -407,7 +461,16 @@ export function AppSidebar({
               if (isSubMenu && item.items) {
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
+                    {item.href === '/vbr/inventory' ? <div className="relative flex items-center">
+                      <SidebarMenuButton asChild isActive={inventoryActive} tooltip={t(item.title)} className="pr-8 group-data-[collapsible=icon]:pr-2">
+                        <Link href={item.href} aria-current={inventoryActive ? pathname === item.href ? 'page' : 'location' : undefined}>
+                          <Database /><span>{t(item.title)}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                      <button type="button" className="absolute right-1 rounded p-1 hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" aria-label={t(isOpen ? 'Collapse {section}' : 'Expand {section}', {section:t(item.title)})} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? '' : '-rotate-90'}`} />
+                      </button>
+                    </div> : <SidebarMenuButton
                       onClick={() => setOpen(!isOpen)}
                       tooltip={t(item.title)}
                       isActive={item.items.some(sub => pathname === sub.href)}
@@ -415,12 +478,12 @@ export function AppSidebar({
                       {item.icon && <item.icon className="h-4 w-4" />}
                       <span>{t(item.title)}</span>
                       <ChevronDown className={`ml-auto h-4 w-4 transition-transform ${isOpen ? "rotate-0" : "-rotate-90"}`} />
-                    </SidebarMenuButton>
+                    </SidebarMenuButton>}
                     {isOpen && (
                       <SidebarMenuSub>
                         {item.items.map((subItem) => (
                           <SidebarMenuSubItem key={subItem.href}>
-                            <SidebarMenuSubButton asChild isActive={pathname === subItem.href}>
+                            <SidebarMenuSubButton asChild isActive={pathname === subItem.href || pathname.startsWith(subItem.href + '/')}>
                               <Link href={subItem.href}>
                                 <span>{t(subItem.title)}</span>
                               </Link>
@@ -435,7 +498,7 @@ export function AppSidebar({
 
               // Standard Item
               const isActive = item.href === '/vbr/protected-data' ? isProtectedDataPath(pathname)
-                : item.href === '/vbr/activity' || item.href === '/vbr/recovery-center' ? pathname === item.href || pathname.startsWith(item.href + '/')
+                : item.href === '/vbr/activity' || item.href === '/vbr/recovery-center' || item.href === '/vbr/security-compliance' ? pathname === item.href || pathname.startsWith(item.href + '/')
                 : item.href === '/vbr/jobs' ? pathname === item.href || pathname.startsWith('/vbr/jobs/') || pathname.startsWith('/vbr/sessions/') : pathname === item.href
               return (
                 <SidebarMenuItem key={item.title}>
@@ -452,7 +515,7 @@ export function AppSidebar({
         </WorkspaceGroup>}
 
         {/* Veeam Backup for M365 Group */}
-        {configuredPlatforms.includes("vb365") && <WorkspaceGroup label={sectionLabel('vbm')}>
+        {configuredPlatforms.includes("vb365") && <WorkspaceGroup section="vb365" label={sectionLabel('vbm')}>
           <SidebarMenu>
             {vbmItems.map((item) => {
               // Collapsible Item with children
@@ -502,7 +565,7 @@ export function AppSidebar({
         </WorkspaceGroup>}
 
         {/* Veeam Recovery Orchestrator Group */}
-        {configuredPlatforms.includes("vro") && <WorkspaceGroup label={sectionLabel('vro')}>
+        {configuredPlatforms.includes("vro") && <WorkspaceGroup section="vro" label={sectionLabel('vro')}>
           <SidebarMenu>
             {vroItems.map((item) => (
               <SidebarMenuItem key={item.title}>
@@ -518,7 +581,7 @@ export function AppSidebar({
         </WorkspaceGroup>}
 
         {/* Analytics Group */}
-        {configuredPlatforms.includes("one") && <WorkspaceGroup label={sectionLabel('analytics')}>
+        {configuredPlatforms.includes("one") && <WorkspaceGroup section="one" label={sectionLabel('analytics')}>
           <SidebarMenu>
             {analyticsItems.map((item) => (
               <SidebarMenuItem key={item.title}>
@@ -534,7 +597,7 @@ export function AppSidebar({
         </WorkspaceGroup>}
 
         {/* Kasten K10 Group */}
-        {configuredPlatforms.includes("kasten") && <WorkspaceGroup label={sectionLabel('k10')}>
+        {configuredPlatforms.includes("kasten") && <WorkspaceGroup section="kasten" label={sectionLabel('k10')}>
           <SidebarMenu>
             {k10Items.map((item) => (
               <SidebarMenuItem key={item.title} className="flex min-w-0 items-center gap-1 pr-1">
@@ -555,7 +618,7 @@ export function AppSidebar({
         </WorkspaceGroup>}
 
         {/* Documentation Group */}
-        <WorkspaceGroup label={sectionLabel('documentation')}>
+        <WorkspaceGroup section="documentation" label={sectionLabel('documentation')}>
           <SidebarMenu>
             {documentationItems.map((item) => (
               <SidebarMenuItem key={item.title}>

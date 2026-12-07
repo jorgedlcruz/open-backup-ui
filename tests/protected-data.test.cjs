@@ -1,10 +1,12 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 const fs=require('node:fs'),ts=require('typescript');
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename);
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {objectSchema,backupKey,rowsFrom,summary,restoreHref,matches,issueMatch,sorted,rpoStatus,defaults}=require('../lib/protected-data/model.ts');
 const {loadProtectedData,loadProtectedRecoveryTimes}=require('../lib/protected-data/load.ts');
-const {ProtectedDataCache,PROTECTED_DATA_TTL}=require('../lib/protected-data/cache.ts');
+const {ProtectedDataCache}=require('../lib/protected-data/cache.ts');
+const {DEFAULT_CACHE_MINUTES}=require('../lib/cache/settings.ts');
+const defaultInterval=()=>DEFAULT_CACHE_MINUTES * 60_000;
 const {normalizeThreshold,stepThreshold,thresholdHours,workloadLabel}=require('../lib/protected-data/rpo.ts');
 const {isProtectedDataPath}=require('../lib/protected-data/navigation.ts');
 const {readCacheScope}=require('../lib/server/read-cache-scope.ts');
@@ -16,6 +18,88 @@ const backup=(extra={})=>({id:id(2),name:'Daily backup',repositoryId:id(9),repos
 const file=(extra={})=>({id:id(6),backupId:id(2),backupSize:100,dataSize:200,objectIds:[id(1),id(10)],...extra});
 const snap=(extra={})=>({data:[object()],objectsComplete:true,backups:{data:[backup()],available:true,complete:true},latest:{},...extra});
 const row=(extra={})=>rowsFrom(snap(extra))[0];
+test('AWS plug-in slots resolve by provider, remain searchable and preserve old filter links',()=>{
+ const {providerLabel,protectedType}=require('../lib/protected-data/cloud-types.ts')
+ const records=['5','6','7','11'].map((n,i)=>object({id:id(10+i),type:'ExternalPlatformValue'+n,platformName:'AWS'}))
+ const rows=rowsFrom(snap({data:records}))
+ assert.deepEqual(rows.map(r=>r.resourceType),['Aws_VPC','Aws_EFS','Aws_RDS','Aws_DynamoDb'])
+ assert.equal(providerLabel(rows[0].object.platformName),'Amazon Web Services')
+ assert.equal(protectedType({platformName:'AzureCompute',type:'ExternalPlatformValue6'}),'ExternalPlatformValue6')
+ assert.equal(protectedType({platformName:'AWSEC2',type:'ExternalPlatformValue99',name:'looks like EFS'}),'ExternalPlatformValue99')
+ assert.equal(rows.filter(r=>matches(r,{...defaults,query:'dynamodb'})).length,1)
+ assert.equal(rows.filter(r=>matches(r,{...defaults,platforms:['AWS'],types:['Aws_VPC','Aws_EFS']})).length,2)
+ assert.equal(rows.filter(r=>matches(r,{...defaults,types:['ExternalPlatformValue5']})).length,1)
+ const old=require('../lib/overview/protected-grid-filters.ts').vbrGridFilters(new URLSearchParams('platform=AWS&type=ExternalPlatformValue5'),null,rows)
+ assert.deepEqual(old.platforms,['AWSEC2']);assert.deepEqual(old.types,['Aws_VPC'])
+ assert.equal(protectedType({platformName:'AzureCompute',type:'VM',cloud:{workload:'Azure_VmSla'}}),'Azure_VM')
+ assert.equal(protectedType({platformName:'AWSEC2',type:'VM',cloud:{workload:'Aws_Ec2SlaBased'}}),'Aws_EC2')
+})
+test('native cloud workload and policy metadata belong only to the exact provider, object and backup copy',async()=>{
+ const {addCloudMetadata}=require('../lib/protected-data/cloud-metadata.ts')
+ const {vbrGridFilters,vbrQueryPatch}=require('../lib/overview/protected-grid-filters.ts')
+ const a=object({platformName:'AWS',type:'ExternalPlatformValue55'}), b={...a,backupId:id(3)}
+ const rows=[
+  {id:id(7),objectId:a.id,backupId:a.backupId,platformName:'AWSEC2',objectType:a.type,jobName:'Cloud daily',publicCloud:{workloadType:'Aws_Redshift',policyUniqueId:'policy-1'}},
+  {id:id(8),objectId:a.id,backupId:id(13),childBackupId:b.backupId,platformName:'AWS',objectType:b.type,publicCloud:{workloadType:'Aws_FSx'}},
+  {id:id(9),objectId:a.id,backupId:a.backupId,platformName:'AzureCompute',publicCloud:{workloadType:'Azure_SQL',policyUniqueId:'policy-2'}},
+ ]
+ const calls=[]
+ const signal=new AbortController().signal
+ const search=async(path,{method,body})=>{
+  calls.push(body.skip);assert.equal(path,'/private-api/v1/backups/objects');assert.equal(method,'POST');assert.deepEqual(body.platformFilter,['AWS'])
+  const data=rows.slice(body.skip,body.skip+2)
+  return {data,pagination:{skip:body.skip,count:data.length,limit:2,total:rows.length}}
+ }
+ const enriched=await addCloudMetadata(snap({data:[a,b]}),search,signal)
+ assert.deepEqual(calls,[0,2]);assert.equal(enriched.cloudMetadataComplete,true)
+ const records=rowsFrom(enriched)
+ assert.deepEqual(records.map(r=>r.resourceType),['Aws_Redshift','Aws_FSx'])
+ const filter=vbrGridFilters(new URLSearchParams({cloudPolicy:'policy-1'}),null)
+ assert.equal(records.filter(r=>matches(r,filter)).length,1)
+ assert.equal(vbrQueryPatch(defaults,false).cloudPolicy,null)
+ assert.equal(records[0].object.cloud.policyName,'Cloud daily')
+ const denied=await addCloudMetadata(snap({data:[a,b]}),async()=>{throw Error('permission')},signal)
+ assert.equal(denied.cloudMetadataComplete,false);assert.deepEqual(denied.data,[a,b])
+ const empty=await addCloudMetadata(snap({data:[a,b]}),async()=>({data:[],pagination:{total:0}}),signal)
+ assert.equal(empty.cloudMetadataComplete,false)
+})
+test('Pulse opens editable platform, type and coverage facets, and clearing them removes the URL scope',()=>{
+ const {vbrLandingScope,vbrGridFilters,vbrQueryPatch}=require('../lib/overview/protected-grid-filters.ts')
+ const {activeGridFilters}=require('../lib/operations/grid-filters.ts')
+ const rows=rowsFrom(snap({data:[object(),object({id:id(8),platformName:'HyperV'}),object({id:id(9),restorePointsCount:0})]}))
+ const query=new URLSearchParams('workload=vbr-vms&subtype=VMware')
+ const scope=vbrLandingScope(rows,query.get('workload'),query.get('subtype'))
+ const initial=vbrGridFilters(query,scope)
+ assert.deepEqual(initial.platforms,['VMware']);assert.deepEqual(initial.types,['VM']);assert.equal(scope.onlyIds,null)
+ assert.equal(activeGridFilters(initial),3);assert.equal(rows.filter(row=>matches(row,initial)).length,1)
+ const amended=vbrQueryPatch({...initial,platforms:[]},false)
+ assert.equal(amended.workload,null);assert.equal(amended.subtype,null)
+ assert.deepEqual(amended.platform,[]);assert.deepEqual(amended.type,['VM'])
+ assert.equal(rows.filter(row=>matches(row,{...initial,platforms:[]})).length,2)
+ assert.equal(activeGridFilters({...defaults,query:'all'}),1)
+ assert.equal(activeGridFilters(defaults),0)
+})
+test('workloads sharing native dimensions retain an explicit scope and an unknown subtype stays empty',()=>{
+ const {vbrLandingScope}=require('../lib/overview/protected-grid-filters.ts')
+ const rows=rowsFrom(snap({data:[object({platformName:'UnstructuredData',type:'Object',viType:'Files'}),object({id:id(7),platformName:'UnstructuredData',type:'Object',viType:'Buckets'})]}))
+ assert.deepEqual([...vbrLandingScope(rows,'vbr-unstructured','Files').onlyIds],[id(1)])
+ assert.deepEqual([...vbrLandingScope(rows,'vbr-unstructured','Missing').onlyIds],[])
+})
+test('overview subtypes reconcile to the same unique workloads as the Protected Data drill-down',()=>{
+ const {vbrInventory,protectedVbrKinds}=require('../lib/overview/inventory.ts');
+ const retained=object(),copy=object({backupId:id(6)}),agent=object({id:id(7),type:'Computer',platformName:'MacPhysical'});
+ const input=snap({data:[retained,copy,agent,object({id:id(9),restorePointsCount:0}),object({id:id(10),restorePointsCount:null})]});
+ const overview=vbrInventory(input),rows=rowsFrom(input),kinds=protectedVbrKinds(rows);
+ assert.equal(overview.complete,false);
+ assert.equal(overview.groups.reduce((sum,g)=>sum+g.count,0),summary(rows).withPoints);
+ for(const group of overview.groups)for(const child of group.children){
+   const query=new URL(child.href,'https://app.test').searchParams;
+   const scope=rows.filter(r=>r.coverage==='Restore points available' && kinds.get(r.object.id)?.category===query.get('workload') && kinds.get(r.object.id)?.subtype===query.get('subtype'));
+   assert.equal(summary(scope).workloads,child.count);
+ }
+ assert.equal(overview.groups.find(g=>g.label==='Computers').children[0].label,'macOS');
+ assert.equal(overview.groups.find(g=>g.label==='Virtual machines').count,1);
+});
 const reader=(overrides={})=>async path=>{
  const url=new URL(path,'https://vbr.invalid'),p=url.pathname;
  if(overrides[p])return overrides[p](url);
@@ -26,9 +110,111 @@ const reader=(overrides={})=>async path=>{
  if(p===`/api/v1/backupObjects/${id(1)}/restorePoints`)return {data:[{id:id(4),backupId:id(2),platformName:'VMware',creationTime:'2026-10-20T06:00:00Z'}],pagination:{total:5}};
  throw new Error(`Unexpected path ${p}`);
 };
+test('the lightweight Protected Data listing and Pulse share cold and refreshed authenticated object reads',async()=>{
+ const {readVbrObjectInventory,readVbrPulseInventory}=require('../lib/overview/inventory-cache.ts')
+ const signal=new AbortController().signal
+ const paths=[]
+ const upstream=reader()
+ const read=path=>{paths.push(new URL(path,'https://vbr.invalid').pathname);return upstream(path)}
+ const get=(key,refresh=false)=>readVbrPulseInventory(read,'VBR',key,signal,refresh)
+ const list=(key,refresh=false)=>readVbrObjectInventory(read,'VBR',key,signal,refresh)
+ const [coverage,directory,listing]=await Promise.all([get('session-a'),get('session-a'),list('session-a')])
+ assert.equal(coverage,listing)
+ assert.equal(coverage,directory)
+ assert.deepEqual(paths,['/api/v1/serverInfo','/api/v1/backupObjects'])
+ assert.equal(await get('session-a'),coverage)
+ const refreshed=await Promise.all([get('session-a',true),list('session-a',true)])
+ assert.equal(refreshed[0],await list('session-a'))
+ await get('session-b')
+ assert.equal(paths.filter(path=>path==='/api/v1/backupObjects').length,3)
+ assert.ok(paths.every(path=>['/api/v1/serverInfo','/api/v1/backupObjects'].includes(path)))
+})
+test('Pulse shows IaaS for registered cloud appliances even with no protected workloads, scopes and refreshes the confirmation',async()=>{
+ const {readIaasRegistration}=require('../lib/overview/inventory-cache.ts')
+ const {pulseHasIaas,vbrInventory}=require('../lib/overview/inventory.ts')
+ const signal=new AbortController().signal
+ let calls=0,types=['ViHost']
+ const context={signal,serverCredentials:true,getExplorer:()=>({send:async path=>{
+   assert.equal(path,'/private-api/v1/vbrinfo/summary');calls++
+   return {managedServers:types,extensions:['AWS','Azure','GCP']}
+ }})}
+ const get=(scope,refresh=false)=>readIaasRegistration(scope,context,signal,refresh)
+ assert.deepEqual(await Promise.all([get('plain'),get('plain')]),[false,false])
+ assert.equal(calls,1)
+ types=['VbForAzure']
+ assert.equal(await get('plain'),false)
+ assert.equal(await get('appliance'),true)
+ assert.equal(await get('plain',true),true)
+ types=['VbForGcp']
+ assert.equal(await get('plain',true),true)
+ types=['VbForAws']
+ const empty={...vbrInventory(snap({data:[]})),iaasConfigured:await get('plain',true)}
+ assert.equal(empty.groups.length,0);assert.equal(pulseHasIaas(empty),true)
+ types=[]
+ assert.equal(await get('appliance',true),false)
+ assert.equal(await readIaasRegistration('unavailable',{...context,getExplorer:()=>{throw Error('unavailable')}},signal,false),null)
+ assert.equal(await readIaasRegistration('legacy',{...context,serverCredentials:false},signal,false),null)
+ const retained=vbrInventory(snap({data:[object({platformName:'AWS',type:'VM'})]}))
+ assert.equal(pulseHasIaas({...retained,iaasConfigured:false}),false)
+})
+test('Pulse counts each retained cloud resource once, labels native types, and opens the matching Protected Data facet',async()=>{
+ const {readVbrPulseInventory}=require('../lib/overview/inventory-cache.ts')
+ const {vbrInventory}=require('../lib/overview/inventory.ts')
+ const {pulseCategoryOptions}=require('../lib/overview/pulse-filters.ts')
+ const {vbrLandingScope,vbrGridFilters}=require('../lib/overview/protected-grid-filters.ts')
+ const parts=[
+  ['AWS','ExternalPlatformValue5'],['AWS','ExternalPlatformValue6'],['AWS','ExternalPlatformValue7'],['AWS','ExternalPlatformValue11'],
+  ['AWS','VM'],['AzureCompute','VM'],['AWS','ExternalPlatformValue99'],['AzureCompute','ExternalPlatformValue5'],['VMware','VM'],
+ ]
+ const records=parts.map(([platformName,type],i)=>object({id:id(100+i),platformName,type}))
+ records.push({...records[0],backupId:id(30)},object({id:id(200),platformName:'AWS',type:'VM',restorePointsCount:0}))
+ const read=reader({'/api/v1/backupObjects':()=>({data:records,pagination:{total:records.length}})})
+ const signal=new AbortController().signal
+ let nativeCalls=0
+ const context={signal,serverCredentials:true,getExplorer:()=>({send:async()=>{
+  nativeCalls++
+  return {data:[{id:id(300),backupId:id(2),objectId:id(106),platformName:'AWS',publicCloud:{workloadType:'Aws_FSx'}}]}
+ }})}
+ const get=()=>readVbrPulseInventory(read,'VBR','test-cloud-kinds',signal,false,context)
+ const [inventory,duplicate]=await Promise.all([get(),get()])
+ assert.equal(nativeCalls,1);assert.equal(inventory,duplicate)
+ const rows=rowsFrom(inventory),groups=vbrInventory(inventory).groups
+ assert.deepEqual(groups.map(group=>group.label),['Amazon VPC','Amazon EFS','Amazon RDS','Amazon DynamoDB','Amazon EC2','Azure VM','Amazon FSx','Other IaaS workloads','Virtual machines'])
+ for (const group of groups) {
+  assert.equal(group.count,1)
+  assert.ok(pulseCategoryOptions.some(option=>option.id===group.id && option.label===group.label && option.platform==='vbr'))
+  const query=new URL(group.href,'https://app.test').searchParams
+  const scoped=vbrLandingScope(rows,query.get('workload'),'')
+  const filters=vbrGridFilters(query,scoped,rows)
+  assert.equal(new Set(rows.filter(row=>matches(row,filters)).map(row=>row.object.id)).size,group.count)
+ }
+})
 test('Protected Data remains active on recovery and workload inspection routes only',()=>{
  for(const path of ['/vbr/protected-data','/vbr/protected-data/restore-points','/vbr/workloads/'+id(1)])assert.equal(isProtectedDataPath(path),true);
  for(const path of ['/vbr/jobs','/vbr/protected-database','/vbr/workloads-other/'+id(1),'/vbr/topology','/vbm/protected-items'])assert.equal(isProtectedDataPath(path),false);
+});
+test('an empty global collection is checked against backup membership, including a genuine empty estate',async()=>{
+ const empty={data:[],pagination:{total:0}},members='/api/v1/backups/'+id(2)+'/objects';
+ const source=(headers,membersResult)=>reader({'/api/v1/backupObjects':()=>empty,
+   '/api/v1/backups':()=>({data:headers,pagination:{total:headers.length}}),[members]:()=>membersResult});
+ const found=await loadProtectedData(source([backup({objectsCount:1})],{data:[object({backupId:undefined})],pagination:{total:1}}),'VBR',false,now,false);
+ assert.equal(found.objectsComplete,true);assert.equal(found.data[0].backupId,id(2));assert.equal(found.data[0].restorePointsCount,5);
+ const inconsistent=await loadProtectedData(source([backup({objectsCount:1})],empty),'VBR',false,now,false);
+ assert.equal(inconsistent.objectsComplete,false);
+ const zero=await loadProtectedData(source([],empty),'VBR',false,now,false);
+ assert.equal(zero.objectsComplete,true);assert.deepEqual(zero.data,[]);
+});
+test('a conflicting empty refresh only retains fresh same-source inventory and exposes its original timestamp',async()=>{
+ let time=now.getTime();const cache=new ProtectedDataCache(()=>time,20,defaultInterval);
+ const base=snap({fetchedAt:now.toISOString(),warnings:[]}),uncertain={...base,data:[],objectsComplete:false};
+ const get=(key,data,force)=>cache.read(key,async()=>data,async value=>value,{recovery:false,force});
+ await get('A',base,false);time+=100;
+ const previous=await get('A',uncertain,true);
+ assert.equal(previous.data.length,1);assert.equal(previous.objectsComplete,false);assert.equal(previous.previousInventoryAt,base.fetchedAt);
+ assert.equal((await get('B',uncertain,false)).data.length,0);
+ assert.equal((await get('A',{...uncertain,objectsComplete:true},true)).data.length,0);
+ await get('A',base,true);time+=defaultInterval()+1;
+ assert.equal(cache.peek('A'),undefined);assert.equal((await get('A',uncertain,false)).data.length,0);
 });
 test('configured-source cache survives token renewal while credentials and legacy sessions remain isolated',()=>{
  const source={id:'configured',username:'account-a',password:'test-secret'},origin='https://vbr.invalid/';
@@ -66,13 +252,13 @@ test('recovery enrichment reads only recovery times and retains inventory/file a
 });
 test('warm grid and HexMap reads reuse one snapshot and one recovery enrichment',async()=>{
  let clock=now.getTime(),loads=0,times=0;
- const cache=new ProtectedDataCache(()=>clock),load=async()=>{loads++;return {...snap(),fetchedAt:now.toISOString(),recoveryTimesRequested:false}},enrich=async base=>{times++;return {...base,recoveryTimesRequested:true,latest:{ready:{state:'empty',creationTime:null}}}};
+ const cache=new ProtectedDataCache(()=>clock,20,defaultInterval),load=async()=>{loads++;return {...snap(),fetchedAt:now.toISOString(),recoveryTimesRequested:false}},enrich=async base=>{times++;return {...base,recoveryTimesRequested:true,latest:{ready:{state:'empty',creationTime:null}}}};
  const first=await cache.read('source/account-a',load,enrich,{recovery:false});
  const map=await cache.read('source/account-a',load,enrich,{recovery:true});
  assert.equal(loads,1);assert.equal(times,1);assert.notEqual(first,map);
  for(let n=0;n<4;n++)assert.equal(await cache.read('source/account-a',load,enrich,{recovery:!!(n%2)}),map);
  assert.equal(loads,1);assert.equal(times,1);
- clock+=PROTECTED_DATA_TTL;
+ clock+=defaultInterval();
  await cache.read('source/account-a',load,enrich,{recovery:true});assert.equal(loads,2);assert.equal(times,2);
 });
 test('cache isolates authenticated scopes, deduplicates requests and force-refreshes both layers',async()=>{
@@ -82,6 +268,18 @@ test('cache isolates authenticated scopes, deduplicates requests and force-refre
  release();assert.equal(await first,await second);assert.equal(loads,1);assert.equal(times,1);
  const other=cache.read('source/user-b',load,enrich,{recovery:false});release();await other;assert.equal(loads,2);
  const force=cache.read('source/user-a',load,enrich,{recovery:true,force:true});release();await force;assert.equal(loads,3);assert.equal(times,2);
+});
+
+test('changing freshness reuses the same Protected Data inventory until its recalculated expiry',async()=>{
+ let clock=now.getTime(),minutes=60,loads=0;
+ const cache=new ProtectedDataCache(()=>clock,20,()=>minutes*60_000);
+ const get=()=>cache.read('scope',async()=>{loads++;return snap()},async value=>value,{recovery:false});
+ const original=await get();
+ clock+=40*60_000;minutes=90;
+ assert.equal((await get()).cacheExpiresAt,new Date(now.getTime()+90*60_000).toISOString());
+ assert.equal(cache.peek('scope').data,original.data);assert.equal(loads,1);
+ minutes=30;assert.equal(cache.peek('scope'),undefined);
+ assert.equal((await get()).cacheExpiresAt,new Date(clock+30*60_000).toISOString());assert.equal(loads,2);
 });
 test('failed cache loads and recovery reads can retry without poisoning inventory',async()=>{
  const cache=new ProtectedDataCache(),load=async()=>({...snap(),recoveryTimesRequested:false}),enrich=async base=>({...base,recoveryTimesRequested:true});

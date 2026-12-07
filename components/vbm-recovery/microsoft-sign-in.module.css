@@ -1,4 +1,4 @@
-/* Open Backup UI v1.3.0 */
+/* Open Backup UI v1.4.0 */
 .flow{margin-top:16px;min-width:0}
 .steps{display:flex;list-style:none;gap:12px;padding:0 0 12px;margin:0 0 12px;border-bottom:1px solid var(--border)}
 .steps li{display:flex;align-items:center;gap:6px;flex:1;font-size:.72rem;color:var(--muted-foreground)}

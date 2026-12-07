@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 // Use the existing TypeScript compiler with Node's test runner; no extra runner.
 const fs = require('node:fs')
 const ts = require('typescript')

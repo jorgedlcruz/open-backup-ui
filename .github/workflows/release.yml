@@ -1,4 +1,4 @@
-# Open Backup UI v1.3.0
+# Open Backup UI v1.4.0
 name: Release
 
 on:
@@ -26,6 +26,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify release version and Claude Desktop download
+        shell: bash
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          node --test tests/mcp-desktop-bridge.test.cjs
+
       - name: Build
         run: |
           npm run version:files -- --check
@@ -43,6 +49,12 @@ jobs:
 
       - name: Package source zip and checksum
         run: npm run package:source
+
+      - name: Package Claude Desktop extension and checksum
+        shell: bash
+        run: |
+          cp public/mcp/open-backup-ui.mcpb artifacts/open-backup-ui.mcpb
+          (cd artifacts && sha256sum open-backup-ui.mcpb > open-backup-ui.mcpb.sha256)
 
       - name: Package standalone zip
         shell: bash
@@ -66,6 +78,7 @@ jobs:
           # Optional managed HTTPS launcher (Node built-ins; OpenSSL is installed by the operator).
           mkdir -p "$OUTDIR/scripts" "$OUTDIR/lib/server"
           cp scripts/https-server.cjs "$OUTDIR/scripts/"
+          cp scripts/mcp-authorize.cjs "$OUTDIR/scripts/"
           cp lib/server/tls-runtime.cjs "$OUTDIR/lib/server/"
 
           # The separate read-only kiosk listener is not a Next.js route and is not traced automatically.
@@ -90,5 +103,6 @@ jobs:
           files: |
             dist/*.zip
             dist/*.sha256
+            artifacts/open-backup-ui.mcpb
             artifacts/*.zip
             artifacts/*.sha256

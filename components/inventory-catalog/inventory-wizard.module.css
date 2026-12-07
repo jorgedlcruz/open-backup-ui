@@ -1,0 +1,49 @@
+/* Open Backup UI v1.4.0 */
+.page { container-type: inline-size; width: 100%; min-width: 0; box-sizing: border-box; }
+.inventoryLink { width: fit-content; text-decoration: none; }
+.inventoryLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.source { flex-wrap: wrap; }
+.source svg, .panelIcon { color: var(--primary); flex-shrink: 0; }
+.source span:last-child { margin-inline-start: 0; }
+.workspace {
+  display: grid;
+  grid-template-columns: clamp(10rem, 15%, 13.125rem) minmax(0, 1fr) clamp(13rem, 22%, 18.75rem);
+  gap: clamp(1rem, 2%, 1.75rem);
+  align-items: start;
+}
+.rail { position: sticky; top: 5.5rem; min-width: 0; }
+.rail ol { display: grid; gap: .3rem; list-style: none; margin: 0; padding: 0; }
+.rail .step { width: 100%; flex-direction: row; text-align: start; }
+.step:disabled { cursor: default; }
+.step:not(:disabled):hover { background: var(--muted); }
+.step:focus-visible, .inventoryLink:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.step strong, .step small { overflow-wrap: anywhere; }
+.step small { display: block; line-height: 1.45; }
+.content { min-width: 0; scroll-margin-top: 5.25rem; }
+.content:focus { outline: none; }
+.page .summary { min-width: 0; grid-column: auto; }
+.summary dl div { min-width: 0; }
+.footer { gap: .65rem; flex-wrap: wrap; }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+@container (max-width: 58rem) {
+  .workspace { grid-template-columns: 9rem minmax(0, 1fr); }
+  .page .summary { grid-column: 2; position: static; }
+  .summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+}
+@container (max-width: 41rem) {
+  .workspace { display: flex; flex-direction: column; gap: 1rem; }
+  .rail, .content, .page .summary { width: 100%; }
+  .rail { position: static; }
+  .rail ol { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .rail .step { padding: .5rem; gap: .4rem; }
+  .step small { display: none; }
+  .page .summary { margin: 0; }
+}
+@container (max-width: 30rem) {
+  .rail .step:not([aria-current]) div { display: none; }
+  .rail .step { min-height: 2.75rem; }
+  .summary dl { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1150px) {
+  .page .summary h2, .page .summary p { display: block; }
+}

@@ -1,10 +1,9 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { builderDiagnostic } from '@/components/job-builder/diagnostics'
 import { nativeJobNames, supportedJob, type NativeJobType } from '@/lib/job-builder/native-job-types'
-import { applicationRequest } from '@/lib/api/application-request'
 import { FilterFields,GridColumnChoice,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
@@ -53,6 +52,7 @@ import { toast } from "sonner"
 
 interface BackupJobsTableProps {
   data: VeeamBackupJob[]
+  rev3: boolean
   loading?: boolean
   error?: string | null
   onRefresh?: () => void
@@ -63,17 +63,8 @@ function NativeJobLinks({types}:{types:NativeJobType[]}){
   return types.map(type=><DropdownMenuItem key={type} asChild><Link href={'/vbr/jobs/native?type='+type}>{t(nativeJobNames[type])}</Link></DropdownMenuItem>)
 }
 
-export function BackupJobsTable({ data, loading = false, error, onRefresh }: BackupJobsTableProps) {
+export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh }: BackupJobsTableProps) {
   const { t, formatNumber, formatDate } = useI18n()
-  const [rev3,setRev3]=React.useState(false)
-  React.useEffect(()=>{
-    const controller=new AbortController()
-    if(loading || error){setRev3(false);return}
-    applicationRequest<{revision:string}>('/api/vbr/job-builder/rev3?capabilities=true',{signal:controller.signal})
-      .then(value=>{if(!controller.signal.aborted)setRev3(value.revision==='1.3-rev3')})
-      .catch(()=>{if(!controller.signal.aborted)setRev3(false)})
-    return ()=>controller.abort()
-  },[loading,error])
   const [sorting, setSorting] = React.useState<SortingState>([{id:'lastRun',desc:true}])
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);

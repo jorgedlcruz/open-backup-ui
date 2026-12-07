@@ -1,11 +1,11 @@
-// Open Backup UI v1.3.0
-export const recoveryCatalogCacheMs = 30 * 60_000
+// Open Backup UI v1.4.0
+import { cacheRefreshMs } from '../server/cache-settings'
 export const isAuthorizationError = (error: unknown) => error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403)
 export const isAbortedRead = (error: unknown) => error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
 
 /** In-flight requests are awaited by their owner; this cache never starts detached refreshes. */
 export function scopedRecoveryCache<T extends { complete: boolean }>(limit: number, fallback?: (value: T) => T) {
-  const entries = new Map<string, { expires: number; pending?: Promise<T>; value?: T }>()
+  const entries = new Map<string, { observedAt: number; retryAt?: number; pending?: Promise<T>; value?: T }>()
   const get = (key: string, load: () => Promise<T>, refresh = false): Promise<T> => {
     const old = entries.get(key)
     // A background refresh replaces the snapshot atomically. Ordinary readers
@@ -17,18 +17,21 @@ export function scopedRecoveryCache<T extends { complete: boolean }>(limit: numb
       if (isAbortedRead(error)) return get(key, load, true)
       throw error
     })
-    if (old?.value && !refresh && old.expires > Date.now()) return Promise.resolve(old.value)
-    const entry = old || { expires: 0 }
+    if (old?.value && !refresh && (old.retryAt ?? old.observedAt + cacheRefreshMs()) > Date.now()) return Promise.resolve(old.value)
+    const entry = old || { observedAt: 0 }
     const promise = load().then(value => {
       // A verified partial inventory keeps its visible notice but must not fan
       // out to VBR again on every calendar click. Manual refresh can retry it.
-      entry.value = value; entry.expires = Date.now() + recoveryCatalogCacheMs
+      entry.value = value
+      entry.observedAt = Date.now()
+      entry.retryAt = undefined
       return value
     }, error => {
       if (isAbortedRead(error)) throw error
       if (!isAuthorizationError(error) && fallback && old?.value) {
         const stale = fallback(old.value)
-        entry.value = stale; entry.expires = Date.now() + 25_000
+        entry.value = stale
+        entry.retryAt = Date.now() + 25_000
         return stale
       }
       if (entries.get(key) === entry) entries.delete(key)

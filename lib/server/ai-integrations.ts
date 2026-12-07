@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { settingsStore } from './settings-store'

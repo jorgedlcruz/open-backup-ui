@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { createHash, randomUUID } from 'crypto'
 import { RecoveryError, type RecoveryContext, type RecoveryPage, type RequestReceipt } from './model'
 

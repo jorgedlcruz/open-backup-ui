@@ -1,10 +1,9 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop:true },
 }).outputText, filename)
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -70,4 +69,60 @@ test('every shipped language has the complete English catalog and preserves inte
       assert.deepEqual(placeholders(catalog[key]), placeholders(key), `${code}: ${key} placeholders`)
     }
   }
+})
+
+test('the active-locale boot dictionary preserves every translation and interpolation, including English overrides',async()=>{
+  const {loadLocaleMessages}=require('../lib/i18n/catalogs.ts')
+  for(const {code} of LOCALES) {
+    const original=require('../lib/i18n/messages/'+code+'.json')
+    const boot=await loadLocaleMessages(code)
+    assert.deepEqual(boot,Object.fromEntries(Object.entries(original).filter(([source,text])=>source!==text)),code)
+    for(const key of Object.keys(original)) assert.equal(translate(boot,key,{count:12}),translate(original,key,{count:12}),code + ' ' + key)
+  }
+})
+
+test('locale formatters reuse equivalent options and keep Intl defaults, time zones and option validation',t=>{
+  const {createLocaleFormatters}=require('../lib/i18n/formatters.ts')
+  const NativeDate=Intl.DateTimeFormat, NativeNumber=Intl.NumberFormat
+  let dates=0,numbers=0
+  t.mock.method(Intl,'DateTimeFormat',class extends NativeDate {constructor(...args){super(...args);dates++}})
+  t.mock.method(Intl,'NumberFormat',class extends NativeNumber {constructor(...args){super(...args);numbers++}})
+  const english=createLocaleFormatters('en'), instant='2026-11-28T07:00:00Z'
+  const expected=new NativeDate('en',{timeZone:'America/Los_Angeles',dateStyle:'full'}).format(new Date(instant))
+  for(let i=0;i<270;i++) {
+    assert.equal(english.formatDate(instant,i%2?{timeZone:'America/Los_Angeles',dateStyle:'full'}:{dateStyle:'full',timeZone:'America/Los_Angeles'}),expected)
+    assert.equal(english.formatNumber(12345.5,i%2 ? {} : undefined),'12,345.5')
+  }
+  assert.deepEqual([dates,numbers],[1,1],'540 formats need two constructors')
+  for(const options of [{timeZone:'UTC',dateStyle:'full'}, {}, {hour:'numeric',hour12:false,timeZone:'Asia/Tokyo'}]) {
+    assert.equal(english.formatDate(instant,options),new NativeDate('en',options).format(new Date(instant)))
+  }
+  const de=createLocaleFormatters('de')
+  const currency={style:'currency',currency:'EUR'}
+  assert.equal(de.formatNumber(1200,currency),new NativeNumber('de',currency).format(1200))
+  currency.currency='USD'
+  assert.equal(de.formatNumber(1200,currency),new NativeNumber('de',currency).format(1200))
+  assert.equal(de.formatNumber(1200,Object.create(currency)),new NativeNumber('de',currency).format(1200))
+  let digits=1
+  const options={get minimumFractionDigits(){return digits}}
+  assert.equal(de.formatNumber(7,options),'7,0')
+  digits=2
+  assert.equal(de.formatNumber(7,options),'7,00')
+  assert.throws(()=>english.formatDate(instant,{timeZone:'Invalid'}),RangeError)
+  assert.throws(()=>english.formatNumber(1,{style:'currency'}),TypeError)
+})
+
+test('locale formatter caches retain at most the 40 most recently used options',t=>{
+  const {createLocaleFormatters}=require('../lib/i18n/formatters.ts'), Native=Intl.NumberFormat
+  let constructed=0
+  t.mock.method(Intl,'NumberFormat',class extends Native{constructor(...args){super(...args);constructed++}})
+  const {formatNumber}=createLocaleFormatters('en')
+  const options=n=>({style:'currency',currency:'A'+String.fromCharCode(65+Math.floor(n/26),65+n%26)})
+  for(let n=0;n<40;n++) formatNumber(n,options(n))
+  formatNumber(0,options(0))
+  formatNumber(40,options(40))
+  formatNumber(0,options(0))
+  assert.equal(constructed,41)
+  formatNumber(1,options(1))
+  assert.equal(constructed,42)
 })

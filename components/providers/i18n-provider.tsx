@@ -1,13 +1,15 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { catalogs } from '@/lib/i18n/catalogs'
-import { detectLocale, LOCALE_COOKIE, normalizePreference, translate, type Locale, type LocalePreference, type MessageValues } from '@/lib/i18n/model'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { englishMessages, loadLocaleMessages } from '@/lib/i18n/catalogs'
+import { createLocaleFormatters } from '@/lib/i18n/formatters'
+import { detectLocale, LOCALE_COOKIE, normalizePreference, translate, type Locale, type LocalePreference, type Messages, type MessageValues } from '@/lib/i18n/model'
 
 type I18nContextValue = {
   locale: Locale
   preference: LocalePreference
+  languageLoadError: boolean
   setLocale: (preference: LocalePreference) => void
   t: (source: string, values?: MessageValues) => string
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string
@@ -15,24 +17,42 @@ type I18nContextValue = {
 }
 
 const defaultValue: I18nContextValue = {
-  locale: 'en', preference: 'auto', setLocale: () => {},
-  t: (source, values) => translate(catalogs.en, source, values),
-  formatNumber: (value, options) => new Intl.NumberFormat('en', options).format(value),
-  formatDate: (value, options) => new Intl.DateTimeFormat('en', options).format(new Date(value)),
+  locale: 'en', preference: 'auto', languageLoadError:false, setLocale: () => {},
+  t: (source, values) => translate(englishMessages, source, values),
+  ...createLocaleFormatters('en'),
 }
 const I18nContext = createContext<I18nContextValue>(defaultValue)
 
-export function I18nProvider({ children, initialLocale = 'en', initialPreference = 'auto' }: { children: ReactNode; initialLocale?: Locale; initialPreference?: LocalePreference }) {
-  const [locale, setResolvedLocale] = useState<Locale>(initialLocale)
+export function I18nProvider({ children, initialLocale = 'en', initialPreference = 'auto', initialMessages = englishMessages }: {
+  children: ReactNode; initialLocale?: Locale; initialPreference?: LocalePreference; initialMessages?: Messages
+}) {
+  const [{locale,messages}, setLanguage] = useState({locale:initialLocale,messages:initialMessages})
   const [preference, setPreference] = useState<LocalePreference>(initialPreference)
+  const [languageLoadError,setLanguageLoadError] = useState(false)
+  const sequence = useRef(0)
+  const requested = useRef(initialPreference)
+
+  const apply = useCallback((next:LocalePreference) => {
+    const turn = ++sequence.current
+    requested.current = next
+    setPreference(next)
+    setLanguageLoadError(false)
+    const target = next === 'auto' ? detectLocale(navigator.languages) : next
+    if (target === initialLocale || target === 'en') {
+      setLanguage({locale:target, messages:target === initialLocale ? initialMessages : englishMessages})
+      return
+    }
+    loadLocaleMessages(target).then(messages => {
+      if (turn === sequence.current) setLanguage({locale:target,messages})
+    }).catch(() => { if (turn === sequence.current) setLanguageLoadError(true) })
+  },[initialLocale,initialMessages])
 
   const setLocale = useCallback((selection: LocalePreference) => {
     const next = normalizePreference(selection)
-    setPreference(next)
-    setResolvedLocale(next === 'auto' ? detectLocale(navigator.languages) : next)
     document.cookie = `${LOCALE_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`
     try { localStorage.setItem(LOCALE_COOKIE, next) } catch { /* Cookies still persist when local storage is unavailable. */ }
-  }, [])
+    apply(next)
+  }, [apply])
 
   useEffect(() => {
     document.documentElement.lang = locale
@@ -41,24 +61,22 @@ export function I18nProvider({ children, initialLocale = 'en', initialPreference
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== LOCALE_COOKIE) return
-      const next = normalizePreference(event.newValue)
-      setPreference(next)
-      setResolvedLocale(next === 'auto' ? detectLocale(navigator.languages) : next)
+      apply(normalizePreference(event.newValue))
     }
     const onLanguageChange = () => {
-      if (preference === 'auto') setResolvedLocale(detectLocale(navigator.languages))
+      if (requested.current === 'auto') apply('auto')
     }
     window.addEventListener('storage', onStorage)
     window.addEventListener('languagechange', onLanguageChange)
     return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('languagechange', onLanguageChange) }
-  }, [preference])
+  }, [apply])
 
+  const formatters = useMemo(() => createLocaleFormatters(locale),[locale])
   const value = useMemo<I18nContextValue>(() => ({
-    locale, preference, setLocale,
-    t: (source, values) => translate(catalogs[locale], source, values),
-    formatNumber: (number, options) => new Intl.NumberFormat(locale, options).format(number),
-    formatDate: (date, options) => new Intl.DateTimeFormat(locale, options).format(new Date(date)),
-  }), [locale, preference, setLocale])
+    locale, preference, languageLoadError, setLocale,
+    t: (source, values) => translate(messages, source, values),
+    ...formatters,
+  }), [locale, preference, languageLoadError, setLocale, messages, formatters])
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
 }

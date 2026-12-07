@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs'), ts = require('typescript')
@@ -8,9 +7,26 @@ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
 }).outputText,file)
 const {detectVbrRevision,sourceRevision,UnsupportedVbrRevision} = require('../lib/vbr/revision.ts')
 const {fetchVbrCompatible} = require('../lib/vbr/compatible-fetch.ts')
+const {minimumVbrRevision,supportsVbrRevision} = require('../lib/vbr/view-requirements.ts')
 const builds = ['13.0.0.4967','13.0.1.180','13.1.0.411','13.2.0.2411']
 const info = buildVersion => ({buildVersion,vbrId:'96e536d4-c850-4346-91b7-892d4399922c',name:'fixture'})
 const rejected = () => Response.json({errorCode:'NotImplemented',message:'Unsupported RESTAPI version.'},{status:501})
+test('whole-view gates cover new deep links and retain the earlier mixed inventory and job views',()=>{
+  for(const path of ['/vbr/jobs/cloud-policies','/vbr/jobs/cloud-policies/schedule-based/123','/vbr/jobs/cloud-policies/new',
+    '/vbr/jobs/native','/vbr/inventory/providers/aws/setup','/vbr/inventory/active-directory/add','/vbr/inventory/register/openstack']) {
+    const minimum = minimumVbrRevision(path)
+    assert.equal(minimum,'1.3-rev3',path)
+    assert.equal(supportsVbrRevision('1.3-rev2',minimum),false)
+    assert.equal(supportsVbrRevision('1.3-rev3',minimum),true)
+  }
+  assert.equal(minimumVbrRevision('/settings/identity/users'),'1.3-rev1')
+  assert.equal(supportsVbrRevision('1.3-rev2',minimumVbrRevision('/settings/identity/roles')),true)
+  assert.equal(minimumVbrRevision('/vbr/inventory/register/unstructured'),'1.3-rev1')
+  for(const path of ['/vbr/jobs/create','/vbr/jobs','/vbr/jobs/cloud-policies-archive','/vbr/inventory','/vbr/inventory/platforms/proxmox','/vbr/inventory/register/vmware',
+    '/vbr/protected-data','/vbr/security-compliance','/vbr/lens/deployment-insights','/settings/data-sources']) {
+    assert.equal(minimumVbrRevision(path),undefined,path)
+  }
+})
 for (const [maximum,build] of builds.entries()) {
   test('negotiates the highest implemented revision for '+build,async()=>{
     const wanted='1.3-rev'+maximum

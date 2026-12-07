@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import {useMemo,useState} from 'react'
 import Link from 'next/link'
 import {Activity,ArrowDown,ArrowUp,ArrowUpDown,CheckCheck,ChevronLeft,ChevronRight,Clock3,Database,Files,FolderOpen,HardDrive,
@@ -12,7 +12,7 @@ import {FilterFields} from '@/components/operations/filter-fields'
 import {FilterFacet,FilterSelect} from '@/components/operations/filter-facet'
 import {Button} from '@/components/ui/button'
 import {DataLoading} from '@/components/ui/data-loading'
-import {investigationLabel} from '@/lib/investigation/presentation'
+import {recoveryCenterLabel} from '@/lib/recovery-center/presentation'
 import {defaultGridFilters,quickFilters,quickLabels,recoveryRows,selectRecoveryRows,type RecoveryGridFilters,type RecoverySort} from '@/lib/recovery-center/model'
 import {RecoveryLauncherButton} from './recovery-launcher'
 import {useRecoveryFeed} from './use-recovery-feed'
@@ -21,12 +21,6 @@ import ops from '@/components/operations/operations.module.css'
 import css from './recovery-center.module.css'
 
 const icons={all:Layers3,active:Activity,pending:Clock3,ready:FolderOpen,attention:TriangleAlert,completed:CheckCheck}
-const labels:Record<string,string>={InstantRecovery:'Instant VM Recovery',RestoreVm:'Entire VM restore',FileLevelRestore:'Guest file restore',
-  BrowseActiveDirectory:'Microsoft Active Directory',BrowseSql:'Microsoft SQL Server','Waiting for Explorer':'Waiting for Explorer',
-  'Checking with VBR':'Checking with VBR','Browse session unconfirmed':'Browse session unconfirmed',
-  LinuxFileLevelRestore:'Guest file restore · Linux',ApplicationLevelRestore:'Application item restore',PublishBackupContentViaMount:'Published disks',
-  FirstClassDiskInstantRestore:'First Class Disk Recovery',CloudDirectorVmRestore:'Cloud Director VM restore',QuickMigration:'Quick Migration',
-  Queued:'Queued',Submitting:'Submitting',Accepted:'Accepted','Not started':'Not started','Outcome unknown':'Outcome unknown',Mounted:'Mounted'}
 const headers:Record<RecoverySort,string>={name:'Workload',type:'Recovery type',state:'Status',platform:'Platform',started:'Started',progress:'Progress'}
 const columns:RecoverySort[]=['name','type','state','platform','started','progress']
 const mountLabels:Record<string,string>={vSphere:'VMware vSphere',hyperV:'Microsoft Hyper-V',fcd:'First Class Disk Recovery',flr:'Guest file restore',publish:'Published disks'}
@@ -38,13 +32,13 @@ function typeIcon(type:string) {
   if(/Disk|Publish/.test(type))return HardDrive
   return Server
 }
-export function RecoveryCenterWorkspace({initialSearch=''}:{initialSearch?:string}) {
+export function RecoveryCenterWorkspace({initialSearch='',refreshMs}:{initialSearch?:string;refreshMs:number}) {
   const {t,locale,formatNumber,formatDate}=useI18n(),{diagnostic}=useRecoveryPresentation()
   const [revision,setRevision]=useState(0),{feed,busy,error,receipts}=useRecoveryFeed(revision)
-  const catalog=useRecoveryCatalog(feed?.sourceKey)
+  const catalog=useRecoveryCatalog(refreshMs,feed?.sourceKey)
   const [filters,setFilters]=useState({...defaultGridFilters,search:initialSearch}),[sort,setSort]=useState<RecoverySort>('started'),[ascending,setAscending]=useState(false),[offset,setOffset]=useState(0)
   const rows=useMemo(()=>feed?recoveryRows(feed.sourceKey,feed.history,feed.mounts,feed.batches,receipts,feed.explorerRequests):[],[feed,receipts])
-  const label=(raw:string)=>labels[raw]?t(labels[raw]):investigationLabel(t,raw).replace(/([a-z])([A-Z])/g,'$1 $2')
+  const label=(raw:string)=>recoveryCenterLabel(t,raw)
   const matches=selectRecoveryRows(rows,filters,sort,ascending,locale,label)
   const current=Math.min(offset,Math.max(0,Math.floor((matches.length-1)/limit)*limit)),visible=matches.slice(current,current+limit)
   const counts={all:rows.length,active:0,pending:0,ready:0,attention:0,completed:0}

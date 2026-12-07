@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), ts = require('typescript'), vm = require('node:vm'), assert = require('node:assert/strict'), { test } = require('node:test')
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (mod, file) => mod._compile(compile(file), file)
@@ -246,27 +245,69 @@ test('unavailable and partial sources preserve evidence flags; malware never pro
   const data = d.toDataset('malware', { sourceName: 'Test', fetchedAt: '', warnings: [], events: collection([]), anomalies: [{ id: 'heuristic' }] })
   assert.equal(data.rows.length, 0)
 })
-function preferenceHarness(value) {
-  const exports = {}, saved = []
-  class Response { static json(body, init = {}) { return { body, status: init.status || 200, headers: init.headers, cookies: { set: (...args) => saved.push(args) } } } }
-  vm.runInNewContext(compile('app/api/settings/labs/route.ts'), { exports, require: name => ({ 'next/server': { NextResponse: Response }, 'next/headers': { cookies: async () => ({ get: () => ({ value }) }) }, '@/lib/labs/model': m, '@/lib/server/request-origin': require('../lib/server/request-origin.ts') }[name]) })
-  const request = (body, headers = {}) => ({ nextUrl: new URL('https://local/api/settings/labs'), headers: new Headers({ origin: 'https://local', ...headers }), text: async () => typeof body === 'string' ? body : JSON.stringify(body) })
-  return { exports, saved, request }
+function loadPage(file, dependencies) {
+  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText
+  const exports = {}
+  vm.runInNewContext(source, { exports, require: name => {
+    if (name === 'react/jsx-runtime') return require(name)
+    if (Object.hasOwn(dependencies, name)) return dependencies[name]
+    throw Error('Unexpected page dependency ' + name)
+  } })
+  return exports.default
 }
-test('Labs is opt-in and persists only a browser-scoped secure preference', async () => {
-  for (const value of [undefined, '', 'false', 'TRUE']) assert.equal((await preferenceHarness(value).exports.GET()).body.enabled, false)
-  const h = preferenceHarness('true'); assert.equal((await h.exports.GET()).body.enabled, true)
-  assert.equal((await h.exports.PUT(h.request({ enabled: false }))).status, 200)
-  const [name, value, options] = h.saved[0]; assert.equal(name, m.LABS_COOKIE); assert.equal(value, 'false'); assert.equal(options.httpOnly, true); assert.equal(options.secure, true); assert.equal(options.sameSite, 'lax')
+
+test('Pulse loads the configured platforms and preserves existing VBR canvases', async () => {
+  let sources = [{ type: 'vbr' }, { type: 'vb365' }]
+  const values = { veeam_source_id: 'vbr-one', veeam_vb365_source_id: 'm365-one' }
+  const jar = { get: name => name in values ? { value: values[name] } : undefined }
+  const page = loadPage('app/(app)/overview/kiosk-builder/page.tsx', {
+    'next/headers': { cookies: async () => jar },
+    'next/navigation': { redirect: path => { throw Error(path) } },
+    '@/lib/server/data-sources': { catalog: () => sources },
+    '@/lib/data-sources/model': require('../lib/data-sources/model.ts'),
+    '@/lib/i18n/server': {},
+    '@/components/labs/labs-canvas': { LabsCanvas: 'test-canvas' },
+  })
+  for (const legacy of [undefined, 'false', 'true']) {
+    if (legacy === undefined) delete values['open-backup-ui-labs']
+    else values['open-backup-ui-labs'] = legacy
+    const canvas = await page()
+    assert.equal(canvas.type, 'test-canvas')
+    assert.equal(canvas.props.sourceScope, 'vbr-one')
+    assert.equal(canvas.props.hasVbr, true)
+    assert.equal(canvas.props.hasVb365, true)
+  }
+  const previousKey = (await page()).key
+  values.veeam_vb365_source_id = 'm365-two'
+  const nextCanvas = await page()
+  assert.notEqual(nextCanvas.key, previousKey)
+  assert.equal(nextCanvas.props.sourceScope, 'vbr-one')
+  delete values.veeam_source_id
+  assert.equal((await page()).props.sourceScope, 'environment')
+  sources = [{ type: 'vbr' }]
+  assert.equal((await page()).props.hasVb365, false)
+  sources = [{ type: 'vb365' }]
+  const microsoft365 = await page()
+  assert.equal(microsoft365.props.hasVbr, false)
+  assert.equal(microsoft365.props.hasVb365, true)
+  assert.equal(microsoft365.props.sourceScope, 'vb365:m365-two')
+  delete values.veeam_vb365_source_id
+  assert.equal((await page()).props.sourceScope, 'vb365:unselected')
+  for (sources of [[], [{ type: 'one' }]]) await assert.rejects(page(), { message: '/settings/data-sources' })
 })
-test('Labs preference rejects cross-site writes, oversized payloads and malformed booleans', async () => {
-  for (const body of [null, [], {}, { enabled: 'true' }, { enabled: true, extra: 1 }, 'x'.repeat(1001)]) { const h = preferenceHarness(); assert.equal((await h.exports.PUT(h.request(body))).status, 400); assert.equal(h.saved.length, 0) }
-  for (const headers of [{ origin: 'https://other.test' }, { 'sec-fetch-site': 'cross-site' }]) { const h = preferenceHarness(); assert.equal((await h.exports.PUT(h.request({ enabled: true }, headers))).status, 403); assert.equal(h.saved.length, 0) }
-})
-test('Labs settings accept the actual host behind HTTPS termination and reject unrelated origins', async () => {
-  const h = preferenceHarness(), request = h.request({ enabled: true }, { host: 'backup.example:3443', origin: 'https://backup.example:3443', 'x-forwarded-proto': 'https' })
-  request.nextUrl = new URL('http://localhost:3000/api/settings/labs')
-  assert.equal((await h.exports.PUT(request)).status, 200); assert.equal(h.saved[0][2].secure, true)
-  const other = h.request({ enabled: true }, { host: 'backup.example', origin: 'https://other.example', 'x-forwarded-host': 'other.example', 'x-forwarded-proto': 'https' })
-  assert.equal((await h.exports.PUT(other)).status, 403)
+
+test('existing editor and Labs settings bookmarks lead directly to the Pulse builder', async () => {
+  const redirect = path => { throw Error(path) }
+  for (const file of ['app/(app)/labs/page.tsx', 'app/(app)/vbr/kiosk-builder/page.tsx']) {
+    const legacy = loadPage(file, { 'next/navigation': { permanentRedirect: redirect } })
+    assert.throws(() => legacy(), { message: '/overview/kiosk-builder' })
+  }
+  const settings = loadPage('app/(app)/settings/page.tsx', {
+    'next/navigation': { redirect },
+    '@/components/settings/settings-console': { SettingsConsole: 'settings-console' },
+  })
+  await assert.rejects(settings({ searchParams: Promise.resolve({ tab: 'labs' }) }), { message: '/overview/kiosk-builder' })
+  assert.equal((await settings({ searchParams: Promise.resolve({ tab: 'https' }) })).type, 'settings-console')
 })

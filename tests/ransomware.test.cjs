@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs')
 const ts = require('typescript')
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
@@ -134,6 +133,21 @@ test('loader uses documented endpoints, revision and task-session membership',as
   assert.ok(calls.some(call=>call.path.includes('/taskSessions?')))
   assert.ok(calls.filter(call=>call.path!='/api/v1/serverInfo').every(call=>call.revision==='1.3-rev2'))
   assert.equal(result.fetchedAt,now.toISOString())
+})
+
+test('older VBR releases still show malware events and tasks without requesting unsupported settings', async () => {
+  const current = reader()
+  const raw = (path, revision) => {
+    if (path === '/api/v1/serverInfo') return {buildVersion: '13.0.0.4967'}
+    assert.notEqual(path, '/api/v1/malwareDetection/settings/general')
+    return current(path, revision)
+  }
+  const result = await loadRansomware(raw, 'source', now)
+  assert.equal(result.settingsRequireUpgrade, true)
+  assert.equal(result.settings, null)
+  assert.equal(result.events.data.length, 1)
+  assert.equal(result.metadata.scannedTasks, 1)
+  assert.deepEqual(result.warnings, [])
 })
 
 test('native event pagination keeps all fields and counts across short pages with totals',async()=>{

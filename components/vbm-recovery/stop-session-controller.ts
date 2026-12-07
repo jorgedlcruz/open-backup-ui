@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 export type StopPhase = 'idle' | 'submitting' | 'waiting' | 'unconfirmed' | 'failed' | 'stopped'
 export type StopSnapshot = { phase: StopPhase; checking: boolean; requestedAt?: number; pollUntil?: number; error?: string }
 type SessionState = { id: string; state: string }

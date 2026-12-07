@@ -1,10 +1,10 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Plus, X } from 'lucide-react'
 import { fieldsFor } from '@/lib/labs/data'
-import { filterRows, isCachedSource, metricOperation, palettes, sources, views, type Dataset, type Filter, type Widget } from '@/lib/labs/model'
+import { filterRows, isCachedSource, isM365Source, metricOperation, palettes, sources, views, type Dataset, type Filter, type Widget } from '@/lib/labs/model'
 import { chartModel, recommendedViews } from '@/lib/labs/chart'
 import { defaultColumns } from '@/lib/labs/catalog'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -53,7 +53,7 @@ export function WidgetInspector({ widget: w, data, locked, onChange, onClose }: 
         <p className={styles.hint}>{t('Uses the existing source cache. Screen refresh reads the latest cache; it does not force a new forecast collection.')}</p>
       </div>}
       {tab === 'data' && <>
-        <div className={styles.sourceStamp}><span className={styles.sourceBadge}><SourceIcon source={w.source} size={24} /></span><div><strong>{t(sources.find(s => s.id === w.source)!.name)}</strong><small>{data && !(data instanceof Error) ? data.sourceName : t('Connected VBR source')}</small></div></div>
+        <div className={styles.sourceStamp}><span className={styles.sourceBadge}><SourceIcon source={w.source} size={24} /></span><div><strong>{t(sources.find(s => s.id === w.source)!.name)}</strong><small>{data && !(data instanceof Error) ? data.sourceName : t(isM365Source(w.source) ? 'Microsoft 365' : 'Connected VBR source')}</small></div></div>
         {['history', 'overview'].includes(w.source) && select('History window', 'range', [{ value: '24h', label: 'Last 24 hours' }, { value: '7d', label: 'Last 7 days' }, { value: '30d', label: 'Last 30 days' }])}
         {w.source === 'licenses' && <p className={styles.hint}>{t('Use percentages to compare entitlement types. Filter by entitlement unit before combining license quantities.')}</p>}
         {w.source === 'proxies' && <p className={styles.hint}>{t('Task limits are configured concurrency limits, not measured active tasks.')}</p>}

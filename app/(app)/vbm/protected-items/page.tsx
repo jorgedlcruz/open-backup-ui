@@ -1,3 +1,5 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { ProtectedConsole } from '@/components/vbm-protected/protected-console'
-export default async function Page({searchParams}:{searchParams:Promise<{organizationId?:string;organization?:string}>}) {const params=await searchParams;const organizationId=typeof params.organizationId==='string' ? params.organizationId:'',legacyOrganization=typeof params.organization==='string' ? params.organization:'';return <ProtectedConsole key={`${organizationId}:${legacyOrganization}`} organizationId={organizationId} legacyOrganization={legacyOrganization}/>}
+export default function Page() {
+  return <ProtectedConsole/>
+}

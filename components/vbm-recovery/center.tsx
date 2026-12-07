@@ -1,6 +1,7 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCacheInterval } from '@/lib/cache/use-cache-interval'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Activity, ArrowRight, CheckCheck, ChevronDown, FileText, FolderOpen, Layers3, Loader2, RefreshCw, RotateCcw, Search, Server, TriangleAlert } from 'lucide-react'
@@ -12,7 +13,7 @@ import { useI18n } from '@/components/providers/i18n-provider'
 import { objectType } from '@/lib/vbm-protected/model'
 import type { RecoveryCandidates } from '@/lib/vbm-recovery/candidates'
 import { workloads, workloadSchema, type JsonRecord, type RecoverySession } from '@/lib/vbm-recovery/model'
-import { recoveryCategory, recoveryFilters, recoveryLabels, recoverySummary, recoveryEndTime, recoverySessionReference } from '@/lib/vbm-recovery/presentation'
+import { recoveryCategory, recoveryFilters, recoveryLabels, recoverySummary, recoveryEndTime, recoverySessionReference, recoverySessionHref as sessionHref } from '@/lib/vbm-recovery/presentation'
 import { recoveryGet } from './client'
 import { RecoveryPicker, recoveryGoals, type RecoveryEntry } from './picker'
 import { RecoveryEventLog } from './session-events'
@@ -24,9 +25,9 @@ import css from './center.module.css'
 
 const stateOf=recoveryCategory
 const summaryIcons={all:Layers3,active:Activity,attention:TriangleAlert,completed:CheckCheck}
-function sessionHref(session:RecoverySession) {return `/vbm/recovery-center/${encodeURIComponent(session.parentSessionId||session.id)}${session.parentSessionId?'#operations':''}`}
 
-export function Microsoft365RecoveryCenter() {
+export function Microsoft365RecoveryCenter({refreshMs}:{refreshMs:number}) {
+  const {intervalMs,readInterval}=useCacheInterval(refreshMs)
   const {t,formatDate,formatNumber}=useI18n(),params=useSearchParams()
   const [sessions,setSessions]=useState<RecoverySession[]>([]),[sourceName,setSourceName]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('')
   const [hasMore,setHasMore]=useState(false),[nextOffset,setNextOffset]=useState(0),[loadingMore,setLoadingMore]=useState(false)
@@ -36,7 +37,7 @@ export function Microsoft365RecoveryCenter() {
   const [inventory,setInventory]=useState<RecoveryCandidates>(),[inventoryLoading,setInventoryLoading]=useState(false),[inventoryError,setInventoryError]=useState('')
   const inventoryRef=useRef<RecoveryCandidates|undefined>(undefined),inventoryRequest=useRef<Promise<void>|null>(null),sourceRef=useRef(''),openedEntry=useRef(''),forceCandidatesRefresh=useRef(false)
   const loadInventory=useCallback(()=>{
-    if((inventoryRef.current&&Date.now()-Date.parse(inventoryRef.current.fetchedAt)<30*60*1000)||inventoryRequest.current)return
+    if((inventoryRef.current&&Date.now()-Date.parse(inventoryRef.current.fetchedAt)<intervalMs)||inventoryRequest.current)return
     setInventoryLoading(true);setInventoryError('')
     inventoryRequest.current=(async()=>{try {
       const force=forceCandidatesRefresh.current;forceCandidatesRefresh.current=false
@@ -44,12 +45,20 @@ export function Microsoft365RecoveryCenter() {
       if(!response.ok)throw new Error(data.error||'Protected objects could not be loaded.')
       inventoryRef.current=data;setInventory(data)
     }catch(e){setInventoryError((e as Error).message)}finally{setInventoryLoading(false);inventoryRequest.current=null}})()
-  },[])
+  },[intervalMs])
   useEffect(()=>{
     if(!inventory)return
-    const timer=setTimeout(()=>{inventoryRef.current=undefined;loadInventory()},Math.max(1000,30*60*1000-(Date.now()-Date.parse(inventory.fetchedAt))))
-    return()=>clearTimeout(timer)
-  },[inventory,loadInventory])
+    const controller=new AbortController()
+    const due=Date.parse(inventory.fetchedAt)+intervalMs
+    const refreshIfDue=async()=>{
+      if(document.hidden || Date.now()<due)return
+      const effective=await readInterval(controller.signal) ?? intervalMs
+      if(!controller.signal.aborted && effective===intervalMs)loadInventory()
+    }
+    const timer=setTimeout(refreshIfDue,Math.max(1000,due-Date.now()))
+    document.addEventListener('visibilitychange',refreshIfDue)
+    return()=>{controller.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',refreshIfDue)}
+  },[inventory,loadInventory,intervalMs,readInterval])
   const refreshRequest=useRef<{controller:AbortController;promise:Promise<void>}|undefined>(undefined)
   const refresh=useCallback(()=>{
     if(refreshRequest.current)return refreshRequest.current.promise

@@ -1,9 +1,18 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import type { Translator } from './presentation'
 
 /** Exact application-authored errors only; upstream diagnostics pass through unchanged. */
 export function vbrError(t: Translator, value: string): string {
   switch (value) {
+    case 'Invalid VMware connection settings.':
+    case 'This VMware server is already in VBR inventory.':
+    case 'VBR could not verify the VMware certificate. Review the server certificate again.':
+    case 'VBR could not authenticate to the VMware server. Check the selected account and its permissions.':
+    case 'VBR could not reach the VMware server. Check the address and port.':
+    case 'VBR could not retrieve the VMware certificate. Check the server address, port and credentials.':
+    case 'VBR returned an unreadable VMware certificate.':
+    case 'Review the VMware server certificate before registering.':
+      return t(value)
     case 'Select a valid VBR data source.': return t('Select a valid VBR data source.')
     case 'Connect a VBR data source to explore protection.': return t('Connect a VBR data source to explore protection.')
     case 'Your VBR session has expired. Reconnect your data source.': return t('Your VBR session has expired. Reconnect your data source.')

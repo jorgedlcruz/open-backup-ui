@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { normalizeVbrPlatform } from '../vbr/platform'
 import { z } from 'zod'
 import type { VbrReader } from '../server/vbr-read'
@@ -6,7 +6,7 @@ import { type LegacyReadRevision, revisionForBuild, validId, uuid, type Evidence
 import { TopologyRequestError } from '../topology/load'
 import { readOperationsCollection } from '../operations/load'
 import { fileSchema, summarizeFiles, type File } from '../repositories/model'
-import { objectSchema, backupSchema, backupKey, type Snapshot, type Latest, type Backup } from './model'
+import { objectSchema, backupSchema, backupKey, type Snapshot, type Latest, type Backup, type ObjectRecord } from './model'
 
 export async function loadProtectedData(raw:VbrReader,sourceName:string,includeTimes=false,now=new Date(),accounting=true):Promise<Snapshot> {
   const warnings:string[]=[]
@@ -16,13 +16,43 @@ export async function loadProtectedData(raw:VbrReader,sourceName:string,includeT
   const read=(path:string)=>raw(path,revision)
   async function optional<T>(label:string,work:Promise<Evidence<T>>):Promise<Evidence<T>> {
     try {const result=await work;if(!result.complete)warnings.push(`${label}: partial collection. Only loaded records are included.`);return result}
-    catch(e){if(e instanceof TopologyRequestError && e.status===401)throw e
+    catch(e){if(e instanceof TopologyRequestError && e.status===401 || e instanceof Error && (e.name==='AbortError' || e.name==='TimeoutError'))throw e
       const error=e instanceof TopologyRequestError && e.status===403 ? 'Read permission is unavailable.':'The expected data was not returned.'
       warnings.push(`${label} unavailable. ${error}`);return {data:[],available:false,complete:false,error}}
   }
+  const loadBackups=()=>optional('Backup inventory',readOperationsCollection(read,'/api/v1/backups',backupSchema))
+  const accountingBackups=accounting ? loadBackups() : undefined
+  async function protectedObjects():Promise<Evidence<ObjectRecord>> {
+    const collect=(path:string)=>readOperationsCollection(read,path,objectSchema,20000,backupKey)
+    const all=await collect('/api/v1/backupObjects')
+    if(all.data.length || !all.complete)return all
+    const byName=await optional('All-name object lookup',collect('/api/v1/backupObjects?orderColumn=Name&orderAsc=true&nameFilter=*'))
+    if(byName.data.length)return byName
+
+    // VBR can report zero global objects while individual backups still contain recoverable objects.
+    const parents=await (accountingBackups ?? loadBackups())
+    const candidates=parents.data.filter(parent=>parent.objectsCount!==0)
+    const objects=new Map<string,ObjectRecord>()
+    let complete=parents.complete && candidates.length<=50, index=0
+    const limit=Math.min(50,candidates.length)
+    await Promise.all(Array.from({length:Math.min(4,limit)},async()=>{
+      while(index<limit && objects.size<20000) {
+        const parent=candidates[index++]
+        const members=await optional('Backup objects',readOperationsCollection(read,`/api/v1/backups/${encodeURIComponent(parent.id)}/objects`,objectSchema,5000,backupKey))
+        if(!members.complete || members.data.length<(parent.objectsCount ?? 0))complete=false
+        for(const row of members.data) {
+          if(objects.size>=20000) {complete=false;break}
+          const scoped=row.backupId ? row : {...row,backupId:parent.id}
+          objects.set(backupKey(scoped),scoped)
+        }
+      }
+    }))
+    if(index<limit)complete=false
+    return {data:[...objects.values()],available:all.available,complete}
+  }
   const [objects,backups]=await Promise.all([
-    readOperationsCollection(read,'/api/v1/backupObjects',objectSchema,20000,backupKey),
-    accounting ? optional('Backup inventory',readOperationsCollection(read,'/api/v1/backups',backupSchema)):Promise.resolve<Evidence<Backup>>({data:[],available:false,complete:false}),
+    protectedObjects(),
+    accountingBackups ?? Promise.resolve<Evidence<Backup>>({data:[],available:false,complete:false}),
   ])
   if(!objects.complete)warnings.push('Protected-object inventory is partial. Counts describe loaded records only.')
   // Per-object backup IDs can differ from the parent backup used by restore points.

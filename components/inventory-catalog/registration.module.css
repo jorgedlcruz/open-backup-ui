@@ -1,0 +1,36 @@
+/* Open Backup UI v1.4.0 */
+.choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13.5rem),1fr));gap:.65rem;min-width:0}
+.choice {display:flex;align-items:center;gap:.7rem;min-width:0;min-height:4rem;padding:.8rem .95rem;border:1px solid var(--border);border-radius:.6rem;background:var(--background);cursor:pointer}
+.choice:hover {border-color:var(--muted-foreground)}
+.choice:has(input:checked) {background:color-mix(in srgb,var(--primary) 8%,var(--card));border-color:var(--primary)}
+.choice:has(input:focus-visible) {outline:2px solid var(--ring,var(--primary));outline-offset:2px}
+.choice svg {flex:none;color:var(--primary)}
+.choiceText {flex:1;min-width:0;display:grid;gap:.3rem;overflow-wrap:anywhere}
+.choiceText strong {font-size:.83rem;font-weight:600}
+.choiceText small {font-size:.75rem;line-height:1.5;color:var(--muted-foreground)}
+.choice input {width:1rem;height:1rem;accent-color:var(--primary);flex:none}
+.blocks {display:grid;gap:1rem;min-width:0}
+.fields {align-items:start}
+.fields label {margin:0}
+.addCredential {justify-self:start;margin-top:1.5rem}
+.credentialEditor {display:grid;gap:1rem;padding-top:1rem;margin-top:1rem;border-top:1px solid var(--border)}
+.credentialActions {display:flex;flex-wrap:wrap;gap:.45rem}
+@media(max-width:750px){.addCredential {margin-top:0}}
+.review {display:grid;gap:.6rem;min-width:0}
+.review div {display:grid;grid-template-columns:minmax(7rem,.8fr) minmax(0,1.25fr);gap:1rem;font-size:.84rem}
+.review dt {color:var(--muted-foreground)}
+.review dd {white-space:pre-wrap;overflow-wrap:anywhere;font-weight:550}
+.edit {display:flex;justify-content:flex-end;margin-top:.85rem}
+@media(max-width:640px){.fields {grid-template-columns:1fr}.review div{grid-template-columns:1fr;gap:.15rem}}
+
+
+.reviewSections {display:grid;gap:1rem}
+.reviewGroup {border-top:1px solid var(--border);padding-top:.8rem}
+.reviewGroup h3 {margin:0 0 .5rem;font-size:.83rem;font-weight:650}
+.thumbprint {font-size:.8rem;overflow-wrap:anywhere}
+.certNote {margin:.85rem 0 0;color:var(--muted-foreground);font-size:.82rem}
+.certTrust {display:flex;align-items:center;gap:.55rem;margin-top:.65rem;font-size:.85rem;cursor:pointer}
+.certTrust input {width:1rem;height:1rem;accent-color:var(--primary)}
+.formError {display:flex;align-items:flex-start;gap:.65rem;padding:.9rem 1rem;border:1px solid var(--border);border-left:3px solid var(--ops-warning,#e9bf64);border-radius:.55rem;background:var(--card);font-size:.83rem;overflow-wrap:anywhere}
+.formError svg {flex:none;color:var(--ops-warning,#e9bf64)}
+.formError a {margin-inline-start:.5rem}

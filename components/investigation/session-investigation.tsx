@@ -1,9 +1,10 @@
 "use client"
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterFields } from '@/components/operations/filter-fields'
+import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
 import { SortableGrid } from '@/components/ui/sortable-grid'
@@ -55,7 +56,7 @@ export function Workloads({ evidence, onInspect }: { evidence: Pick<Evidence, 't
   return <>
     <div className={styles.taskSummary}><span>{t('{count} tasks loaded', { count: formatNumber(tasks.data.length) })}</span><span className={ops.danger}>{t('{count} failed / infected', { count: formatNumber(failed) })}</span><span className={ops.warning}>{t('{count} other exceptions', { count: formatNumber(warning) })}</span><span>{t("Exceptions shown first")}</span></div>
     {(!tasks.complete || tasks.error) && <Notice>{tasks.error ? notice(tasks.error) : t('Partial workload collection. Counts cover loaded tasks only.')}</Notice>}
-    <FilterWorkspace label={t("Grid filters")} search={<><SearchBox label={t("Search workloads or errors")} value={query} onChange={value => { setQuery(value); setPage(0) }} /></>} onClear={()=>{setQuery('');setFilter('all');setPage(0)}} filters={<FilterFields><FilterSelect label={"Workload result"} value={filter} onValueChange={event => { setFilter(event); setPage(0) }}><option value="all">{t("All workloads")}</option><option value="issues">{t("Needs investigation")}</option><option value="Failed">{t("Failed")}</option><option value="Warning">{t("Warning")}</option><option value="Success">{t("Success")}</option></FilterSelect></FilterFields>}>
+    <FilterWorkspace label={t("Grid filters")} activeCount={activeGridFilters({query,filter})} search={<><SearchBox label={t("Search workloads or errors")} value={query} onChange={value => { setQuery(value); setPage(0) }} /></>} onClear={()=>{setQuery('');setFilter('all');setPage(0)}} filters={<FilterFields><FilterSelect label={"Workload result"} value={filter} onValueChange={event => { setFilter(event); setPage(0) }}><option value="all">{t("All workloads")}</option><option value="issues">{t("Needs investigation")}</option><option value="Failed">{t("Failed")}</option><option value="Warning">{t("Warning")}</option><option value="Success">{t("Success")}</option></FilterSelect></FilterFields>}>
 {rows.length ? <div className={ops.tableScroll}><SortableGrid rows={rows} columns={[{id:'name',value:r=>r.name},{id:'result',value:r=>recordStatus(r)},{id:'message',value:r=>r.result?.message},{id:'read',value:r=>r.progress?.readSize},{id:'started',kind:'date',value:r=>r.creationTime},{id:'ended',kind:'date',value:r=>r.endTime},{id:'duration',value:r=>r.endTime&&r.creationTime?Date.parse(r.endTime)-Date.parse(r.creationTime):null}]} onSortChange={()=>setPage(0)}>{(rows)=>(<table className={cn(ops.table, styles.taskTable)}><thead><tr><th>{t("Workload / task")}</th><th>{t("Result / state")}</th><th>{t("Message / processing detail")}</th><th>{t("Read / transferred")}</th><th>{t("Started")}</th><th>{t("Ended")}</th><th><Trans>{"Duration"}</Trans></th><th><span className="sr-only">{t("Task log")}</span></th></tr></thead><tbody>{rows.slice(current * 10, current * 10 + 10).map(task => <tr key={task.id}>
       <td><button className={styles.taskName} onClick={() => onInspect(task)}>{task.name || t("Unnamed workload")}</button><div className={ops.subtext}>{label(task.platformType || task.type || 'Type not reported')}</div></td>
       <td><Status value={recordStatus(task)} /><div className={ops.subtext}>{label(task.state || task.scanState || 'State not reported')}</div></td>
@@ -66,12 +67,12 @@ export function Workloads({ evidence, onInspect }: { evidence: Pick<Evidence, 't
 </FilterWorkspace></>
 }
 
-export function SessionWorkspace({ id, jobId, revision, onSelect }: { id: string; jobId?: string; revision: number; onSelect: (id: string) => void }) {
+export function SessionWorkspace({ id, jobId, revision, onSelect, sourceKey }: { id: string; jobId?: string; revision: number; onSelect: (id: string) => void; sourceKey?:string }) {
   const { t, formatNumber, date, label, rate, notice, attemptLabel, duration, bytes } = useInvestigationPresentation()
-  const load = useCallback((signal: AbortSignal) => veeamApi.getSessionInvestigation(id, signal), [id])
+  const load = useCallback((signal: AbortSignal) => veeamApi.getSessionInvestigation(id, signal, sourceKey), [id,sourceKey])
   const { data, error, loading } = useEvidence(load, revision)
   const [tab, setTab] = useState<'workloads' | 'logs'>('workloads'), [taskId, setTaskId] = useState<string | null>(null)
-  if (!data) return <section className={ops.panel}>{error ? <Notice error>{notice(error)}</Notice> : <Loading />}</section>
+  if (!data || (sourceKey && error)) return <section className={ops.panel}>{error ? <Notice error>{notice(error)}</Notice> : <Loading />}</section>
   if (jobId && data.session.jobId !== jobId) return <Notice error>{t("This session belongs to a different job.")} <Link href={`/vbr/sessions/${id}`}>{t("Open its session investigation.")}</Link></Notice>
   const session = data.session
   const status = recordStatus(session)
@@ -79,13 +80,13 @@ export function SessionWorkspace({ id, jobId, revision, onSelect }: { id: string
     {error && <Notice error>{notice(error)} {t('Showing the last successful snapshot from {date}.', { date: date(data.fetchedAt) })}</Notice>}
     {data.warnings.map(warning => <Notice key={warning}>{notice(warning)}</Notice>)}
     <section className={ops.panel} aria-label={t("Selected session")}>
-      <header className={styles.sessionHead}><div><div className={ops.eyebrow}><Trans>{"Session Investigation"}</Trans></div><h2 className="mt-2">{session.name || t("Unnamed session")}</h2><p>{date(session.creationTime)} · {label(session.sessionType || 'Type not reported')}</p><code>{session.id}</code></div><div className={styles.actions}><Status value={status} /><Button asChild variant="outline" size="sm"><Link href={`/vbr/sessions/${id}`}>{t("Session link")} <ArrowUpRight size={14} /></Link></Button></div></header>
+      <header className={styles.sessionHead}><div><div className={ops.eyebrow}><Trans>{"Session Investigation"}</Trans></div><h2 className="mt-2">{session.name || t("Unnamed session")}</h2><p>{date(session.creationTime)} · {label(session.sessionType || 'Type not reported')}</p><code>{session.id}</code></div><div className={styles.actions}><Status value={status} />{jobId && <Button asChild variant="outline" size="sm"><Link href={`/vbr/sessions/${id}`}>{t("Session link")} <ArrowUpRight size={14} /></Link></Button>}</div></header>
       <dl className={styles.facts}><div><dt><Trans>{"Duration"}</Trans></dt><dd>{duration(session)}</dd></div><div><dt>{t("Transferred")}</dt><dd>{bytes(session.progress?.transferredSize)}</dd></div><div><dt>{t("Processing rate")}</dt><dd>{rate(session.progress?.processingRate)}</dd></div><div><dt>{t("Bottleneck")}</dt><dd>{label(session.progress?.bottleneck)}</dd></div></dl>
       {session.result?.message && <div className={styles.message} data-tone={tone(status)}><small>{t("Session result message")}</small>{session.result.message}</div>}
       <div className={styles.relations}>{!jobId && validId(session.jobId) && <Link href={session.sessionType === 'AgentDiscovery' ? `/vbr/inventory/protection-groups/${session.jobId}` : `/vbr/jobs/${session.jobId}?session=${session.id}`}>{session.sessionType === 'AgentDiscovery' ? t("Open protection group") : t("Open job investigation")} ↗</Link>}<span>{t('State: {state}', { state: label(session.state) })}</span><span>{t('Ended: {date}', { date: date(session.endTime) })}</span><span>{t('Initiated by: {name}', { name: session.initiatedBy || t("Not reported") })}</span>{validId(session.parentSessionId) && session.parentSessionId !== id && <Link href={`/vbr/sessions/${session.parentSessionId}`}>{t("Parent session")} ↗</Link>}{validId(session.relatedSessionId) && session.relatedSessionId !== id && <Link href={`/vbr/sessions/${session.relatedSessionId}`}>{t("Related session")} ↗</Link>}</div>
     </section>
     <Panel title={t("Run & retry chain")} subtitle={data.chain.originalId ? t('{count} linked runs · original {id}', { count: formatNumber(data.chain.data.length), id: data.chain.originalId }) : t('Retry linkage requires VBR to report an original-session ID.')} action={<GitBranch size={17} className={ops.neutral} />}>
-      {!!data.chain.data.length && <div className={styles.chain}>{data.chain.data.map(attempt => <button key={attempt.id} className={styles.attempt} aria-pressed={attempt.id === id} onClick={() => onSelect(attempt.id)}><strong>{attemptLabel(attempt)}</strong><time>{date(attempt.creationTime)}</time><Status value={recordStatus(attempt)} /></button>)}</div>}
+      {!!data.chain.data.length && <div className={styles.chain}>{data.chain.data.map(attempt => <button key={attempt.id} className={styles.attempt} aria-pressed={attempt.id === id} disabled={attempt.id === id} onClick={() => onSelect(attempt.id)}><strong>{attemptLabel(attempt)}</strong><time>{date(attempt.creationTime)}</time><Status value={recordStatus(attempt)} /></button>)}</div>}
       <p className={styles.chainNote}>{notice(data.chain.note)}{!data.chain.originalId && session.retryInfo ? <> {t('VBR identifies this run as {attempt}.', { attempt: attemptLabel(session) })}</> : null}</p>
     </Panel>
     <section className={ops.panel} aria-label={t("Session evidence")}>
@@ -93,16 +94,16 @@ export function SessionWorkspace({ id, jobId, revision, onSelect }: { id: string
       <div role="tabpanel" tabIndex={0} id={tab === 'workloads' ? 'workloads-panel' : 'logs-panel'} aria-labelledby={tab === 'workloads' ? 'workloads-tab' : 'logs-tab'}>{tab === 'workloads' ? <Workloads evidence={data} onInspect={task => setTaskId(task.id)} /> : <LogViewer logs={data.logs} title={t("Session log")} id={id} />}</div>
       <div className={ops.panelFoot}>{t('Updated {date}', { date: date(data.fetchedAt) })} · {data.sourceName} · <span>API</span> {data.apiRevision}{data.progressSource === 'history' ? <> · {t('Performance reported in session history')}</> : null}{loading ? <> · {t('Refreshing…')}</> : null}</div>
     </section>
-    <Dialog open={!!taskId} onOpenChange={open => { if (!open) setTaskId(null) }}><DialogContent className={styles.drawer}>{taskId && <TaskDetails key={taskId} sessionId={id} taskId={taskId} refresh={revision} />}</DialogContent></Dialog>
+    <Dialog open={!!taskId} onOpenChange={open => { if (!open) setTaskId(null) }}><DialogContent className={styles.drawer}>{taskId && <TaskDetails key={taskId} sessionId={id} taskId={taskId} refresh={revision} sourceKey={sourceKey} />}</DialogContent></Dialog>
   </div>
 }
 
-export function SessionPage({ id }: { id: string }) {
+export function SessionPage({ id, sourceKey }: { id: string; sourceKey?:string }) {
   const { t } = useInvestigationPresentation()
   const { revision, refresh } = useRefresh(), router = useRouter()
   return <main className={cn(ops.console, styles.standalone)}>
     <div className={styles.breadcrumbs}><Link className={ops.backLink} href="/vbr/lens/operations"><Trans>{"Job Operations"}</Trans></Link></div>
     <header className={ops.header}><div><h1><Trans>{"Session Investigation"}</Trans></h1><p>{t("Follow the run, isolate the workload, inspect the evidence.")}</p></div><Button variant="outline" onClick={refresh}><RefreshCw size={15} /> {' '}<Trans>{"Refresh"}</Trans></Button></header>
-    <SessionWorkspace key={id} id={id} revision={revision} onSelect={next => router.push(`/vbr/sessions/${next}`)} />
+    <SessionWorkspace key={id} id={id} sourceKey={sourceKey} revision={revision} onSelect={next => router.push(`/vbr/sessions/${next}` + (sourceKey ? '?' + new URLSearchParams({sourceKey}) : ''))} />
   </main>
 }

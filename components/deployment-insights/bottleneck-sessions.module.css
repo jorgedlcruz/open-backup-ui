@@ -1,0 +1,12 @@
+/* Open Backup UI v1.4.0 */
+.link,.back,.job { display:inline-flex;align-items:center;gap:6px;text-align:left; }
+.link,.back { color:var(--ops-accent); }
+.link:hover,.back:hover,.job:hover { text-decoration:underline;text-underline-offset:3px; }
+.link svg,.job svg { flex-shrink:0; }
+.back { margin-bottom:16px; }
+.job { font-weight:600;max-width:32rem; }
+td.detail { padding:0 20px 12px;background:color-mix(in srgb,var(--muted) 30%,transparent); }
+.transfers { display:grid;gap:4px; }
+.transfers > span { display:flex;align-items:center;gap:7px; }
+.transfers b { font-size:10px;font-weight:550;border:1px solid var(--border);border-radius:4px;padding:1px 5px; }
+.transfers small,.secondary { color:var(--muted-foreground); }

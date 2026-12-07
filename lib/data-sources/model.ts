@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 
 export const platformSchema = z.enum(['vbr', 'vb365', 'vro', 'one', 'kasten'])
@@ -47,8 +47,17 @@ export function endpoint(value: string) {
 const endpointSchema=z.string().min(1).max(2048).transform((value,ctx)=>{try{return endpoint(value)}catch{ctx.addIssue({code:'custom',message:'Enter a server URL without credentials, path or query parameters.'});return z.NEVER}})
 export const sourceInput = z.object({ type: platformSchema, name: z.string().trim().max(200), url: endpointSchema }).strict()
 export const editInput = sourceInput.omit({ type: true })
-export const connectInput = z.object({ username: z.string().trim().min(1).max(512).optional(), password: z.string().min(1).max(4096).optional() }).strict().refine(value => !!value.username === !!value.password)
-export type Source = { id: string; type: Platform; name: string; url: string; username: string; hasCredentials: boolean; managed: 'saved' | 'environment'; selected: boolean }
+export const vbrApplicationCredentials = z.object({
+  method: z.literal('application'),
+  clientId: z.string().trim().min(1).max(256),
+  clientSecret: z.string().min(1).max(4096),
+}).strict()
+export const connectInput = z.union([
+  z.object({}).strict(),
+  z.object({ method:z.literal('password').optional(), username:z.string().trim().min(1).max(512), password:z.string().min(1).max(4096) }).strict(),
+  vbrApplicationCredentials,
+])
+export type Source = { id: string; type: Platform; name: string; url: string; username: string; authMethod?: 'application'|'password'; hasCredentials: boolean; managed: 'saved' | 'environment'; selected: boolean }
 export type Health = {
   connection: 'reachable' | 'unreachable' | 'unknown' | 'unchecked';
   authentication: 'verified' | 'required' | 'rejected' | 'forbidden' | 'unknown';

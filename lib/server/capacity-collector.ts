@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { fetchVbrCompatible } from '../vbr/compatible-fetch'
 import {promises as fs} from 'node:fs'
 import path from 'node:path'

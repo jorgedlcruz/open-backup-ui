@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { z } from 'zod'
 import type { VbrReader } from '../server/vbr-read'
 import { readOperationsCollection } from '../operations/load'
@@ -10,7 +10,12 @@ import { eventSchema, settingsSchema, analyzeTasks, type Snapshot, type Indicato
 export async function loadRansomware(raw: VbrReader, sourceName: string, now = new Date()): Promise<Snapshot> {
   const warnings: string[] = []
   let revision: LegacyReadRevision = '1.3-rev1'
-  try { revision = revisionForBuild(z.object({ buildVersion: z.string() }).parse(await raw('/api/v1/serverInfo')).buildVersion) }
+  let settingsRequireUpgrade = false
+  try {
+    const { buildVersion } = z.object({ buildVersion: z.string().regex(/^\d+\.\d+\.\d+\.\d+$/) }).parse(await raw('/api/v1/serverInfo'))
+    revision = revisionForBuild(buildVersion)
+    settingsRequireUpgrade = revision !== '1.3-rev2'
+  }
   catch (error) {
     if (error instanceof TopologyRequestError && error.status === 401) throw error
     warnings.push('Server version unavailable. Using API 1.3-rev1; newer detection settings may not be reported.')
@@ -33,7 +38,7 @@ export async function loadRansomware(raw: VbrReader, sourceName: string, now = n
     optional('Malware events', readOperationsCollection(read, '/api/v1/malwareDetection/events?orderColumn=DetectionTimeUtc&orderAsc=false', eventSchema, 5000)),
     // Preserve the previous 30-session sample, ordered explicitly newest first.
     optional('Recent sessions', readOperationsCollection(read, '/api/v1/sessions?orderColumn=CreationTime&orderAsc=false', investigationSessionSchema, 30), false),
-    optional('Detection settings', read('/api/v1/malwareDetection/settings/general').then(value => ({ data: [settingsSchema.parse(value)], available: true, complete: true }))),
+    settingsRequireUpgrade ? { data: [] } : optional('Detection settings', read('/api/v1/malwareDetection/settings/general').then(value => ({ data: [settingsSchema.parse(value)], available: true, complete: true }))),
   ])
   if (!events.available && !sessions.available) throw new TopologyRequestError('Malware events and recent sessions are unavailable. Check the source connection and read permissions.', 502)
   if (!sessions.complete && sessions.available) warnings.push(`Session analysis is limited to the ${sessions.data.length} most recent loaded sessions; it does not cover the full session history.`)
@@ -59,7 +64,7 @@ export async function loadRansomware(raw: VbrReader, sourceName: string, now = n
   const measured = measuredTasks > 0 && Number.isSafeInteger(globalRead) && Number.isSafeInteger(globalTransferred)
   anomalies.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
   tasks.sort((a, b) => sessions.data.findIndex(s => s.id === a.sessionId) - sessions.data.findIndex(s => s.id === b.sessionId))
-  return { sourceName, fetchedAt: now.toISOString(), apiRevision: revision, events, sessions, settings: settingsResult.data[0] || null,
+  return { sourceName, fetchedAt: now.toISOString(), apiRevision: revision, events, sessions, settingsRequireUpgrade, settings: settingsResult.data[0] || null,
     tasks, anomalies, warnings: [...new Set(warnings)], metadata: { scannedSessions: sessions.data.length, scannedTasks, measuredTasks,
       globalDataReduction: measured && globalTransferred > 0 ? globalRead / globalTransferred : null,
       readSize: measured ? globalRead : null, transferredSize: measured ? globalTransferred : null } }

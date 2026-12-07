@@ -1,10 +1,11 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import { boardSchema, type Board } from '../labs/model'
+import { boardSchema, isM365Source, type Board } from '../labs/model'
+import { sourceId } from '../data-sources/model'
 import { normalizeTheme, type ThemeType } from '../themes'
 import { withFileLease } from './file-lease'
 
@@ -14,14 +15,20 @@ export const opaqueToken = () => randomBytes(32).toString('base64url')
 export const validToken = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value)
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex')
 export class ShareError extends Error { constructor(message: string, public status = 400) { super(message) } }
+export type BoundSource = { id: string; binding: string }
+export type KioskPlatform = 'vbr' | 'vb365'
+export type PublicationSources = BoundSource & { platform: KioskPlatform; m365?: BoundSource }
 export type ShareRecord = {
   version: 1; id: string; owner: string; sourceId: string; sourceBinding: string; revision: string
+  sourcePlatform?: KioskPlatform // Existing version 1 records are rooted in a VBR connection.
+  m365?: BoundSource
   board: Board; theme: ThemeType; mode: 'light' | 'dark'; createdAt: string; updatedAt: string
   password: { salt: string; hash: string } | null; accessSecret: string; attempts: { start: number; count: number }
 }
 export const publishSchema = z.object({
   board: boardSchema, theme: z.record(z.string().max(40), z.string().max(100)), mode: z.enum(['light', 'dark']),
   access: z.enum(['public', 'password']), password: z.string().max(128).optional(),
+  m365SourceId: sourceId.optional(),
 })
 export type PublishInput = z.infer<typeof publishSchema>
 export function sourceBinding(source: { id: string; protocol: string; host: string; port: number; username: string }) {
@@ -58,7 +65,11 @@ async function passwordHash(password: string) {
   const salt = randomBytes(16).toString('hex'), hash = await derive(password, salt, 64) as Buffer
   return { salt, hash: hash.toString('hex') }
 }
-export async function publishShare(owner: string, source: { id: string; binding: string }, input: PublishInput, id?: string) {
+export async function publishShare(owner: string, source: PublicationSources, input: PublishInput, id?: string) {
+  const needsM365 = input.board.widgets.some(widget => isM365Source(widget.source))
+  const m365 = source.platform === 'vb365' ? source : source.m365
+  if (source.platform === 'vb365' && input.board.widgets.some(widget => !isM365Source(widget.source))) throw new ShareError('Select a saved VBR connection before sharing.')
+  if (needsM365 && (!m365 || m365.id !== input.m365SourceId)) throw new ShareError('Confirm the selected Microsoft 365 connection before sharing.')
   // A global lease also bounds the on-disk collection under concurrent creation.
   const result = await withFileLease(path.join(directory(), 'publish.lock'), 30000, async () => {
     const shareId = id ?? opaqueToken()
@@ -73,7 +84,8 @@ export async function publishShare(owner: string, source: { id: string; binding:
       if (input.access === 'password' && !password) throw new ShareError('Enter a password before publishing.')
       const now = new Date().toISOString()
       const record: ShareRecord = {
-        version: 1, id: shareId, owner: digest(owner), sourceId: source.id, sourceBinding: source.binding, revision: opaqueToken(),
+        version: 1, id: shareId, owner: digest(owner), sourceId: source.id, sourceBinding: source.binding, sourcePlatform: source.platform, revision: opaqueToken(),
+        ...(needsM365 && source.platform === 'vbr' ? { m365: source.m365 } : {}),
         board: input.board, theme: normalizeTheme(input.theme), mode: input.mode, createdAt: old?.createdAt ?? now, updatedAt: now,
         password: password ?? null, accessSecret: old && password === old.password ? old.accessSecret : opaqueToken(), attempts: { start: 0, count: 0 },
       }

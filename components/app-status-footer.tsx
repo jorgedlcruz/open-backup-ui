@@ -1,9 +1,10 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useI18n } from '@/components/providers/i18n-provider'
+import { FeedbackDialog } from '@/components/telemetry/feedback-dialog'
 import { applicationRequest } from '@/lib/api/application-request'
 import type { ConnectionSummary } from '@/lib/data-sources/connection-summary'
 import { APP_VERSION } from '@/lib/version'
@@ -59,6 +60,7 @@ export function AppStatusFooter() {
   const detail = summary && t('{verified} of {total} connections verified', {verified:formatNumber(summary.verified), total:formatNumber(summary.total)})
   return <footer className={styles.footer}>
     <div className={styles.strip}>
+      <FeedbackDialog className={styles.link} />
       <Link href="/settings/data-sources" className={styles.link} title={detail}>
         {t('Data sources')} <span role="status" className={styles.state} data-status={status}><i aria-hidden="true"/>{label}</span>
         {detail && <span className="sr-only"> · {detail}</span>}

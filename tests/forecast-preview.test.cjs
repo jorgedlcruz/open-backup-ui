@@ -1,9 +1,10 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 const fs = require('node:fs'), ts = require('typescript'), vm = require('node:vm'), assert = require('node:assert/strict'), { test } = require('node:test')
 require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText, file)
 const { forecastPreview } = require('../lib/lens/forecast-preview.ts')
-const { ForecastCache, FORECAST_CACHE_INTERVAL } = require('../lib/forecast/cache.ts')
+const { ForecastCache } = require('../lib/forecast/cache.ts')
+const { DEFAULT_CACHE_MINUTES } = require('../lib/cache/settings.ts')
+const defaultInterval = () => DEFAULT_CACHE_MINUTES * 60_000
 const { DAY, GB } = require('../lib/forecast/model.ts')
 const now = Date.parse('2026-10-30T12:00:00Z'), collection = data => ({ data, available: true, complete: true })
 const snapshot = () => ({ fetchedAt: new Date(now).toISOString(), sourceName: 'Selected source', warnings: [], repositories: collection([]), scaleOut: collection([]), configs: collection([]), policies: collection([]), backups: collection([]), objects: collection([]), observations: [], historyAvailable: true })
@@ -68,14 +69,14 @@ test('a sampled repository remains stable across polling and inventory ordering'
 
 test('cache peek neither starts nor waits for work, isolates scopes, preserves age and honours eviction', async () => {
   let time = now, finish
-  const cache = new ForecastCache(() => time)
+  const cache = new ForecastCache(() => time, 20, defaultInterval)
   assert.equal(cache.peek('a'), null); assert.equal(cache.has('a'), false)
   const pending = cache.read('a', () => new Promise(resolve => { finish = resolve }))
   await new Promise(setImmediate)
   assert.equal(cache.peek('a'), null)
   finish(modeledSnapshot()); await pending
   assert.equal(cache.peek('other'), null)
-  time += FORECAST_CACHE_INTERVAL
+  time += defaultInterval()
   assert.equal(cache.peek('a').cache.stale, true); assert.equal(cache.peek('a').fetchedAt, new Date(now).toISOString())
   await assert.rejects(cache.read('a', async () => { throw Object.assign(new Error('Denied'), { status: 403 }) }, { force: true }))
   assert.equal(cache.peek('a'), null)

@@ -1,11 +1,11 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from 'recharts'
 import { AlertCircle, ArrowDownUp, Database, X } from 'lucide-react'
-import { categoryColor, metricOperation, palettes, type Dataset, type Field, type RecordRow, type Widget } from '@/lib/labs/model'
+import { categoryColor, isM365Source, metricOperation, palettes, type Dataset, type Field, type RecordRow, type Widget } from '@/lib/labs/model'
 import { prepareWidget, type GridNode, type Presentation } from '@/lib/labs/presentation'
 import { defaultColumns } from '@/lib/labs/catalog'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -41,9 +41,12 @@ export function WidgetView({ widget, data, prepared, readOnly = false, refreshin
   const model = presentation.chart, displayed = presentation.rows
   const colors = palettes[widget.palette]
   const field = (key: string) => presentation.fields.find(f => f.key === key)
-  const value = (v: unknown, key: string) => formatValue(v, field(key), locale)
+  // Microsoft 365 aggregate rows use fixed display categories, including in published charts.
+  const hasFixedCategories = isM365Source(widget.source)
+  const aggregateLabel = (name: string) => hasFixedCategories ? t(name) : name
+  const value = (v: unknown, key: string) => typeof v === 'string' && (key === 'name' || key === 'status') ? aggregateLabel(v) : formatValue(v, field(key), locale)
   const measure = (key: string) => widget.metricNames[key]?.trim() || t(key === 'count' ? 'Record count' : field(key)?.label ?? key)
-  const category = (name: string) => model.isDate && Number.isFinite(Date.parse(name)) ? new Date(name).toLocaleString(locale, { month: 'short', day: 'numeric', ...(widget.bucket === 'hour' ? { hour: '2-digit' as const } : {}), timeZone: 'UTC' }) : name
+  const category = (name: string) => model.isDate && Number.isFinite(Date.parse(name)) ? new Date(name).toLocaleString(locale, { month: 'short', day: 'numeric', ...(widget.bucket === 'hour' ? { hour: '2-digit' as const } : {}), timeZone: 'UTC' }) : aggregateLabel(name)
   const annotation = (name: string, v: unknown, metric: string) => widget.labelMode === 'name' ? name : widget.labelMode === 'value' ? value(v, metric) : `${name} · ${value(v, metric)}`
   const chartData = model.points.map(r => ({ ...r, label: category(r.name), ...Object.fromEntries(model.series.map((s, i) => [`a${i}`, annotation(category(r.name), r[s.key], s.metric)])) }))
   const columns = (widget.columns.length ? widget.columns : defaultColumns(widget.source)).map(field).filter((f): f is Field => !!f)
@@ -71,8 +74,8 @@ export function WidgetView({ widget, data, prepared, readOnly = false, refreshin
   else if (widget.view === 'table') content = <div className={styles.tableScroll}><table className={styles.table} data-density={widget.density}><thead><tr>{columns.map(f => <th key={f.key}>{readOnly ? t(f.label) : <button onClick={() => onChange?.({ sort: f.key, direction: widget.sort === f.key && widget.direction === 'asc' ? 'desc' : 'asc' })}>{t(f.label)}<ArrowDownUp size={10} /></button>}</th>)}</tr></thead><tbody>{displayed.map((row, i) => <tr key={String(row.id ?? i)}>{columns.map(f => <td key={f.key} title={value(row[f.key], f.key)}>{value(row[f.key], f.key)}</td>)}</tr>)}</tbody></table></div>
   else if (widget.view === 'grid') {
     const NodeTag = readOnly ? 'div' : 'button'
-    content = <div className={styles.nodeGrid} data-density={widget.density}>{presentation.nodes.map((node, i) => <NodeTag key={node.key} className={styles.node} data-readonly={readOnly} title={node.name} style={{ '--node-color': categoryColor(node.category, i, widget.palette) } as React.CSSProperties} onClick={readOnly ? undefined : () => setInspected(node)} aria-label={readOnly ? node.name : `${t('Inspect')} ${node.name}`}>
-      <div className={styles.nodeHeading}><SourceIcon source={widget.source} size={18} /><strong>{node.name}</strong></div>
+    content = <div className={styles.nodeGrid} data-density={widget.density}>{presentation.nodes.map((node, i) => <NodeTag key={node.key} className={styles.node} data-readonly={readOnly} title={aggregateLabel(node.name)} style={{ '--node-color': categoryColor(node.category, i, widget.palette) } as React.CSSProperties} onClick={readOnly ? undefined : () => setInspected(node)} aria-label={readOnly ? aggregateLabel(node.name) : `${t('Inspect')} ${aggregateLabel(node.name)}`}>
+      <div className={styles.nodeHeading}><SourceIcon source={widget.source} size={18} /><strong>{aggregateLabel(node.name)}</strong></div>
       <div className={styles.nodeMeta}><span className={styles.nodeStatus}><i />{t(node.detail)}</span><span>{node.count} {t(widget.source === 'malware' ? 'events' : widget.source === 'history' ? 'sessions' : 'records')}</span></div>
       {widget.labels && node.category !== node.detail && <small>{t(field(widget.groupBy)?.label ?? widget.groupBy)} · {t(node.category)}</small>}
       {widget.metrics.filter(m => m !== 'count').map(metric => <div className={styles.nodeMeasure} key={metric}><span>{measure(metric)}</span><strong>{value(node.values[metric], metric)}</strong></div>)}

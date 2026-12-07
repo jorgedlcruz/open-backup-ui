@@ -1,12 +1,15 @@
 'use client'
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterGroup,FilterSelect } from '@/components/operations/filter-facet'
 import { FilterCondition,FilterFields,GridColumnFields,GridViewMenu } from '@/components/operations/filter-fields'
+import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 import { SortableGrid } from '@/components/ui/sortable-grid'
-import { useCallback,useEffect,useRef,useState } from 'react'
+import { useCallback,useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { microsoftGridFilters,microsoftQueryPatch,replaceGridQuery } from '@/lib/overview/protected-grid-filters'
 
 import { date,Empty,Loading,Notice,Pager,Panel,SearchBox,useEvidence } from '@/components/investigation/shared'
 import ops from '@/components/operations/operations.module.css'
@@ -19,7 +22,7 @@ import { veeamApi } from '@/lib/api/veeam-client'
 import { formatBytes } from '@/lib/restore-points/model'
 import { cn } from '@/lib/utils'
 import { legacyOrganizationIds } from '@/lib/vbm-organizations/model'
-import { countLabel,coverage,emptyFilters,filterObjects,freshness,lookup,matches,name,organization,restoreHref,storageSummary,types,type Filters,type Row } from '@/lib/vbm-protected/model'
+import { countLabel,coverage,emptyFilters,filterObjects,freshness,lookup,matches,name,organization,organizationFilterKey,restoreHref,storageSummary,types,type Filters,type Row } from '@/lib/vbm-protected/model'
 import { ArrowUpRight,Boxes,Grid2X2,HardDrive,Hexagon,RefreshCw,RotateCcw,ShieldAlert,ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 import { HexMap } from './hexmap'
@@ -28,25 +31,33 @@ import { Badge,ObjectFacts,SummaryFacts } from './shared'
 const columns=[{id:'name',name:'Name'},{id:'type',name:'Type'},{id:'organization',name:'Organization'},{id:'coverage',name:'Backup coverage'},{id:'points',name:'Restore points'},{id:'last',name:'Latest backup'},{id:'size',name:'Size'},{id:'details',name:'Details'}]
 const issues=[['all','All objects'],['attention','Needs attention'],['available','Restore points available'],['stale','Outside threshold'],['none','No restore points'],['unknown','Unknown evidence'],['partial','Partial history']]
 const statuses=['Within threshold','Outside threshold','No restore points','Unknown']
-export function ProtectedConsole({organizationId='',legacyOrganization=''}:{organizationId?:string;legacyOrganization?:string}) {
-  const [revision,setRevision]=useState(0),[filters,setFilters]=useState<Filters>({...emptyFilters,organizations:organizationId ? [organizationId.toLowerCase()]:legacyOrganization ? ['__unresolved_organization__']:[]}),[view,setView]=useState('grid'),[mode,setMode]=useState<'rpo'|'coverage'>('rpo'),[threshold,setThreshold]=useState('24'),[unit,setUnit]=useState('hours'),[page,setPage]=useState(0),[visible,setVisible]=useState(columns.map(column=>column.id)),[selected,setSelected]=useState<Row|null>(null)
-  const load=useCallback((signal:AbortSignal)=>veeamApi.getVBMProtectedOperations(signal),[]),{data,error,loading}=useEvidence(load,revision),refresh=()=>setRevision(value=>value+1)
-  const legacyApplied=useRef(false)
-  useEffect(()=>{if(data && legacyOrganization && !organizationId && !legacyApplied.current){legacyApplied.current=true;setFilters(old=>({...old,organizations:legacyOrganizationIds(data.organizations.data,legacyOrganization,data.organizations.complete)}))}},[data,legacyOrganization,organizationId])
-  const update=(patch:Partial<Filters>)=>{setFilters(old=>({...old,...patch}));setPage(0)}
+export function ProtectedConsole() {
+  const query=useSearchParams(),legacyOrganization=query.get('organization')
+  const [revision,setRevision]=useState(0),[view,setView]=useState('grid'),[mode,setMode]=useState<'rpo'|'coverage'>('rpo'),[threshold,setThreshold]=useState('24'),[unit,setUnit]=useState('hours'),[page,setPage]=useState(0),[visible,setVisible]=useState(columns.map(column=>column.id)),[selected,setSelected]=useState<Row|null>(null)
+  const load=useCallback((signal:AbortSignal)=>veeamApi.getVBMProtectedOperations(signal,revision>0),[revision]),{data,error,loading}=useEvidence(load,revision),refresh=()=>setRevision(value=>value+1)
+  const legacyIds=legacyOrganization && data ? legacyOrganizationIds(data.organizations.data,legacyOrganization,data.organizations.complete) : []
+  const filters=microsoftGridFilters(query,legacyIds)
+  const apply=(next:Filters)=>{replaceGridQuery(microsoftQueryPatch(next));setPage(0)}
+  const update=(patch:Partial<Filters>)=>apply({...filters,...patch})
   const hours=(Number(threshold)>0 && Number.isFinite(Number(threshold)) ? Number(threshold):24)*(unit==='minutes' ? 1/60:unit==='days' ? 24:1)
   if(!data)return <div className={ops.console}><header className={ops.header}><div><h1><Trans>{"Protected Objects"}</Trans></h1></div><Button variant="outline" onClick={refresh} disabled={loading}><Trans>{"Refresh"}</Trans></Button></header>{error ? <Notice error>{error}</Notice>:<Loading>Loading objects and their restore-point evidence…</Loading>}</div>
   const now=new Date(data.fetchedAt).getTime(),rows=filterObjects(data,filters,hours,now).sort((a,b)=>name(a).localeCompare(name(b))),current=Math.min(page,Math.max(0,Math.ceil(rows.length/12)-1)),all=data.objects.data
+  const organizationOptions=new Map(all.map(row=>[organizationFilterKey(row),organization(row,data)]))
+  for(const id of filters.organizations) {
+    if(!organizationOptions.has(id))organizationOptions.set(id,legacyOrganization || lookup(data.organizations.data,id))
+  }
+  const repositoryOptions=new Set(all.flatMap(row=>row.summary.repositories))
+  if(filters.repository!=='all')repositoryOptions.add(filters.repository)
   const {rows:storage,total:measuredTotal,complete:storageComplete}=storageSummary(data,filters.organizations)
   return <div className={ops.console}><header className={ops.header}><div><h1><Trans>{"Protected Objects"}</Trans></h1><p className={ops.subtitle}>Investigate backup coverage across users, groups, sites and teams.</p></div><div className={shared.actions}><Button asChild variant="outline" size="sm"><Link href="/vbm/recovery-center"><RotateCcw size={14}/><Trans>{"Recovery Center"}</Trans></Link></Button><Button variant="outline" size="sm" onClick={refresh} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin':''}/><Trans>{"Refresh"}</Trans></Button><Link href="/vbm/dashboard" className={ops.textLink}><Trans>{"Dashboard"}</Trans><ArrowUpRight size={13}/></Link></div></header>
     {error && <Notice error>{error} Showing the previous snapshot.</Notice>}{loading && <p className={shared.refreshing} role="status">Refreshing · previous evidence remains visible.</p>}{!!data.warnings.length && <details className={ops.warnings}><summary>{data.warnings.length} data coverage notices</summary><ul>{data.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></details>}
     <div className={ops.metrics}><button className={cn(ops.metric,shared.metric)} onClick={()=>update({issue:'all'})}><div className={ops.metricLabel}><Trans>{"Protected Objects"}</Trans><Boxes size={17}/></div><div className={ops.metricValue}>{all.length}{!data.objects.complete && '+'}</div><p>{types.map(type=>`${all.filter(row=>row.type===type).length} ${type.toLowerCase()}s`).join(' · ')}</p></button><button className={cn(ops.metric,shared.metric)} onClick={()=>update({issue:'available'})}><div className={ops.metricLabel}>With restore points<ShieldCheck size={17}/></div><div className={cn(ops.metricValue,ops.success)}>{all.filter(row=>coverage(row.summary)==='Restore points available').length}</div><p>Confirmed retained recovery history</p></button><button className={cn(ops.metric,shared.metric)} onClick={()=>update({issue:'attention'})}><div className={ops.metricLabel}>Needs investigation<ShieldAlert size={17}/></div><div className={cn(ops.metricValue,ops.warning)}>{all.filter(row=>matches(row,'attention',hours,now)).length}</div><p>Old, missing or unknown backup evidence</p></button><div className={ops.metric}><div className={ops.metricLabel}>Organization storage<HardDrive size={17}/></div><div className={ops.metricValue}>{formatBytes(measuredTotal)}</div><p>{!storageComplete ? 'Loaded subtotal · ':''}Cache + object storage · organization filter</p></div></div>
     <Panel title="Protection coverage" subtitle="Protected inventory only; this is not the complete production tenant. Freshness is measured against your investigation threshold." action={<div className={styles.toggle}><button aria-pressed={view==='grid'} className={view==='grid' ? styles.selected:''} onClick={()=>setView('grid')}><Grid2X2 size={14}/>Grid</button><button aria-pressed={view==='hexmap'} className={view==='hexmap' ? styles.selected:''} onClick={()=>setView('hexmap')}><Hexagon size={14}/><Trans>{"HexMap"}</Trans></button></div>}>
-      <FilterWorkspace label="Protection coverage filters" search={<><SearchBox label="Search objects, email, URL or organization" value={filters.query} onChange={query=>update({query})}/></>} onClear={()=>{setFilters(emptyFilters);setPage(0)}} filters={<FilterFields><FilterCondition>{issues.map(([id,label])=><button key={id} aria-pressed={filters.issue===id} onClick={()=>update({issue:id})}>{label}<span>{all.filter(row=>matches(row,id,hours,now)).length}</span></button>)}</FilterCondition>
+      <FilterWorkspace label="Protection coverage filters" activeCount={activeGridFilters(filters)} search={<><SearchBox label="Search objects, email, URL or organization" value={filters.query} onChange={query=>update({query})}/></>} onClear={()=>apply(emptyFilters)} filters={<FilterFields><FilterCondition>{issues.map(([id,label])=><button key={id} aria-pressed={filters.issue===id} onClick={()=>update({issue:id})}>{label}<span>{all.filter(row=>matches(row,id,hours,now)).length}</span></button>)}</FilterCondition>
 <MultiFilter label="Type" options={types.map(type=>({id:type,name:type}))} selected={filters.types} onChange={types=>update({types})}/>
-<MultiFilter label="Organization" options={[...new Map(all.map(row=>[row.organizationId || row.backedUpOrganizationId || '',organization(row,data)])).entries()].map(([id,name])=>({id,name}))} selected={filters.organizations} onChange={organizations=>update({organizations})}/>
+<MultiFilter label="Organization" options={[...organizationOptions].map(([id,name])=>({id,name}))} selected={filters.organizations} onChange={organizations=>update({organizations})}/>
 <MultiFilter label="Protection status" options={statuses.map(status=>({id:status,name:status}))} selected={filters.statuses} onChange={statuses=>update({statuses})}/>
-<FilterSelect label={"Repository"} value={filters.repository} onValueChange={event=>update({repository:event})}><option value="all">All repositories</option>{[...new Set(all.flatMap(row=>row.summary.repositories))].map(id=><option key={id} value={id}>{lookup(data.repositories.data,id)}</option>)}</FilterSelect>
+<FilterSelect label={"Repository"} value={filters.repository} onValueChange={event=>update({repository:event})}><option value="all">All repositories</option>{[...repositoryOptions].map(id=><option key={id} value={id}>{lookup(data.repositories.data,id)}</option>)}</FilterSelect>
 <FilterGroup title="Freshness threshold"><label>Freshness threshold<input aria-label="Freshness threshold" type="number" min="1" value={threshold} onChange={event=>setThreshold(event.target.value)}/></label>
 <label>Unit<select aria-label="Freshness threshold unit" value={unit} onChange={event=>setUnit(event.target.value)}><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option></select></label></FilterGroup>
 <span className={styles.sub}>{rows.length} matching objects · filters are shared by Grid and HexMap</span></FilterFields>} actions={<><GridViewMenu><GridColumnFields columns={columns} visible={visible} onChange={setVisible}/>

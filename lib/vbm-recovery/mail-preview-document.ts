@@ -1,4 +1,4 @@
-// Open Backup UI v1.3.0
+// Open Backup UI v1.4.0
 import DOMPurify from 'dompurify'
 
 // Mail can supply its own colors, typography and responsive table styles. It

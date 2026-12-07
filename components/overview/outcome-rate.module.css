@@ -1,0 +1,21 @@
+/* Open Backup UI v1.4.0 */
+.targetButton { display:inline-flex; align-items:center; gap:.36rem; flex-shrink:0; min-height:1.8rem; padding:.2rem .52rem; border:1px solid var(--border); border-radius:.45rem; color:var(--foreground); font-size:.73rem; font-weight:550; cursor:pointer; }
+.targetButton:hover, .targetButton:focus-visible { background:var(--accent); }
+.settings { width:min(19rem,calc(100vw - 2rem)); }
+.settings label { display:block; font-weight:600; font-size:.9rem; }
+.settings p { font-size:.78rem; line-height:1.5; margin-block:.35rem .85rem; color:var(--muted-foreground); }
+.inputRow { display:flex; align-items:center; gap:.5rem; }
+.inputRow input { width:5rem; font:inherit; padding:.3rem .45rem; background:var(--background); border:1px solid var(--border); border-radius:.35rem; }
+.inputRow button { margin-inline-start:auto; }
+.headline { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; column-gap:.65rem; row-gap:.4rem; }
+.rate { display:grid; grid-template-columns:auto auto; align-items:baseline; column-gap:.65rem; text-align:end; font-variant-numeric:tabular-nums; }
+.rate strong { font-size:clamp(1.05rem,1.65vw,1.5rem); letter-spacing:-.04em; font-weight:650; line-height:1.15; }
+.rate span { font-size:.72rem; color:var(--muted-foreground); }
+.rate small { grid-column:1 / -1; font-size:.7rem; color:var(--muted-foreground); }
+.coverageButton { position:relative; display:grid; place-items:center; flex-shrink:0; width:1.7rem; height:1.7rem; border-radius:4px; cursor:pointer; color:var(--muted-foreground); }
+.coverageButton:hover { background:var(--accent); color:var(--foreground); }
+.coverageButton[data-notice="true"]::after { content:''; position:absolute; right:3px; top:3px; width:6px; height:6px; border-radius:50%; background:var(--ops-chart-warning,#df9b31); }
+@media(max-width:550px) {
+  .targetButton { font-size:.7rem; padding-inline:.35rem; }
+  .rate { column-gap:.35rem; }
+}

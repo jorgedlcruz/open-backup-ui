@@ -1,5 +1,4 @@
-// Open Backup UI v1.3.0
-/* eslint-disable @typescript-eslint/no-require-imports */
+// Open Backup UI v1.4.0
 // Distribute the application source and its assets without copying local state.
 // Uses only Node built-ins, so it also works before npm ci.
 const fs = require('node:fs')
