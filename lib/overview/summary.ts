@@ -5,7 +5,7 @@ import type { PulseWorkloads } from './workloads'
 import { DEFAULT_CACHE_MINUTES } from '../cache/settings'
 import { createAttentionTally, selectAttentionCategories, type PulseJobAttention } from './job-attention'
 
-export type Timed<T> = { updatedAt: string; value: T; needsRefresh?: true }
+export type Timed<T> = { updatedAt: string; value: T; needsRefresh?: true; retryAt?: number }
 export type PulseHistoryPaging = {scanned:number; total?:number; hasMore:boolean; retryAfterMs?:number; preparing?:boolean}
 type MissedCounts = { overdue: number; awaitingFirst: number; unknown: number }
 export type PulseMissedSummary = MissedCounts & { complete: boolean; warnings: string[]; byCategory?: Record<string, MissedCounts> }
@@ -23,7 +23,7 @@ export type PulseSourceSnapshot = {
 export type PulseSnapshots = Partial<Record<HistorySource, PulseSourceSnapshot>>
 
 export function freshPulseSeed(part:keyof PulseParts, seed:Timed<PulseParts[keyof PulseParts]>, now:number, mode?:HistoryMode, ttlMs = DEFAULT_CACHE_MINUTES * 60_000) {
-  if (seed.needsRefresh) return false
+  if (seed.needsRefresh || (seed.retryAt !== undefined && now >= seed.retryAt)) return false
   const age = now - Date.parse(seed.updatedAt)
   if (!(age >= 0 && age < ttlMs)) return false
   if (part === 'history' && seed.updatedAt.slice(0, 10) !== new Date(now).toISOString().slice(0, 10)) return false

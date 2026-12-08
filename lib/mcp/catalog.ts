@@ -66,6 +66,7 @@ export function isMcpReadPath(platform:McpPlatform, path:string):boolean {
   if (platform==='vro') return route==='/api/vro/plans' && shape('start','limit') && integer('start',1000000) && integer('limit',50) && Number(params.get('limit'))>0
   if (platform!=='vbr' && platform!=='vbm') return false
   const prefix='/api/'+platform
+  if (platform==='vbm' && route===prefix+'/pulse-workloads' && query) return shape('summary') && valid('summary',['true'])
   if (route===prefix+'/pulse-summary' || route===prefix+'/pulse-workloads') return !query
   if (route===prefix+(platform==='vbr'?'/activity/protection-history':'/protection-history'))
     return shape('days','mode') && valid('days',['1','7','14','30']) && valid('mode',['jobs','objects'])
@@ -121,9 +122,10 @@ async function pulse(ctx:McpContext, p:BackupPlatform, window:number, unit:'jobs
   const inventoryPath=prefix+(p==='vbr'?'/protected-data':'/protected-operations')+'?view=overview'
   const historyPath=prefix+(p==='vbr'?'/activity/protection-history':'/protection-history')
   // A missing cold-cache section must not discard usable evidence from the same source.
-  const [inventory, liveHistory] = await Promise.all([
+  const [inventory, liveHistory, missed] = await Promise.all([
     field(saved,'inventory.value') ?? read(ctx,p,inventoryPath).catch(()=>null),
     history ? null : read(ctx,p,queryPath(historyPath,{days:window,mode:unit})).catch(()=>null),
+    p==='vbm' ? read(ctx,p,prefix+'/pulse-workloads?summary=true').catch(()=>null) : field(saved,'missed'),
   ])
   let daily, historyCoverage
   if (history) {
@@ -135,7 +137,7 @@ async function pulse(ctx:McpContext, p:BackupPlatform, window:number, unit:'jobs
     daily=outcomes(data.rows,row=>String(field(row,'outcome')),row=>field(row,'startedAt')).map(({day,success,warning,failed,other})=>({day,'counts.success':success,'counts.warning':warning,'counts.failed':failed,'counts.other':other}))
     historyCoverage={available:data.available,complete:data.complete}
   }
-  const savedMissed=field(saved,'missed.value')
+  const missedValue=field(missed,'value')
   const workloadGroups=entries(inventory,'groups','id label platform count',{offset:0,limit:50})
   const counts=collection(inventory,'groups').rows.map(group=>field(group,'count'))
   const totalWorkloads=workloadGroups.available && counts.every(count=>typeof count==='number') ?
@@ -153,7 +155,8 @@ async function pulse(ctx:McpContext, p:BackupPlatform, window:number, unit:'jobs
   const timestamp=(key:string) => typeof field(saved,key)==='string' ? String(field(saved,key)).slice(0,64) : null
   return {platform:p,inventoryUpdatedAt:timestamp('inventory.updatedAt'), historyUpdatedAt:timestamp(historyKey+'.updatedAt'),
     workloads:{...workloadGroups,totalWorkloads},
-    missed:savedMissed?project(savedMissed,'overdue awaitingFirst unknown complete'):null,missedUpdatedAt:timestamp('missed.updatedAt'),
+    missed:missedValue?project(missedValue,'overdue awaitingFirst unknown complete'):null,
+    missedUpdatedAt:project(missed,'updatedAt').updatedAt ?? null,
     history:{...historyCoverage,days:window,mode:unit,totals:historyCoverage.available?totals:null,
       succeededOrWarningPercent:historyCoverage.available?outcomeRate(totals):null,daily:rows}}
 }

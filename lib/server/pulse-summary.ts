@@ -23,6 +23,35 @@ function accessError(error:unknown) {
   return error && typeof error === 'object' && 'status' in error && [401,403].includes(Number(error.status))
 }
 
+async function collectAuthorized<Args extends unknown[], Result>(platform:HistorySource, scope:string, startedAt:string,
+  read:(...args:Args)=>Promise<unknown>, collect:(checked:typeof read)=>Promise<Result>):Promise<Result> {
+  let denied:unknown
+  try {
+    const result = await collect(async (...args) => {
+      try { return await read(...args) }
+      catch (error) { if (accessError(error)) denied = error; throw error }
+    })
+    if (denied) throw denied
+    return result
+  } catch (error) {
+    // Collection adapters can turn denied reads into partial results.
+    if (denied || accessError(error)) await store.write(platform,scope,startedAt,{section:'denied'}).catch(()=>{})
+    throw denied || error
+  }
+}
+
+async function saveObservation(platform:HistorySource, scope:string, at:string, result:Section) {
+  try { await store.write(platform,scope,at,result) }
+  catch { console.warn('[Protection Pulse] Could not save the source summary.') }
+}
+
+export async function observeVbmWorkloads(scope:string, read:(path:string)=>Promise<unknown>,
+  collect:(checked:typeof read)=>Promise<PulseWorkloads>) {
+  const result = await collectAuthorized('vbm',scope,new Date().toISOString(),read,collect)
+  await saveObservation('vbm',scope,result.asOf,missedSection(result))
+  return result
+}
+
 export async function refreshPulseSummary<Args extends unknown[]>(platform:HistorySource, scope:string,
   read:(...args:Args)=>Promise<unknown>, collect:(checked:typeof read)=>Promise<Section>, cachedKey?:'inventory'|'missed'|HistoryKey) {
   // Callers supply a key only after authorizing a managed principal. Manual refresh and
@@ -37,21 +66,7 @@ export async function refreshPulseSummary<Args extends unknown[]>(platform:Histo
   }
   // Timestamp the start of the observation; an earlier request can finish last.
   const startedAt = new Date().toISOString()
-  let result: Section, denied: unknown
-  try {
-    result = await collect(async (...args) => {
-      try { return await read(...args) }
-      catch (error) { if (accessError(error)) denied = error; throw error }
-    })
-    if (denied) throw denied
-  } catch (error) {
-    // Some providers return partial collection evidence after a denied read.
-    // If that prevents a usable result, retire saved figures for that principal.
-    if (denied || accessError(error)) {
-      await store.write(platform,scope,startedAt,{section:'denied'}).catch(()=>{})
-    }
-    throw denied || error
-  }
+  const result = await collectAuthorized(platform,scope,startedAt,read,collect)
   // Local storage errors must never prevent an authorized live read.
   const updatedAt = result.section === 'history' && result.observedAt ? result.observedAt : startedAt
   if(result.section==='history' && !result.value.complete) {
@@ -62,8 +77,7 @@ export async function refreshPulseSummary<Args extends unknown[]>(platform:Histo
     if(result.paging) return {updatedAt,value:result.value,paging:result.paging}
     if(!result.value.available) return {updatedAt,value:result.value,paging:{scanned:0,hasMore:false}}
   }
-  try { await store.write(platform, scope, updatedAt, result) }
-  catch { console.warn('[Protection Pulse] Could not save the source summary.') }
+  await saveObservation(platform,scope,updatedAt,result)
   const ranges = result.section === 'history' && result.ranges
     ? Object.fromEntries(Object.entries(result.ranges).map(([days,value])=>[days,{updatedAt,value}]))
     : undefined

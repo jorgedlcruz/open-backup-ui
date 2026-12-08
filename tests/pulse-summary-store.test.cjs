@@ -247,6 +247,36 @@ test('transient failures preserve the last successful totals; denied access clea
   assert.equal((await live.readSavedPulse('vbr',scope)).inventory,undefined)
 })
 
+test('VB365 persists each workload observation with its original timestamp and only its aggregate counts',async t=>{
+  const dir=await fs.promises.mkdtemp(path.join(os.tmpdir(),'pulse-workload-counts-'))
+  const original=process.cwd(), file=require.resolve('../lib/server/pulse-summary.ts')
+  t.after(()=>fs.promises.rm(dir,{recursive:true,force:true}))
+  delete require.cache[file]
+  let live
+  try { process.chdir(dir); live=require(file) } finally { process.chdir(original) }
+  const now=Date.now(), scanAt=ms=>new Date(now+ms).toISOString()
+  const read=async()=>({})
+  const observation=(overdue,asOf)=>({
+    asOf,complete:true,warnings:[],rows:Array.from({length:overdue},(_,i)=>({id:'hidden-'+i,category:'vbm-User',status:'overdue'})),
+  })
+  for (const detail of [observation(7,scanAt(-60000)),observation(4,scanAt(-1000))]) {
+    assert.equal(await live.observeVbmWorkloads(scope,read,async()=>detail),detail)
+    const saved=(await live.readSavedPulse('vbm',scope)).missed
+    assert.equal(saved.updatedAt,detail.asOf)
+    assert.equal(saved.value.overdue,detail.rows.length)
+    assert.doesNotMatch(JSON.stringify(saved),/hidden-/)
+  }
+  const partial={...observation(0,scanAt(-500)),complete:false}
+  await assert.rejects(live.observeVbmWorkloads(scope,read,async()=>partial),/Recovery point evidence is unavailable/)
+  assert.equal((await live.readSavedPulse('vbm',scope)).missed.value.overdue,4)
+  const denied=Object.assign(Error('Access denied'),{status:403})
+  await assert.rejects(live.observeVbmWorkloads(scope,async()=>{throw denied},async checked=>{
+    try { await checked('/v8/Jobs') } catch { /* Some source adapters convert this to partial coverage. */ }
+    return partial
+  }),error=>error===denied)
+  assert.equal((await live.readSavedPulse('vbm',scope)).missed,undefined)
+})
+
 test('one complete scan warms each smaller range and persists independent scoped category totals', async t => {
   const dir=await fs.promises.mkdtemp(path.join(os.tmpdir(),'pulse-ranges-'))
   t.after(()=>fs.promises.rm(dir,{recursive:true,force:true}))

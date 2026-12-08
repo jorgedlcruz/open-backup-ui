@@ -4,6 +4,7 @@ import { knownSize } from '../restore-points/model'
 import { time } from '../investigation/model'
 
 const text = z.string().nullish()
+const retentionInterval = z.union([z.string(), z.number().int().nonnegative().transform(String)]).nullish()
 const ref = text.transform(value => value?.toLowerCase())
 const id = z.string().min(1).transform(value => value.toLowerCase())
 const bool = z.boolean().nullish()
@@ -21,7 +22,7 @@ export const sessionSchema = z.object({ id, jobId: ref, repositoryId: ref, mainS
     transferredDataBytes: number, processedObjects: number, bottleneck: text }).nullish() })
 export const repositorySchema = z.object({ id, name: text, description: text, path: text, capacityBytes: number, freeSpaceBytes: number,
   isOutdated: bool, isOutOfSync: bool, isOutOfOrder: bool, outOfOrderReason: text, maintenanceMode: text,
-  retentionType: text, retentionPeriodType: text, dailyRetentionPeriod: text, monthlyRetentionPeriod: text, yearlyRetentionPeriod: text,
+  retentionType: text, retentionPeriodType: text, dailyRetentionPeriod: retentionInterval, monthlyRetentionPeriod: retentionInterval, yearlyRetentionPeriod: text,
   objectStorage: z.object({ id: ref, type: text, sizeLimitEnabled: bool, sizeLimitGB: number, usedSpaceBytes: number, freeSpaceBytes: number,
     enableImmutability: bool, enableImmutabilityGovernanceMode: bool, immutabilityPeriodDays: number }).nullish() })
 export const organizationSchema = z.object({ id, name: text, type: text, backedUpOrganizationId: ref })

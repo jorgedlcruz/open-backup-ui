@@ -81,6 +81,38 @@ test('session tool uses scoped investigation routes and verifies the returned id
   await assert.rejects(callMcpTool('get_session',{platform:'vbr',sessionId:id},ctx),{code:'source_unavailable'})
 })
 
+test('VB365 missed counts and paginated workload details use the same observation',async()=>{
+  const asOf='2026-12-08T07:46:17.422Z'
+  const rows=['one','two','three','four'].map(id=>({id,status:'overdue',jobs:[]}))
+  rows.push({id:'undetermined',status:'unknown',jobs:[]})
+  let summary={updatedAt:asOf,value:{overdue:4,awaitingFirst:0,unknown:1,complete:false}}
+  const ctx=fixture(['vbm'],path=>{
+    if(path==='/api/vbm/pulse-summary') return {missed:{updatedAt:'2026-12-07T23:00:00Z',value:{overdue:7}}}
+    if(path==='/api/vbm/pulse-workloads?summary=true') {
+      if(!summary) throw Error('workloads unavailable')
+      return summary
+    }
+    if(path==='/api/vbm/pulse-workloads') return {asOf,rows,complete:false}
+    return {}
+  })
+  const overview=async()=>(await callMcpTool('get_protection_overview',{platform:'vbm'},ctx)).sources[0]
+  const totals=await overview()
+  const list=offset=>callMcpTool('list_workloads',{platform:'vbm',status:'overdue',offset,limit:2},ctx)
+  const first=await list(0), second=await list(first.nextOffset)
+  assert.equal(totals.missedUpdatedAt,first.asOf)
+  assert.equal(totals.missed.overdue,first.matchingLoaded)
+  assert.equal(totals.missed.overdue,first.items.length+second.items.length)
+  assert.equal(totals.missed.complete,false)
+  summary={updatedAt:asOf,value:{overdue:0,awaitingFirst:0,unknown:0,complete:true}}
+  assert.equal((await overview()).missed.overdue,0)
+  summary=null
+  const unavailable=await overview()
+  assert.equal(unavailable.missed,null)
+  assert.equal(unavailable.missedUpdatedAt,null)
+  for(const query of ['?summary=false','?summary=true&refresh=true','?summary=true&summary=true'])
+    assert.equal(isMcpReadPath('vbm','/api/vbm/pulse-workloads'+query),false)
+})
+
 test('per-source Pulse preserves partial and unavailable history and the other platform response',async()=>{
   const ctx=fixture(['vbr','vbm'],(path,p)=>{
     if(p==='vbr')throw Error('sensitive endpoint detail')

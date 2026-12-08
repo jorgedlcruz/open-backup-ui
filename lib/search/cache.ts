@@ -3,6 +3,7 @@ import type { SearchIndex, PreviewResponse } from './model'
 import { cacheRefreshMs } from '../server/cache-settings'
 
 type Entry<T> = { value?: T; observedAt: number; pending?: Promise<T> }
+export const PARTIAL_CACHE_MS = 15_000
 export class SearchCache<T extends { complete: boolean } = SearchIndex> {
   private entries = new Map<string, Entry<T>>()
   constructor(private clock = Date.now, private limit = 8, private ttl: number | (() => number) = 5 * 60 * 1000,
@@ -12,7 +13,7 @@ export class SearchCache<T extends { complete: boolean } = SearchIndex> {
     if (signal.aborted) throw new DOMException('Search cancelled', 'AbortError')
     const previous = this.entries.get(key)
     if (!refresh && previous?.value) {
-      const ttl = previous.value.complete ? (typeof this.ttl === 'function' ? this.ttl() : this.ttl) : 15_000
+      const ttl = previous.value.complete ? (typeof this.ttl === 'function' ? this.ttl() : this.ttl) : PARTIAL_CACHE_MS
       if (this.clock() - previous.observedAt < ttl) return previous.value
     }
     if (previous?.pending) {

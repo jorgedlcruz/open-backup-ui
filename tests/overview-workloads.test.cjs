@@ -8,12 +8,39 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { firstDue, assess, enrichProtectedRows } = require('../lib/overview/workloads.ts')
 const { loadVbrWorkloads, protectedVbrWorkloads, vbrSchedule } = require('../lib/overview/vbr-workloads.ts')
-const { createVbrWorkloadCache } = require('../lib/overview/workload-cache.ts')
+const { createVbrWorkloadCache, createVbmWorkloadCache } = require('../lib/overview/workload-cache.ts')
 const { loadVbmWorkloads, vbmSchedule } = require('../lib/overview/vbm-workloads.ts')
 const id = n => 'be9741aa-89eb-4694-8aba-' + String(n).padStart(12, '0')
 const now = new Date('2026-11-28T15:15:00Z')
 const daily = {mode:'daily', days:[0,1,2,3,4,5,6], wallTime:'23:00', anchor:'2026-11-28T23:00:00Z'}
 const date = text => Date.parse(text)
+
+test('VB365 summary and detail retain stable unknowns for the customer TTL and retry an actual failed read together',async()=>{
+  let clock=0,scans=0,error
+  const ttl=60000, signal=new AbortController().signal
+  const cached=createVbmWorkloadCache(()=>clock,()=>ttl)
+  const read=async()=>{if(error)throw error}
+  const scan=async checked=>{
+    scans++
+    try { await checked('/v8/JobSessions') } catch { /* Partial evidence can still name a workload. */ }
+    return {asOf:new Date(clock).toISOString(),rows:[{id:'workload',status:'unknown'}],complete:false,warnings:['Schedule unknown']}
+  }
+  const get=(force=false)=>cached('my scope',read,scan,signal,force)
+  const initial=await get()
+  clock=30000
+  assert.equal((await get()).detail.asOf,initial.detail.asOf)
+  assert.equal(initial.retryAt,undefined)
+  assert.equal(scans,1)
+  error=Object.assign(new Error('dashboard unavailable'),{status:502})
+  const retry=await get(true)
+  assert.equal(retry.retryAt,45000)
+  clock=44999
+  assert.equal((await get()).detail.asOf,retry.detail.asOf)
+  assert.equal(scans,2)
+  error=undefined;clock=45000
+  assert.equal((await get()).retryAt,undefined)
+  assert.equal(scans,3)
+})
 
 test('VBR details keep stable coverage limitations for the settings interval, while real failures retry early',async()=>{
   let clock=0,ttl=60000,calls=0, failure

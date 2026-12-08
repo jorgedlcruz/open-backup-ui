@@ -367,8 +367,8 @@ export interface VB365Repository {
   retentionType: string;
   retentionPeriodType: string;
   yearlyRetentionPeriod?: string;
-  dailyRetentionPeriod?: string;
-  monthlyRetentionPeriod?: string;
+  dailyRetentionPeriod?: number | string | null;
+  monthlyRetentionPeriod?: number | string | null;
   retentionFrequencyType?: string;
   proxyId: string;
   isLongTerm: boolean;
