@@ -1,0 +1,167 @@
+// Open Backup UI v1.4.0
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs'), ts = require('typescript')
+require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+}).outputText, file)
+const { collectInspection } = require('../lib/protection-inspection/collect.ts')
+const { readInspection } = require('../lib/protection-inspection/cache.ts')
+const { parseInspectionQuery } = require('../lib/protection-inspection/query.ts')
+const { TopologyRequestError } = require('../lib/topology/load.ts')
+
+const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
+const now = new Date('2026-03-01T02:00:00Z'), at = '2026-03-01T00:58:00Z'
+const run = { id: id(2), jobId: id(1), name: 'Nightly', state: 'Stopped', result: { result: 'Success' }, sessionType: 'BackupJob', creationTime: at }
+const obj = { id: id(3), backupId: id(4), platformName: 'VMware', type: 'VirtualMachine', name: 'vm-one' }
+const point = { id: id(5), backupId: id(4), sessionId: id(2), creationTime: at, originalSize: 1234, type: 'Increment' }
+const task = { id: id(6), sessionId: id(2), name: 'vm-one', state: 'Stopped', type: 'Backup', sessionType: 'BackupJob',
+  result: { result: 'Failed' }, creationTime: at, progress: { processedSize: 0 } }
+const options = scope => ({ scope, source: 'test', revision: '1.3-rev3', signal: new AbortController().signal, now })
+function source(patch = {}) {
+  const paths = {
+    '/api/v1/jobs/states': [{id:id(1), name:'Nightly', type:'VSphereBackup'}],
+    '/api/v1/sessions': [run], '/api/v1/taskSessions': [task],
+    '/api/v1/backups': [{id:id(4), name:'copy', jobId:id(1)}], '/api/v1/backupObjects': [obj],
+    ['/api/v1/backupObjects/' + obj.id + '/restorePoints']: [point], ...patch,
+  }
+  const calls = []
+  const read = async path => {
+    calls.push(path)
+    const url = new URL(path,'https://example.invalid')
+    if (url.pathname === '/api/v1/serverInfo') return { buildVersion:'13.1.0.411' }
+    const rows = paths[url.pathname]
+    if (rows instanceof Error) throw rows
+    assert.ok(Array.isArray(rows), 'Unexpected path ' + url.pathname)
+    const skip = Number(url.searchParams.get('skip') ?? 0), limit = Number(url.searchParams.get('limit') ?? 200)
+    const data = rows.slice(skip, skip + limit)
+    return {data, pagination:{ skip, count:data.length, total:rows.length }}
+  }
+  return {read, calls}
+}
+test('retained points across copies use UTC dates, native sizes and exact session and point links', async () => {
+  const {read, calls} = source({
+    '/api/v1/backupObjects': [obj, {...obj, backupId:id(20)}],
+    ['/api/v1/backupObjects/' + obj.id + '/restorePoints']: [
+      point, {...point, id:id(7), creationTime:'2026-02-22T19:00:00-05:00'},
+      {...point, id:id(8), creationTime:'2026-02-22T23:59:59Z'}, {...point, id:id(9), creationTime:'2026-03-01T02:00:01Z'},
+    ],
+  })
+  const snapshot = await collectInspection(read,'points',7,options('point-boundaries'))
+  assert.equal(snapshot.inventoryComplete, true)
+  assert.equal(snapshot.rows.length, 1)
+  const [row] = snapshot.rows
+  assert.equal(row.complete, true)
+  assert.deepEqual(row.events.map(e => e.id), [point.id, id(7)])
+  assert.equal(row.events[1].at, '2026-02-23T00:00:00.000Z')
+  assert.equal(row.events[0].sizeBytes, 1234)
+  assert.equal(row.events[0].sizeKind, 'original')
+  assert.equal(row.events[0].href,'/vbr/jobs/' + id(1) + '?session=' + id(2))
+  const url = new URL(row.events[0].pointHref,'https://example.invalid')
+  assert.equal(url.searchParams.get('objectId'), obj.id)
+  assert.equal(url.searchParams.get('pointId'), point.id)
+  assert.ok(calls.every(path => !path.includes('/taskSessions')))
+  const queried = calls.find(path => path.includes('/restorePoints?'))
+  const bounds = new URL(queried, 'https://example.invalid').searchParams
+  assert.equal(bounds.get('createdAfterFilter'),'2026-02-22T23:59:59.999Z')
+  assert.equal(bounds.get('createdBeforeFilter'),'2026-03-01T02:00:00.001Z')
+})
+test('an all-time Protected Data window can supply inspection; a date window cannot supply all-time history',async()=>{
+  const {readObjectRestorePointWindow}=require('../lib/restore-points/cached-collection.ts')
+  const older={...point,id:id(29),creationTime:'2025-12-01T00:00:00Z'}
+  const range={start:Date.parse('2026-02-23T00:00:00Z'),end:now.getTime()}
+  const calls=[]
+  let forbidden=false
+  const read=async path=>{
+    calls.push(path)
+    if(forbidden) throw new TopologyRequestError('forbidden',403)
+    const bounded=new URL(path,'https://example.invalid').searchParams.has('createdAfterFilter')
+    const data=bounded ? [point]:[point,older]
+    return { data, pagination:{skip:0,total:data.length} }
+  }
+  for(const [scope,firstRange] of [['range-first',true],['full-first',false]]){
+    const initial=calls.length
+    await readObjectRestorePointWindow(read,scope,obj.id,firstRange ? {range}:{})
+    const full=await readObjectRestorePointWindow(read,scope,obj.id)
+    assert.equal(full.pointCount,2)
+    const bounded=await readObjectRestorePointWindow(read,scope,obj.id,{range})
+    assert.deepEqual(bounded.data.map(item=>item.id),[point.id])
+    assert.equal(calls.length-initial,firstRange?2:1)
+    forbidden=true
+    await assert.rejects(readObjectRestorePointWindow(read,scope,obj.id,{range,refresh:true}),{status:403})
+    await assert.rejects(readObjectRestorePointWindow(read,scope,obj.id),{status:403})
+    forbidden=false
+  }
+})
+test('actual task result and processed zero survive a successful parent run', async () => {
+  const { read } = source()
+  const { rows, warnings } = await collectInspection(read,'tasks',7,options('task-link'))
+  assert.deepEqual(warnings, [])
+  const [event] = rows[0].events
+  assert.equal(event.status,'failed')
+  assert.equal(event.href, '/vbr/sessions/' + id(2) + '?task=' + id(6))
+  assert.equal(event.taskId,id(6))
+  assert.equal(event.sizeBytes,0)
+  assert.equal(event.sizeKind,'processed')
+})
+test('ambiguous names stay unknown; explicit restore-point membership resolves a renamed object', async () => {
+  const second = {...obj,id:id(10)}
+  const {read} = source({
+    '/api/v1/backupObjects':[obj,second],
+    ['/api/v1/backupObjects/' + second.id + '/restorePoints']: [],
+    '/api/v1/taskSessions':[task, {...task,id:id(27),restorePointId:point.id,name:'Name before rename'}],
+  })
+  const { rows, inventoryComplete } = await collectInspection(read,'tasks',30,options('ambiguous-owners'))
+  assert.equal(inventoryComplete, false)
+  assert.deepEqual(rows.map(r => r.events.map(e => e.taskId)), [[id(27)],[]])
+  assert.ok(rows.every(row => !row.complete))
+})
+test('job history includes jobs without runs and excluded infrastructure sessions never appear',async()=>{
+  const {read,calls} = source({
+    '/api/v1/jobs/states':[ {id:id(1),name:'Nightly'}, {id:id(20),name:'New job'} ],
+    '/api/v1/sessions':[run,{...run,id:id(98),sessionType:'Infrastructure'}],
+  })
+  const {rows} = await collectInspection(read,'jobs',90,options('job-runs'))
+  assert.deepEqual(rows.map(row => row.events.map(event => event.id)), [[run.id],[]])
+  assert.ok(rows.every(row => row.complete))
+  assert.ok(calls.every(path => !path.includes('backupObjects') && !path.includes('taskSessions')))
+})
+test('permission-limited object point read cannot become a confirmed empty row', async () => {
+  const {read} = source({ ['/api/v1/backupObjects/' + obj.id + '/restorePoints']:new TopologyRequestError('blocked',403) })
+  const {rows,warnings} = await collectInspection(read,'points',7,options('restricted'))
+  assert.deepEqual(rows[0].events,[])
+  assert.equal(rows[0].complete,false)
+  assert.ok(warnings.some(note => note.includes('cannot read')))
+})
+test('cache reuses snapshots across filters, isolates principals and reads one object on cold exact-row queries',async()=>{
+  const second = {...obj,id:id(10)}
+  const {read,calls} = source({
+    '/api/v1/backupObjects':[obj,second], ['/api/v1/backupObjects/' + second.id + '/restorePoints']:[],
+  })
+  const context = options('cache-a')
+  await readInspection(read,'points',7,{...context,rowId:obj.id})
+  assert.ok(!calls.some(path => path.includes(second.id)))
+  const snapshot=await readInspection(read,'points',7,context), n=calls.length
+  assert.equal(snapshot.rows.length,2)
+  await readInspection(read,'points',7,{...context,rowId:second.id})
+  assert.equal(calls.length,n)
+  await readInspection(read,'points',7,options('cache-b'))
+  assert.ok(calls.length>n)
+})
+test('job run history is shared with object inspection for the same principal and window',async()=>{
+  const {read,calls} = source(), input = options('shared-history')
+  const jobs = await readInspection(read,'jobs',30,input)
+  const { rows, evidenceFrom } = await readInspection(read,'tasks',30,{...input,now:new Date(now.getTime()+60_000)})
+  assert.equal(calls.filter(path => path.startsWith('/api/v1/sessions?')).length,1)
+  assert.equal(rows[0].events[0].status,'failed')
+  assert.equal(evidenceFrom,jobs.asOf)
+  await readInspection(read,'jobs',30,{...input,refresh:true})
+  assert.equal(calls.filter(path => path.startsWith('/api/v1/sessions?')).length,2)
+})
+test('request accepts 7/30/90 days and bounded exact-day detail; malformed inputs are rejected',()=>{
+  const parse = text => parseInspectionQuery(new URLSearchParams(text))
+  for (const days of [7,30,90]) assert.equal(parse('days='+days).days,days)
+  assert.equal(parse('format=evidence&rowId=abc&evidenceDay=2024-02-29&eventLimit=50').eventLimit,50)
+  for (const input of ['days=8','days=7&days=90','limit=51','mode=sessions','rowId=a%00b','offset=-1','format=evidence','evidenceDay=2025-02-29','eventLimit=3'])
+    assert.equal(parse(input),undefined,input)
+})

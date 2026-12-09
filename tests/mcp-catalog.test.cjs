@@ -19,6 +19,67 @@ function fixture(sources, load) {
   }}
 }
 
+test('inspection MCP tools are granted only to VBR, preserve exact UTC cells and paginate the underlying evidence', async()=>{
+  const {selectInspection}=require('../lib/protection-inspection/model')
+  const {parseInspectionQuery}=require('../lib/protection-inspection/query')
+  const {inspectionMcpSummary,inspectionMcpEvidence}=require('../lib/protection-inspection/mcp')
+  const rowId='vm:A+B',jobId='job-123',date='2026-12-08',sessionId='run-1',taskId='task-1'
+  const event={id:'e1',at:date+'T03:01:00Z',status:'success',jobId,jobName:'Nightly',sessionId,taskId,
+    sizeBytes:45,sizeKind:'processed',href:'/vbr/sessions/'+sessionId+'?task='+taskId,rawLog:'sensitive'}
+  const snapshot={mode:'tasks',asOf:'2026-12-09T07:00:00Z',days:7,inventoryComplete:true,warnings:[],rows:[
+    {id:rowId,name:'A + B',type:'Virtual machine',complete:false,href:'/vbr/protected-data/'+rowId,
+      jobs:[{id:jobId,name:'Nightly'}],events:[event,{...event,id:'e2',at:date+'T03:03:00Z',status:'warning'}]},
+  ]}
+  const ctx=fixture(['vbr'],path=>{
+    const parsed=parseInspectionQuery(new URL(path,'http://local').searchParams)
+    assert.ok(parsed)
+    const page=selectInspection(snapshot,parsed.filters,parsed.offset,parsed.limit)
+    return parsed.format==='summary' ? inspectionMcpSummary(page) : inspectionMcpEvidence(page,parsed.eventOffset,parsed.eventLimit)
+  })
+  const result=await callMcpTool('inspect_protection',{mode:'tasks',search:'A + B',type:'Virtual machine',jobId},ctx)
+  assert.equal(result.asOf,snapshot.asOf)
+  assert.equal(result.rows[0].id,rowId)
+  assert.equal(result.rows[0].complete,false)
+  assert.deepEqual(result.rows[0].observedDays,[{date,count:2,state:'warning'}])
+  assert.equal(result.rows[0].events,undefined)
+  assert.equal(result.nextOffset,null)
+  const cell={mode:'tasks',rowId,date,jobId,limit:1}
+  const first=await callMcpTool('get_inspection_evidence',cell,ctx)
+  assert.equal(first.total,2)
+  assert.equal(first.nextOffset,1)
+  assert.equal(first.events[0].id,'e2')
+  const next=await callMcpTool('get_inspection_evidence',{...cell,offset:first.nextOffset},ctx)
+  assert.equal(next.nextOffset,null)
+  assert.equal(next.events[0].href,event.href)
+  assert.equal(next.events[0].taskId,taskId)
+  assert.equal(next.events[0].sizeKind,'processed')
+  assert.doesNotMatch(JSON.stringify(next),/sensitive|rawLog/)
+  const noData=await callMcpTool('get_inspection_evidence',{...cell,date:'2026-12-07'},ctx)
+  assert.equal(noData.state,'unknown')
+  assert.equal(noData.row.id,rowId)
+  for(const name of ['inspect_protection','get_inspection_evidence']) {
+    assert.ok(!listMcpTools(['vbm','one']).some(tool=>tool.name===name))
+    await assert.rejects(callMcpTool(name,{},fixture(['vbm'],()=>assert.fail())),{code:'unknown_tool'})
+  }
+  await assert.rejects(callMcpTool('get_inspection_evidence',{...cell,date:'2026-02-30'},ctx),{code:'invalid_arguments'})
+  const path=ctx.paths[0]
+  assert.equal(isMcpReadPath('vbm',path),false)
+  for (const extra of ['&refresh=true','&format=page','&sourceId=elsewhere','&eventLimit=100','&limit=1'])
+    assert.equal(isMcpReadPath('vbr',path+extra),false,extra)
+})
+
+test('inspection summaries keep a usable next offset when a dense 90-day page exceeds the MCP byte budget',()=>{
+  const {inspectionMcpSummary}=require('../lib/protection-inspection/mcp')
+  const {inspectionDates}=require('../lib/protection-inspection/model')
+  const asOf='2026-12-09T07:00:00Z',dates=inspectionDates(asOf,90)
+  const rows=Array.from({length:25},(_,i)=>({id:String(i),name:'VM '+i,type:'VM',complete:true,jobs:[],
+    events:dates.map(at=>({id:at,at:at+'T07:00:00Z',status:'retained'}))}))
+  const out=inspectionMcpSummary({mode:'points',asOf,days:90,dates,inventoryComplete:true,warnings:[],rows,total:125,offset:50,nextOffset:75})
+  assert.ok(out.rows.length>0 && out.rows.length<25)
+  assert.equal(out.nextOffset,50+out.rows.length)
+  assert.equal(out.rows[0].observedDays.length,90)
+})
+
 test('discovery, invocation and the transport all enforce the granted platforms and exact routes', async()=>{
   assert.deepEqual(listMcpTools([]),[])
   const names=listMcpTools(['one']).map(t=>t.name)

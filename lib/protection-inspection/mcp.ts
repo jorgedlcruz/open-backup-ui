@@ -1,0 +1,52 @@
+// Open Backup UI v1.4.0
+import { page as boundPage, project } from '../mcp/data-page'
+import { inspectionCell, type InspectionEvent, type InspectionPage, type InspectionRow } from './model'
+
+function rowIdentity(row: InspectionRow) {
+  return project(row, 'id name type href complete')
+}
+
+function summaryRow(row: InspectionRow) {
+  const byDate = new Map<string, InspectionEvent[]>()
+  for (const event of row.events) {
+    const date = event.at.slice(0, 10)
+    const day = byDate.get(date)
+    if (day) day.push(event)
+    else byDate.set(date, [event])
+  }
+  return {
+    ...rowIdentity(row),
+    jobCount: row.jobs.length,
+    observedDays: [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, events]) => ({
+      date, ...inspectionCell(events, row.complete),
+    })),
+  }
+}
+
+function coverage(page: InspectionPage) {
+  return {
+    mode: page.mode, asOf: page.asOf, evidenceFrom: page.evidenceFrom, days: page.days, timezone: 'UTC',
+    inventoryComplete: page.inventoryComplete, dates: page.dates,
+    warnings: page.warnings.slice(0, 10).map(message => message.slice(0, 200)),
+  }
+}
+
+// Keep raw events and unbounded facet lists off the MCP loopback transport.
+// The UI and MCP share UTC-day status and the completeness of the underlying evidence.
+export function inspectionMcpSummary(page: InspectionPage) {
+  const rows = boundPage(page.rows, { offset: 0, limit: page.rows.length }, summaryRow)
+  const nextOffset = rows.nextOffset === null ? page.nextOffset : page.offset + rows.nextOffset
+  return { ...coverage(page), total: page.total, offset: page.offset, nextOffset, rows: rows.items }
+}
+
+export function inspectionMcpEvidence(page: InspectionPage, offset: number, limit: number) {
+  const row = page.rows[0]
+  const day = page.dates[0] ?? null
+  if (!row || !day) return { ...coverage(page), row: null, date: day, total: 0, offset, nextOffset: null, events: [] }
+  const events = boundPage(row.events, { offset, limit }, event =>
+    project(event, 'id at kind status jobId jobName sessionId taskId sizeBytes sizeKind href pointHref'))
+  return {
+    ...coverage(page), row: rowIdentity(row), date: day, ...inspectionCell(row.events, row.complete),
+    total: events.matchingLoaded, offset: events.offset, nextOffset: events.nextOffset, events: events.items,
+  }
+}

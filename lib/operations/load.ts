@@ -29,10 +29,9 @@ function interruptedSessionRead(error: unknown) {
 }
 
 // Preserve existing filters on every page, deduplicate IDs and report bounded/partial reads.
-export async function readOperationsCollection<T extends { id: string }>(read: Read, path: string, schema: z.ZodType<T>, max = 5000, identity: (item: T) => string = item => item.id, retainPartialPages: boolean | ((error: unknown) => boolean) = false): Promise<Collection<T>> {
+export async function readOperationsCollection<T extends { id: string }>(read: Read, path: string, schema: z.ZodType<T>, max = 5000, identity: (item: T) => string = item => item.id, retainPartialPages: boolean | ((error: unknown) => boolean) = false, limit = 200): Promise<Collection<T>> {
   const items = new Map<string, T>()
   let skip = 0
-  const limit = 200
   const result = (complete: boolean) => ({data: [...items.values()], available: true, complete})
   const pageSchema = z.object({
     data: z.array(schema),

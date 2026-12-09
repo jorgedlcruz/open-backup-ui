@@ -28,6 +28,10 @@ const range = z.union([z.literal(7),z.literal(30)]).default(7)
 const offset = z.number().int().min(0).max(1000000).default(0)
 const limit = z.number().int().min(1).max(50).default(20)
 const paging = {offset,limit,search:z.string().max(128).optional()}
+const inspectionMode = z.enum(['points','tasks','jobs'])
+const inspectionDays = z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7)
+const filterText = (max:number) => z.string().min(1).max(max).regex(/^[^\u0000-\u001f\u007f]+$/u)
+const inspectionPath = '/api/vbr/protection-inspection'
 const alarmId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const alarmRanges = ['24h','7d','30d','90d'] as const
 const backupPlatforms = ['vbr','vbm'] as const
@@ -73,6 +77,22 @@ export function isMcpReadPath(platform:McpPlatform, path:string):boolean {
   if (route===prefix+(platform==='vbr'?'/protected-data':'/protected-operations') && shape('view')) return params.get('view')==='overview'
   const detail=(kind:string)=>new RegExp('^'+prefix+'/investigation/'+kind+'/'+uuidPattern+'$','i').test(route)
   if (platform==='vbr') {
+    if (route===inspectionPath) {
+      const common = ['format','mode','days','offset','limit']
+      if (!valid('mode',inspectionMode.options) || !valid('days',['7','30','90']) ||
+          !integer('offset',1000000) || !integer('limit',50) || Number(params.get('limit'))<1) return false
+      if (params.has('job') && !filterText(256).safeParse(params.get('job')).success) return false
+      if (valid('format',['summary'])) {
+        const optional = ['search','job','type'].filter(key=>params.has(key))
+        return shape(...common,...optional) && ['search','type'].every(key=>
+          !params.has(key) || filterText(128).safeParse(params.get(key)).success)
+      }
+      return valid('format',['evidence']) &&
+        shape(...common,'rowId','evidenceDay','eventOffset','eventLimit',...(params.has('job')?['job']:[])) &&
+        params.get('offset')==='0' && params.get('limit')==='1' &&
+        filterText(256).safeParse(params.get('rowId')).success && z.iso.date().safeParse(params.get('evidenceDay')).success &&
+        integer('eventOffset',1000000) && integer('eventLimit',50) && Number(params.get('eventLimit'))>0
+    }
     if (new RegExp('^/api/vbr/workloads/'+uuidPattern+'$','i').test(route)) return !query
     if (route===prefix+'/operations') return shape('range') && valid('range',['7d','30d'])
     if (detail('jobs')) return shape('range') && valid('range',['7d','30d'])
@@ -248,7 +268,10 @@ function availableTools(sources:readonly McpPlatform[]) {
       return {platform:view.platform,dataset:view.name,...project(raw,'fetchedAt'),...result}
     }))
   }
-  if (sources.includes('vbr')) addVbrAssessments(tools)
+  if (sources.includes('vbr')) {
+    addVbrAssessments(tools)
+    addInspectionTools(tools)
+  }
   if (sources.includes('one')) addOneTools(tools)
   if (sources.includes('vro')) {
     tools.push(define('list_recovery_plans','Veeam Recovery Orchestrator plans, readiness checks, last tests and upcoming schedules.',z.strictObject({offset,limit}),async(args,ctx)=>{
@@ -293,6 +316,24 @@ function addVbrAssessments(tools:Tool[]) {
       growthGBPerDay:trend.slope,daysTo80Percent:trend.daysTo80,
       projectedUsedBytes:trend.values.length ? trend.values[trend.values.length-1].bytes : null}
   }))
+}
+
+function addInspectionTools(tools:Tool[]) {
+  const common = {mode:inspectionMode, days:inspectionDays, jobId:filterText(256).optional()}
+  tools.push(define('inspect_protection',
+    'Daily VBR Protection Inspection and Job Inspection grid for 7, 30 or 90 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. Rows list observed days only. An omitted day means no observed evidence when complete, or unknown when incomplete. Use nextOffset for more rows.',
+    z.strictObject({...common, search:filterText(128).optional(), type:filterText(128).optional(), offset, limit}),
+    async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
+      format:'summary', mode:args.mode, days:args.days, offset:args.offset, limit:args.limit,
+      ...(args.search && {search:args.search}), ...(args.jobId && {job:args.jobId}), ...(args.type && {type:args.type}),
+    }))))
+  tools.push(define('get_inspection_evidence',
+    'Read the evidence behind one inspection cell. Pass its exact row ID, UTC date, mode, window and optional job filter from inspect_protection. Returns observed times, job names, exact session and task IDs, source-reported sizes and drill-down links when available. Use nextOffset for additional events on that date.',
+    z.strictObject({...common, rowId:filterText(256), date:z.iso.date(), offset, limit:limit.default(10)}),
+    async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
+      format:'evidence', mode:args.mode, days:args.days, offset:0, limit:1, rowId:args.rowId, evidenceDay:args.date,
+      eventOffset:args.offset, eventLimit:args.limit, ...(args.jobId && {job:args.jobId}),
+    }))))
 }
 
 function addOneTools(tools:Tool[]) {

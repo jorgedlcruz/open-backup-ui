@@ -67,11 +67,11 @@ export function Workloads({ evidence, onInspect }: { evidence: Pick<Evidence, 't
 </FilterWorkspace></>
 }
 
-export function SessionWorkspace({ id, jobId, revision, onSelect, sourceKey }: { id: string; jobId?: string; revision: number; onSelect: (id: string) => void; sourceKey?:string }) {
+export function SessionWorkspace({ id, jobId, revision, onSelect, sourceKey, initialTask }: { id: string; jobId?: string; revision: number; onSelect: (id: string) => void; sourceKey?:string; initialTask?: string }) {
   const { t, formatNumber, date, label, rate, notice, attemptLabel, duration, bytes } = useInvestigationPresentation()
   const load = useCallback((signal: AbortSignal) => veeamApi.getSessionInvestigation(id, signal, sourceKey), [id,sourceKey])
   const { data, error, loading } = useEvidence(load, revision)
-  const [tab, setTab] = useState<'workloads' | 'logs'>('workloads'), [taskId, setTaskId] = useState<string | null>(null)
+  const [tab, setTab] = useState<'workloads' | 'logs'>('workloads'), [taskId, setTaskId] = useState<string | null>(initialTask ?? null)
   if (!data || (sourceKey && error)) return <section className={ops.panel}>{error ? <Notice error>{notice(error)}</Notice> : <Loading />}</section>
   if (jobId && data.session.jobId !== jobId) return <Notice error>{t("This session belongs to a different job.")} <Link href={`/vbr/sessions/${id}`}>{t("Open its session investigation.")}</Link></Notice>
   const session = data.session
@@ -98,12 +98,12 @@ export function SessionWorkspace({ id, jobId, revision, onSelect, sourceKey }: {
   </div>
 }
 
-export function SessionPage({ id, sourceKey }: { id: string; sourceKey?:string }) {
+export function SessionPage({ id, sourceKey, initialTask }: { id: string; sourceKey?:string; initialTask?: string }) {
   const { t } = useInvestigationPresentation()
   const { revision, refresh } = useRefresh(), router = useRouter()
   return <main className={cn(ops.console, styles.standalone)}>
     <div className={styles.breadcrumbs}><Link className={ops.backLink} href="/vbr/lens/operations"><Trans>{"Job Operations"}</Trans></Link></div>
     <header className={ops.header}><div><h1><Trans>{"Session Investigation"}</Trans></h1><p>{t("Follow the run, isolate the workload, inspect the evidence.")}</p></div><Button variant="outline" onClick={refresh}><RefreshCw size={15} /> {' '}<Trans>{"Refresh"}</Trans></Button></header>
-    <SessionWorkspace key={id} id={id} sourceKey={sourceKey} revision={revision} onSelect={next => router.push(`/vbr/sessions/${next}` + (sourceKey ? '?' + new URLSearchParams({sourceKey}) : ''))} />
+    <SessionWorkspace key={id} id={id} sourceKey={sourceKey} initialTask={initialTask} revision={revision} onSelect={next => router.push(`/vbr/sessions/${next}` + (sourceKey ? '?' + new URLSearchParams({sourceKey}) : ''))} />
   </main>
 }

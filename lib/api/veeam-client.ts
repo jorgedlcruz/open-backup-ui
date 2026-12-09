@@ -102,6 +102,12 @@ export class VeeamApiClient {
     return this.requestWithVbrSession<T>(path, init);
   }
 
+  public getProtectionInspection(params: URLSearchParams, signal: AbortSignal) {
+    return this.requestWithVbrSession<import('@/lib/protection-inspection/model').InspectionPage>(
+      '/api/vbr/protection-inspection?' + params, { signal, cache: 'no-store' },
+    );
+  }
+
   public getDeploymentInsights(signal: AbortSignal, mode: 'read' | 'refresh' | 'enrich' = 'read') {
     const query = mode === 'read' ? '' : '?' + mode + '=true';
     return this.requestWithVbrSession<import('@/lib/deployment-insights/evidence-types').DeploymentEvidence>(

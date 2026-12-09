@@ -9,13 +9,18 @@ export class SearchCache<T extends { complete: boolean } = SearchIndex> {
   constructor(private clock = Date.now, private limit = 8, private ttl: number | (() => number) = 5 * 60 * 1000,
     private cacheable: (value: T) => boolean = () => true) {}
 
+  peek(key: string): T | undefined {
+    const entry = this.entries.get(key)
+    if (!entry?.value) return
+    const ttl = entry.value.complete ? (typeof this.ttl === 'function' ? this.ttl() : this.ttl) : PARTIAL_CACHE_MS
+    return this.clock() - entry.observedAt < ttl ? entry.value : undefined
+  }
+
   async read(key: string, load: () => Promise<T>, signal: AbortSignal, refresh = false): Promise<T> {
     if (signal.aborted) throw new DOMException('Search cancelled', 'AbortError')
+    const cached = refresh ? undefined : this.peek(key)
+    if (cached) return cached
     const previous = this.entries.get(key)
-    if (!refresh && previous?.value) {
-      const ttl = previous.value.complete ? (typeof this.ttl === 'function' ? this.ttl() : this.ttl) : PARTIAL_CACHE_MS
-      if (this.clock() - previous.observedAt < ttl) return previous.value
-    }
     if (previous?.pending) {
       try { return await previous.pending }
       catch (error) {

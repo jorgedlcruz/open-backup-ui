@@ -1,0 +1,286 @@
+// Open Backup UI v1.4.0
+import { z } from 'zod'
+import { investigationSessionSchema, recordStatus, taskSchema, validId, type Session } from '../investigation/model'
+import { readOperationsCollection } from '../operations/load'
+import { isProtectionSession, jobSchema, type Collection } from '../operations/model'
+import { readVbrObjectInventory } from '../overview/inventory-cache'
+import { protectedDataCache } from '../protected-data/cache'
+import { protectedType, resourceLabel } from '../protected-data/cloud-types'
+import { backupKey, backupSchema, type ObjectRecord } from '../protected-data/model'
+import { readObjectRestorePointWindow } from '../restore-points/cached-collection'
+import { knownSize, type RestorePoint } from '../restore-points/model'
+import { SearchCache } from '../search/cache'
+import { cacheRefreshMs } from '../server/cache-settings'
+import type { VbrReader, VbrRevision } from '../server/vbr-read'
+import { TopologyRequestError } from '../topology/load'
+import type { InspectionDays, InspectionEvent, InspectionJob, InspectionMode, InspectionRow, InspectionSnapshot } from './model'
+import { readInspectionHistory } from './history'
+
+const nativeTask = taskSchema.extend({
+  backupObjectId: z.string().nullish(), jobId: z.string().nullish(),
+})
+type NativeTask = z.infer<typeof nativeTask>
+export type InspectionInputs = { scope: string; source: string; revision: VbrRevision; signal: AbortSignal; refresh?: boolean; now?: Date; rowId?: string }
+type Window = { start: number; end: number }
+
+type RunHistory = Collection<Session> & { fetchedAt: string }
+const processCache = globalThis as typeof globalThis & { protectionInspectionRuns?: SearchCache<RunHistory> }
+const runCache = processCache.protectionInspectionRuns ??= new SearchCache<RunHistory>(Date.now, 6, cacheRefreshMs)
+
+const uid = (value?: string | null) => validId(value) ? value.toLowerCase() : undefined
+const noData = <T>(): Collection<T> => ({ data: [], complete: false, available: false })
+const size = (bytes?: number | null) => knownSize(bytes) ?? undefined
+function linkRun(sessionId?: string, jobId?: string) {
+  if (!sessionId) return
+  return jobId ? `/vbr/jobs/${jobId}?session=${sessionId}` : `/vbr/sessions/${sessionId}`
+}
+function recordOutcome(record: Session | NativeTask): InspectionEvent['status'] {
+  const status = recordStatus(record)
+  if (status === 'Success' || status === 'Succeeded') return 'success'
+  if (status === 'Warning') return 'warning'
+  if (status === 'Failed') return 'failed'
+  if (['Working','Running','Starting','Stopping','Postprocessing','WaitingSlot','WaitingRepository'].includes(status)) return 'running'
+  return 'other'
+}
+function dateInWindow(value: string | null | undefined, period: Window) {
+  const stamp = Date.parse(value || '')
+  return Number.isFinite(stamp) && stamp >= period.start && stamp <= period.end ? new Date(stamp).toISOString() : undefined
+}
+function includeJob(row: InspectionRow, job?: InspectionJob) {
+  if (job && !row.jobs.some(item => item.id === job.id)) row.jobs.push(job)
+}
+function inspectionSession(type?: string | null) {
+  return isProtectionSession({ sessionType: type }) || type === 'CdpPolicy' || type === 'PlatformBackupArchiveJob'
+}
+
+async function objectPoints(read: (path: string) => Promise<unknown>, scope: string, id: string, period: Window, refresh: boolean, observe: (stamp?: string) => void) {
+  // The existing object-scoped point cache also serves Protected Data drilldowns.
+  // Stop paging once a verified newest-first page crosses the UTC window.
+  let depth = 200
+  while (true) {
+    const page = await readObjectRestorePointWindow(read, scope, id, { pointLimit: depth, refresh: refresh && depth === 200, range: period })
+    observe(page.pointsFetchedAt)
+    let previous = Infinity, ordered = true, validDates = true
+    for (const point of page.data) {
+      const stamp = Date.parse(point.creationTime || '')
+      if (!Number.isFinite(stamp)) validDates = false
+      if (stamp > previous) ordered = false
+      previous = stamp
+    }
+    const covered = !page.hasMorePoints || (ordered && validDates && previous < period.start)
+    if (covered || !page.complete || depth >= 5000) {
+      return { data: page.data.filter(point => !!dateInWindow(point.creationTime, period)), complete: page.complete && covered && validDates, available: true }
+    }
+    depth = Math.min(depth * 2, 5000)
+  }
+}
+
+export async function collectInspection(raw: VbrReader, mode: InspectionMode, days: InspectionDays, input: InspectionInputs): Promise<InspectionSnapshot> {
+  const now = input.now ?? new Date()
+  const period = { start: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days + 1), end: now.getTime() }
+  const query = new URLSearchParams({ orderColumn: 'CreationTime', orderAsc: 'false',
+    createdAfterFilter: new Date(period.start - 1).toISOString(), createdBeforeFilter: new Date(period.end + 1).toISOString() })
+  const deadline = AbortSignal.timeout(45_000)
+  const signal = AbortSignal.any([input.signal, deadline])
+  const read = (path: string) => { signal.throwIfAborted(); return raw(path, input.revision, signal) }
+  const warnings = new Set<string>()
+  let oldestObservation = now.getTime()
+  function observe(stamp?: string) {
+    const value = Date.parse(stamp || '')
+    if (Number.isFinite(value)) oldestObservation = Math.min(oldestObservation, value)
+  }
+  function handleReadError(error: unknown) {
+    input.signal.throwIfAborted()
+    if (error instanceof TopologyRequestError && error.status === 401) throw error
+  }
+  async function optional<T>(label: string, work: Promise<Collection<T>>): Promise<Collection<T>> {
+    try {
+      const value = await work
+      if (!value.complete) warnings.add(`${label} is partial. Only returned records are shown.`)
+      return value
+    } catch (error) {
+      handleReadError(error)
+      warnings.add(error instanceof TopologyRequestError && error.status === 403
+        ? `The connected account cannot read ${label.toLowerCase()}.`
+        : `${label} is unavailable.`)
+      return noData()
+    }
+  }
+  const objectMode = mode !== 'jobs'
+  async function inventory() {
+    const snapshot = await readVbrObjectInventory((path) => read(path), input.source, input.scope, signal,
+      !!input.refresh, protectedDataCache.peek(input.scope))
+    observe(snapshot.previousInventoryAt || snapshot.fetchedAt)
+    const data = mode === 'points' && input.rowId ? snapshot.data.filter(object => object.id === input.rowId) : snapshot.data
+    const parents = new Map(snapshot.backups.data.map(backup => [backup.id, backup]))
+    return { data: data.map(object => {
+      const parentId = snapshot.backupLinks?.[backupKey(object)] || object.backupId
+      const linked = parents.get(parentId || '')
+      return object.jobId || !linked?.jobId ? object : { ...object, jobId: linked.jobId }
+    }), available: true, complete: snapshot.objectsComplete && !snapshot.previousInventoryAt }
+  }
+  const objectsPromise = objectMode ? optional('Protected Data inventory', inventory()) : Promise.resolve(noData<ObjectRecord>())
+  async function sessionHistory() {
+    const key = JSON.stringify([input.scope, input.revision, days, now.toISOString().slice(0, 10)])
+    const history = await runCache.read(key, async () => ({
+      ...await readInspectionHistory(read, '/api/v1/sessions?' + query, investigationSessionSchema, signal),
+      fetchedAt: now.toISOString(),
+    }), input.signal, input.refresh)
+    observe(history.fetchedAt)
+    return history
+  }
+  const pointsByObject = new Map<string, Collection<RestorePoint>>()
+  async function loadPoints() {
+    if (!objectMode) return
+    const objects = await objectsPromise
+    const ids = [...new Set(objects.data.map(object => object.id))]
+    let index = 0, totalPoints = 0
+    const scope = input.scope + '/' + input.revision
+    await Promise.all(Array.from({ length: Math.min(5, ids.length) }, async () => {
+      while (index < ids.length && !signal.aborted && totalPoints < 60_000) {
+        const id = ids[index++]
+        const points = await optional('Object restore-point history', objectPoints(read, scope, id, period, !!input.refresh, observe))
+        pointsByObject.set(id, points)
+        totalPoints += points.data.length
+      }
+    }))
+    if (index < ids.length) warnings.add('Some workloads exceeded the restore-point collection budget. Their missing evidence is marked unknown.')
+  }
+  const [jobs, runs, objects, backups, tasks] = await Promise.all([
+    optional('Job inventory', readOperationsCollection(read, '/api/v1/jobs/states', jobSchema)),
+    optional('Job session history', sessionHistory()),
+    objectsPromise,
+    objectMode ? optional('Backup inventory', readOperationsCollection(read, '/api/v1/backups', backupSchema)) : Promise.resolve(noData<z.infer<typeof backupSchema>>()),
+    mode === 'tasks' ? optional('Object session history', readInspectionHistory(read, '/api/v1/taskSessions?' + query, nativeTask, signal)) : Promise.resolve(noData<NativeTask>()),
+    loadPoints(),
+  ])
+  input.signal.throwIfAborted()
+  if (deadline.aborted) warnings.add('The source exceeded the inspection time budget. Missing evidence is marked unknown.')
+  const jobInfo = new Map(jobs.data.map(job => [job.id.toLowerCase(), job]))
+  const runInfo = new Map(runs.data.map(run => [run.id, run]))
+  const backupInfo = new Map(backups.data.map(backup => [backup.id, backup]))
+  function jobRef(id?: string | null, label?: string | null): InspectionJob | undefined {
+    const key = uid(id)
+    return key ? { id: key, name: jobInfo.get(key)?.name || label || key } : undefined
+  }
+  const rows = new Map<string, InspectionRow>()
+  let inventoryComplete = mode === 'jobs' ? jobs.complete && runs.complete : objects.complete
+  if (mode === 'jobs') {
+    const createJob = (job: InspectionJob, type?: string | null): InspectionRow => ({
+      ...job, type: type || 'Not reported', href: '/vbr/jobs/' + job.id, jobs: [job], events: [], complete: runs.complete,
+    })
+    for (const native of jobs.data) {
+      const job = jobRef(native.id)
+      if (job) rows.set(job.id, createJob(job, native.type))
+      else inventoryComplete = false
+    }
+    for (const run of runs.data) {
+      if (!run.sessionType) {
+        const affected = rows.get(uid(run.jobId) || '')
+        if (affected) affected.complete = false
+        continue
+      }
+      if (!inspectionSession(run.sessionType) && run.sessionType !== 'SureBackup') continue
+      const job = jobRef(run.jobId, run.name)
+      if (!job) { inventoryComplete = false; warnings.add('Some runs have no reported job ID and could not be grouped.'); continue }
+      const row = rows.get(job.id) ?? createJob(job, run.sessionType)
+      rows.set(job.id, row)
+      const at = dateInWindow(run.creationTime, period)
+      if (!uid(run.id)) { row.complete = false; continue }
+      if (!at) { if (!Number.isFinite(Date.parse(run.creationTime || ''))) row.complete = false; continue }
+      row.events.push({ id: run.id, at, status: recordOutcome(run), sessionId: run.id, jobId: job.id, jobName: job.name,
+        href: linkRun(run.id, job.id), kind: run.sessionType || undefined, sizeBytes: size(run.progress?.processedSize), sizeKind: 'processed' })
+    }
+  } else {
+    const byPoint = new Map<string, Set<string>>()
+    const byName = new Map<string, Set<string>>()
+    const copyJobs = new Map<string, InspectionJob>()
+    function index(index: Map<string, Set<string>>, key: string, id: string) {
+      let ids = index.get(key)
+      if (!ids) index.set(key, ids = new Set())
+      ids.add(id)
+    }
+    for (const object of objects.data) {
+      const id = object.id, name = object.name || id
+      let row = rows.get(id)
+      if (!row) {
+        row = { id, name, type: resourceLabel(protectedType(object)), href: '/vbr/protected-data/restore-points?' + new URLSearchParams({ objectId: id, name }),
+          jobs: [], events: [], complete: mode === 'points' ? !!pointsByObject.get(id)?.complete : tasks.complete }
+        rows.set(id, row)
+      }
+      if (object.name) index(byName, object.name, id)
+      const backup = backupInfo.get(object.backupId || '')
+      const declared = jobRef(object.jobId, object.jobName)
+      if (declared && object.backupId) copyJobs.set(backupKey(object), declared)
+      includeJob(row, declared)
+      includeJob(row, jobRef(backup?.jobId))
+    }
+    for (const [id, points] of pointsByObject) {
+      const row = rows.get(id)!
+      for (const point of points.data) {
+        const pointId = uid(point.id), sessionId = uid(point.sessionId)
+        if (pointId) index(byPoint, pointId, id)
+        const runJob = jobRef(runInfo.get(sessionId || '')?.jobId, runInfo.get(sessionId || '')?.name)
+        const job = runJob || jobRef(backupInfo.get(point.backupId.toLowerCase())?.jobId) || copyJobs.get(id + '|' + point.backupId.toLowerCase())
+        includeJob(row, job)
+        if (mode !== 'points') continue
+        const params = new URLSearchParams({ objectId: id, name: row.name, pointId: point.id })
+        if (uid(point.backupId)) params.set('backupId', point.backupId.toLowerCase())
+        row.events.push({ id: point.id, at: new Date(point.creationTime!).toISOString(), status: 'retained',
+          sessionId, jobId: job?.id, jobName: job?.name, href: linkRun(sessionId, runJob?.id), pointHref: pointId ? '/vbr/protected-data/restore-points?' + params : undefined,
+          kind: point.type || undefined, sizeBytes: size(point.originalSize), sizeKind: 'original' })
+      }
+    }
+    if (mode === 'tasks') {
+      let ambiguous = 0, unlinked = 0, unclassified = 0
+      let unknownOwner = false
+      const uncertainJobs = new Set<string>()
+      for (const task of tasks.data) {
+        const sessionId = uid(task.sessionId), parent = runInfo.get(sessionId || '')
+        const sessionType = task.sessionType || parent?.sessionType
+        if ((sessionType && !inspectionSession(sessionType)) || (task.type && !['Backup','Replica','Cdp'].includes(task.type))) continue
+        const at = dateInWindow(task.creationTime, period)
+        if (!at && Number.isFinite(Date.parse(task.creationTime || ''))) continue
+        const job = jobRef(parent?.jobId || task.jobId, parent?.name)
+        const direct = uid(task.backupObjectId)
+        const exactPoint = byPoint.get(uid(task.restorePointId) ?? '')
+        const names = byName.get(task.name || '')
+        // Names by themselves do not establish identity. A unique workload in a
+        // known job can identify a failed task that never produced a point.
+        const owners = direct ? (rows.has(direct) ? [direct] : []) : exactPoint ? [...exactPoint] :
+          job && objects.complete && names?.size === 1 ? [...names].filter(id => rows.get(id)!.jobs.some(owner => owner.id === job.id)) : []
+        if (!sessionType || !task.type || owners.length !== 1 || (direct && exactPoint && !exactPoint.has(direct))) {
+          if (!sessionType || !task.type) unclassified++
+          else if (owners.length > 1 || (direct && exactPoint && !exactPoint.has(direct)) || (!direct && !exactPoint && (names?.size || 0) > 1)) ambiguous++
+          else unlinked++
+          const candidates = new Set([...(names || []), ...owners, ...(exactPoint || [])])
+          for (const candidate of candidates) rows.get(candidate)!.complete = false
+          // A renamed/deleted task subject may be absent from today's inventory.
+          // Without an authoritative ID its absence cannot establish an empty day.
+          if (!candidates.size && !direct) {
+            if (job) uncertainJobs.add(job.id)
+            else unknownOwner = true
+          }
+          continue
+        }
+        const row = rows.get(owners[0])!
+        if (!at || !uid(task.id)) { row.complete = false; continue }
+        includeJob(row, job)
+        row.events.push({ id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobId: job?.id, jobName: job?.name,
+          href: sessionId ? `/vbr/sessions/${sessionId}?task=${task.id}` : undefined, kind: task.type || undefined,
+          sizeBytes: size(task.progress?.processedSize), sizeKind: 'processed' })
+      }
+      if (ambiguous || unlinked || unclassified) {
+        inventoryComplete = false
+        for (const row of rows.values()) {
+          if (unknownOwner || row.jobs.some(job => uncertainJobs.has(job.id)) || (uncertainJobs.size && !row.jobs.length)) row.complete = false
+        }
+        if (ambiguous) warnings.add(`${ambiguous} object sessions have multiple or conflicting workload matches.`)
+        if (unlinked) warnings.add(`${unlinked} object sessions have no verified link to a workload in the returned Protected Data inventory.`)
+        if (unclassified) warnings.add(`${unclassified} task records lack a reported activity type.`)
+      }
+    }
+  }
+  return { mode, days, asOf: now.toISOString(), evidenceFrom: new Date(oldestObservation).toISOString(),
+    inventoryComplete, warnings: [...warnings], rows: [...rows.values()] }
+}

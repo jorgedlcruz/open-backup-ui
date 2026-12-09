@@ -64,7 +64,7 @@ export function CacheSettingsPage() {
   return <div className={ops.console}>
     <header className={ops.header}><div><h1>{t('Data cache')}</h1>
       <p>{t('Choose how long reporting views reuse data from connected sources.')}</p></div></header>
-    <Panel title="Cached reporting data" subtitle="Applies to global search, Protected Data, Microsoft 365 Protected Objects, Protection Pulse, recovery catalogs and capacity forecasts.">
+    <Panel title="Cached reporting data" subtitle="Applies to global search, Protected Data, Microsoft 365 Protected Objects, Protection Pulse, recovery catalogs, capacity forecasts, Protection Inspection and Job Inspection.">
       <form className={styles.panelBody} onSubmit={save}>
         {stored === null && !error && <p role="status">{t('Loading…')}</p>}
         {stored !== null && <fieldset className={styles.fields + ' max-w-md'} disabled={saving}>

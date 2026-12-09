@@ -1,0 +1,84 @@
+// Open Backup UI v1.4.0
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const ts = require('typescript')
+require.extensions['.ts'] = (mod, name) => mod._compile(ts.transpileModule(fs.readFileSync(name, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, name)
+const { inspectionDates, selectInspection, inspectionCell } = require('../lib/protection-inspection/model.ts')
+const { collectInspectionPages, inspectionReport, inspectionCsv } = require('../lib/protection-inspection/export.ts')
+
+const asOf = '2026-01-02T01:23:45.000Z'
+const job = { id: 'j1', name: 'Daily' }
+const event = (id, at, jobId, extra = {}) => ({ id, at, jobId, status: 'retained', ...extra })
+const snapshot = {
+  mode: 'points', days: 7, asOf, inventoryComplete: true, warnings: [],
+  rows: [
+    { id: 'vm1', name: 'vm 1', type: 'VM', complete: true, jobs: [job, { id: 'j2', name: 'Hourly' }], events: [
+      event('p2', '2026-01-01T08:55:00.000Z', 'j2'), event('p1', '2026-01-01T00:05:00.000Z', 'j1', {sizeBytes:0}),
+      event('old', '2025-12-12T08:55:00.000Z', 'j1'),
+    ] },
+    { id: 'vm2', name: 'vm 2', type: 'VM', complete: false, jobs: [job], events: [] },
+  ],
+}
+
+test('UTC calendar windows include the current day across year and leap-day boundaries', () => {
+  for (const n of [7, 30, 90]) {
+    const days = inspectionDates(asOf, n)
+    assert.equal(days.length, n)
+    assert.equal(days.at(-1), '2026-01-02')
+    assert.equal(days.length, new Set(days).size)
+  }
+  assert.ok(inspectionDates('2024-03-01T00:00:00.000Z', 7).includes('2024-02-29'))
+})
+
+test('filters use the workload name, object type and exact job and restrict events to that job', () => {
+  const page = selectInspection(snapshot, {search:' VM 1 ', type:'VM', job:'j1'})
+  assert.deepEqual(page.rows.map(row => row.id), ['vm1'])
+  assert.deepEqual(page.rows[0].events.map(row => row.id), ['p1'])
+  assert.deepEqual(page.facets.jobs.map(entry => entry.id), ['j1', 'j2'])
+  assert.equal(selectInspection(snapshot, { type:'Computer' }).total, 0)
+  assert.equal(selectInspection(snapshot, {rowId:'vm1',evidenceDay:'2026-01-02'}).rows[0].events.length, 0)
+})
+
+test('mixed outcomes retain all records and surface the most severe result; unknown coverage stays distinct', () => {
+  const events = [{status:'success'}, {status:'failed'}, {status:'warning'}]
+  assert.deepEqual(inspectionCell(events, false), {count:3, state:'failed'})
+  assert.deepEqual(inspectionCell([], true), {count:0, state:'empty'})
+  assert.deepEqual(inspectionCell([], false), {count:0, state:'unknown'})
+})
+
+test('exports gather every matching page from the same observation, including earlier pages', async () => {
+  const pageAt = offset => selectInspection(snapshot, {}, offset, 1)
+  const rows = await collectInspectionPages(pageAt(1), async offset => pageAt(offset))
+  const report = inspectionReport(pageAt(1), {}, rows)
+  assert.equal(report.total, 2)
+  const cell = report.rows[0].cells.find(cell => cell.date === '2026-01-01')
+  assert.deepEqual(cell.events.map(e => e.id), ['p2','p1'])
+  assert.equal(cell.count, 2)
+  assert.equal(report.rows[1].cells[0].state, 'unknown')
+  await assert.rejects(() => collectInspectionPages(pageAt(0), async offset => ({...pageAt(offset), asOf:'2026-01-03'})), /changed/)
+  await assert.rejects(() => collectInspectionPages(pageAt(0), async offset => ({...pageAt(offset), rows:[]})), /Incomplete/)
+})
+
+test('CSV preserves separate point IDs, empty cells, numeric zero, and quotes spreadsheet formulas safely', () => {
+  const page = selectInspection(snapshot, {})
+  const report = inspectionReport(page, {}, [{...page.rows[0],name:' =HYPERLINK("bad")'}, page.rows[1]])
+  const csv = inspectionCsv(report)
+  assert.match(csv, /"' =HYPERLINK\(""bad""\)"/)
+  assert.match(csv, /"p1"/)
+  assert.match(csv, /"p2"/)
+  assert.match(csv, /"unknown",""/)
+  assert.equal(csv.split('\r\n').length, 1 + 14 + 1)
+})
+
+test('exported job and object links reopen on the originating console', () => {
+  const page = selectInspection(snapshot, {})
+  const origin = 'https://backup-console.example'
+  const row = { ...page.rows[0], href: '/vbr/protected-data/restore-points?objectId=vm1',
+    events: [{ ...page.rows[0].events[0], href: '/vbr/jobs/j1?session=s1' }] }
+  const report = inspectionReport(page, {}, [row], origin)
+  assert.equal(report.rows[0].href, origin + row.href)
+  assert.ok(inspectionCsv(report).includes(origin + '/vbr/jobs/j1?session=s1'))
+})

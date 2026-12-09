@@ -90,6 +90,7 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | --- | --- |
 | **Protection Lens** | Review estate health, investigate the current job queue, identify capacity pressure, and choose a default Lens. |
 | **Deployment insights** | Compare planned and actual run windows. Inspect bottlenecks, observed VMware transport and proxy use. Model capacity changes for a selected VMware job. |
+| **Protection Inspection and Job Inspection** | Review 7, 30 or 90 UTC days of retained restore points, workload sessions or job runs. Filter by name, job and type, inspect a day's evidence, or export the filtered results as CSV or JSON. VBR-scoped MCP clients can read the same cached evidence. |
 | **Capacity Forecast** | Compare retained-file history and projections; explore growth/retention scenarios; review immutability and backup hygiene. Planning data uses the configured cache interval. A separate collector records physical capacity every 15 minutes. |
 | **Jobs & Policies** | Search and filter jobs; sort last/next runs; inspect workloads, sessions, logs, and supported retry chains; retain start, stop, retry, enable, and disable actions. |
 | **Job builder** | Create VMware vSphere or Hyper-V backup jobs using live workload/storage choices, policy settings, preflight checks, and a reviewable JSON payload. Existing backup-copy and Entra ID forms remain available. |
@@ -103,6 +104,8 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | **Cloud Policies** | Inspect schedule-based policies and SLA results by protection tier across connected cloud appliances. |
 | **Backup Infrastructure** | Inspect repository capacity, consumption, scale-out grouping and immutability; proxy transport/task settings; managed-server roles and component updates. |
 | **Inventory** | Browse virtual infrastructure with production/protection context, protection groups with agent/discovery health, and file-share/object-storage sources. |
+
+**Reading an inspection cell.** Each column is one UTC day. In **Restore points**, a count is the number of points VBR still retains for that workload. An empty day can follow retention expiry or a day without a scheduled run. In **Workload sessions**, the cell uses the individual object's task result. In **Job Inspection**, it uses the job run result. When several runs share a day, the cell shows the most severe result. Hover for a preview or select the cell to see every observed record. A question mark means VBR supplied insufficient evidence to determine whether there were any records.
 
 ### Microsoft 365 backup
 

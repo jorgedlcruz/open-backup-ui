@@ -148,7 +148,9 @@ For an endpoint already reachable from Anthropic over public HTTPS on port 443, 
 
 ### Build a one-page protection briefing
 
-With VBR, Microsoft 365 and Veeam ONE selected, Claude can discover 15 read-only tools. For example, `get_protection_overview` returns Pulse totals and freshness, `list_workloads` finds overdue objects and their protecting jobs, and `list_alarms` returns ONE alerts and affected entities. Use `list_views` to discover other datasets the token can read. Microsoft 365 provides job outcomes. Object-task history comes from VBR.
+With VBR, Microsoft 365 and Veeam ONE selected, `get_protection_overview` returns Pulse totals and freshness, `list_workloads` finds overdue objects and their protecting jobs, and `list_alarms` returns ONE alerts and affected entities. Use `list_views` to discover other datasets the token can read. Microsoft 365 provides job outcomes. Object-task history comes from VBR.
+
+For a daily VBR review, ask *“Which of my production VMs have a day with no retained restore point in the last 30 days? Show unknown days separately. For each gap, show which workload sessions ran that day.”* The `inspect_protection` tool pages through restore points, object sessions or job runs. `get_inspection_evidence` drills into one row and UTC date with exact session links and sizes where VBR supplies them. Both tools use the inspection cache configured under **Settings → Data cache**.
 
 > Use Open Backup UI to build a one-page dashboard for the last seven days across my selected VBR, Microsoft 365 and Veeam ONE sources. Show protected workloads by type, daily successes, warnings and failures, and three items to investigate first. For each item, name the affected job or workload and give the supporting session, alarm or recovery-point time. Show the last update for each source and label any missing or partial history.
 

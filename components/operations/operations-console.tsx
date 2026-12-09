@@ -24,7 +24,7 @@ import { useEffect,useMemo,useState,type ReactNode } from 'react'
 import { Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from 'recharts'
 import styles from './operations.module.css'
 
-type View = Exclude<LensId,'forecast'|'deployment'>
+type View = Extract<LensId,'overview'|'operations'|'capacity'>
 const titles = {
   overview: ['Overview', 'A clear picture of your backup estate. A focused plan for your day.'],
   operations: ['Job Operations', 'Investigate exceptions, follow active runs, and get to the right action.'],
