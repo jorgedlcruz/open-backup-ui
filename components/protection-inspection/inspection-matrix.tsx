@@ -2,9 +2,11 @@
 // Open Backup UI v1.5.0
 
 import { memo, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { ArrowUpRight, Check, Circle, Clock3, Layers3, Monitor, TriangleAlert, X } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Check, ChevronRight, Circle, Clock3, Layers3, Monitor, TriangleAlert, X } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
+import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { inspectionCell, type InspectionEvent, type InspectionMode, type InspectionPage, type InspectionRow } from '@/lib/protection-inspection/model'
 import { formatBytes } from '@/lib/utils'
@@ -56,33 +58,40 @@ function countText(mode: InspectionMode, count: number, t: ReturnType<typeof use
   return count === 1 ? t('1 session') : t('{count} sessions', { count })
 }
 
+function EventRecord({ event, mode }: { event: InspectionEvent; mode: InspectionMode }) {
+  const { t, formatDate } = useI18n()
+  const jobHref = jobRunLink(event, mode)
+  return <article className={styles.event}>
+    <header><time dateTime={event.at}><Clock3 aria-hidden />{formatDate(event.at, { ...shortTime, second: '2-digit' })} UTC</time>
+      <span className={styles.stateMark} data-state={event.status}><StateMark state={event.status} />{t(stateNames[event.status])}</span></header>
+    <dl>
+      <dt>{t('Job')}</dt><dd>{jobHref && event.jobName ? <Link href={jobHref}>{event.jobName}<ArrowUpRight size={13} aria-hidden /></Link> : event.jobName || t('Not reported')}</dd>
+      {event.kind && <><dt>{t('Type')}</dt><dd>{inspectionTypeLabel(t, event.kind)}</dd></>}
+      <dt>{t(sizeLabel(event))}</dt><dd>{event.sizeBytes == null ? t('Not reported') : formatBytes(event.sizeBytes)}</dd>
+    </dl>
+    {((event.href && (mode === 'tasks' || !event.jobName)) || event.pointHref) && <div className={styles.eventLinks}>
+      {event.href && (mode === 'tasks' || !event.jobName) && <Link href={event.href}>{mode === 'tasks' ? t('Open workload session') : t('View session')}<ArrowUpRight size={13} aria-hidden /></Link>}
+      {event.pointHref && <Link href={event.pointHref}>{t('View restore point')}<ArrowUpRight size={13} aria-hidden /></Link>}
+    </div>}
+    <details className={styles.recordId}><summary><ChevronRight size={13} aria-hidden />{t('Record ID')}</summary><code>{event.id}</code></details>
+  </article>
+}
+
 function Detail({ selected, mode }: { selected: Selection; mode: InspectionMode }) {
   const { t, formatDate } = useI18n()
+  const [visibleCount, setVisibleCount] = useState(25)
   const { row, date, events, state } = selected
   return <><SheetHeader className={styles.detailHeader}>
-    <span>{formatDate(date, fullDate)} · UTC</span>
-    <SheetTitle>{row.name}</SheetTitle>
-    <SheetDescription>{inspectionTypeLabel(t, row.type)} · {events.length ? countText(mode, events.length, t) : t(stateName(state, mode))}</SheetDescription>
-    {row.href && <Link href={row.href} className={styles.detailLink}>{mode === 'jobs' ? t('View job') : t('View protected object')}<ArrowUpRight size={14} /></Link>}
+    <div className={styles.dateLabel}><CalendarDays size={15} aria-hidden /><time dateTime={date}>{formatDate(date, fullDate)} · UTC</time></div>
+    <SheetTitle tabIndex={-1}>{row.name}</SheetTitle>
+    <SheetDescription>{inspectionTypeLabel(t, row.type)}{state !== 'unknown' && <> · {countText(mode, events.length, t)}</>}</SheetDescription>
+    {row.href && <Link href={row.href} className={styles.detailLink}>{mode === 'jobs' ? t('View job') : t('View protected object')}<ArrowUpRight size={14} aria-hidden /></Link>}
   </SheetHeader><div className={styles.detailBody}>
-    {!row.complete && events.length > 0 && <p className={styles.partial}>{t('Some records may be missing.')}</p>}
-    {!events.length && <p>{state === 'unknown' ? t('VBR did not return complete evidence for this day.') : t(stateName(state, mode))}</p>}
-    {events.map(event => {
-      const jobHref = jobRunLink(event, mode)
-      return <article key={event.id} className={styles.event}>
-      <header><time dateTime={event.at}>{formatDate(event.at, { ...shortTime, second: '2-digit' })} UTC</time>
-        <span data-state={event.status}><StateMark state={event.status} />{t(stateNames[event.status])}</span></header>
-      <dl>
-        {event.kind && <><dt>{t('Type')}</dt><dd>{inspectionTypeLabel(t, event.kind)}</dd></>}
-        <dt>{t('Job')}</dt><dd>{jobHref && event.jobName ? <Link href={jobHref}>{event.jobName}<ArrowUpRight size={13} /></Link> : event.jobName || t('Not reported')}</dd>
-        <dt>{t(sizeLabel(event))}</dt><dd>{event.sizeBytes == null ? t('Not reported') : formatBytes(event.sizeBytes)}</dd>
-        <dt>{t('Record ID')}</dt><dd className={styles.recordId}>{event.id}</dd>
-      </dl>
-      <div className={styles.eventLinks}>
-        {event.href && (mode === 'tasks' || !event.jobName) && <Link href={event.href}>{mode === 'tasks' ? t('Open workload session') : t('View session')}<ArrowUpRight size={13} /></Link>}
-        {event.pointHref && <Link href={event.pointHref}>{t('View restore point')}<ArrowUpRight size={13} /></Link>}
-      </div>
-    </article>})}
+    {!row.complete && events.length > 0 && <p className={styles.partial}><TriangleAlert size={15} aria-hidden />{t('Some records may be missing.')}</p>}
+    {!events.length && <div className={styles.emptyDay}><CalendarDays aria-hidden size={23} /><strong>{t(stateName(state, mode))}</strong>
+      {state === 'unknown' && <p>{t('VBR did not return complete evidence for this day.')}</p>}</div>}
+    {events.slice(0, visibleCount).map(event => <EventRecord key={event.id} event={event} mode={mode} />)}
+    {events.length > visibleCount && <Button variant="outline" size="sm" onClick={() => setVisibleCount(count => count + 25)}>{t('Show more')}</Button>}
   </div></>
 }
 
@@ -100,7 +109,11 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
     default: return
   }
   event.preventDefault()
-  table.querySelector<HTMLButtonElement>(`button[data-row="${row}"][data-col="${col}"]`)?.focus()
+  const next = table.querySelector<HTMLButtonElement>(`button[data-row="${row}"][data-col="${col}"]`)
+  if (next) {
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    next.focus({ preventScroll: true })
+  }
 }
 
 type GridProps = {
@@ -144,9 +157,9 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [dates])
-  return <div className={styles.scroller} ref={scroller} onScroll={dismiss} onMouseLeave={dismiss}>
+  return <div className={styles.scroller} ref={scroller} onScroll={dismiss}>
     <table className={styles.matrix} aria-label={page.mode === 'jobs' ? t('Job sessions') : page.mode === 'points' ? t('Restore points') : t('Workload sessions')}
-      style={{ minWidth: `calc(var(--name-width) + ${dates.length * 32}px)` }}>
+      style={{ minWidth: `calc(var(--name-width) + ${dates.length * 36}px + 1rem)` }}>
       <colgroup><col className={styles.nameColumn} />{dates.map(item => <col key={item.date}/>)}</colgroup>
       <thead><tr><th rowSpan={2} scope="col" className={styles.identity}>{page.mode === 'jobs' ? t('Job name') : t('Workload name')}</th>
         {months.map(month => <th key={month.key} colSpan={month.span} className={styles.month} title={month.title}><span>{month.title}</span></th>)}</tr>
@@ -156,15 +169,16 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
       <tbody>{rows.map(({ row, cells }, ri) => <tr key={row.id}><th scope="row" className={styles.identity}>
         <div className={styles.name}>{page.mode === 'jobs' ? <Layers3 size={15} /> : <Monitor size={15} />}
           <div>{row.href ? <Link href={row.href} title={row.name}>{row.name}</Link> : <strong title={row.name}>{row.name}</strong>}
-            <small title={row.type}>{inspectionTypeLabel(t, row.type)}</small></div></div></th>
+            <small title={inspectionTypeLabel(t, row.type)}>{inspectionTypeLabel(t, row.type)}</small></div></div></th>
         {cells.map((cell, ci) => {
           const count = cell.events.length
           const label = [row.name, dates[ci].title, count ? countText(page.mode, count, t) : '', t(stateName(cell.state, page.mode))].filter(Boolean).join(' · ')
           return <td key={cell.date} data-week={dates[ci].weekStart}><button
-            className={styles.tile} type="button" data-state={cell.state} data-row={ri} data-col={ci}
+            className={`${styles.tile} ${styles.stateMark}`} type="button" data-state={cell.state} data-row={ri} data-col={ci}
             tabIndex={ci === dates.length - 1 ? 0 : -1} aria-label={label} aria-describedby={hintId} aria-haspopup="dialog"
             onKeyDown={moveFocus} onFocus={e => preview(cell, e.currentTarget)} onBlur={dismiss}
-            onMouseEnter={e => preview(cell, e.currentTarget)} onClick={e => inspect(cell, e.currentTarget)}>
+            onPointerEnter={e => { if (e.pointerType !== 'touch') preview(cell, e.currentTarget) }} onPointerLeave={dismiss}
+            onClick={e => inspect(cell, e.currentTarget)}>
             <StateMark state={cell.state} />{count > 1 && <b>{count > 99 ? '99+' : formatNumber(count)}</b>}
           </button></td>
         })}</tr>)}</tbody>
@@ -175,7 +189,9 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
   const { t, formatDate } = useI18n()
   const hintId = useId()
   const trigger = useRef<HTMLButtonElement | null>(null)
+  const sheet = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<Selection | null>(null)
+  const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState<{ selection: Selection; x: number; y: number; above: boolean } | null>(null)
   // Keep the table stable when the pointer moves across up to 4,500 cells.
   const handlers = useMemo(() => ({
@@ -183,6 +199,7 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
       trigger.current = button
       setHovered(null)
       setSelected(cell)
+      setOpen(true)
     },
     preview(cell: Selection, button: HTMLButtonElement) {
       const rect = button.getBoundingClientRect()
@@ -205,20 +222,23 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
   const states: State[] = page.mode === 'points' ? ['retained', 'empty', 'unknown'] : ['success', 'warning', 'failed', 'running', 'other', 'empty', 'unknown']
   const cell = hovered?.selection
   return <><div className={styles.legend}>{states.map(state => <span key={state}>
-    <i data-state={state}><StateMark state={state} /></i>{t(stateName(state, page.mode))}</span>)}</div>
+    <i className={styles.stateMark} data-state={state}><StateMark state={state} /></i>{t(stateName(state, page.mode))}</span>)}</div>
     <p className="sr-only" id={hintId}>{t('Use the arrow keys to move between days and rows. Press Enter for details.')}</p>
     <Grid page={page} hintId={hintId} {...handlers} />
-    {hovered && cell && !selected && <div className={styles.tooltip} aria-hidden style={{
+    {hovered && cell && !open && createPortal(<div className={styles.tooltip} aria-hidden style={{
       left: hovered.x, top: hovered.y, transform: hovered.above ? 'translateY(-100%)' : undefined
     }}><strong>{cell.row.name}</strong><small>{formatDate(cell.date, fullDate)} UTC · {cell.events.length ? countText(page.mode, cell.events.length, t) : t(stateName(cell.state, page.mode))}</small>
       {cell.events.slice(0, 3).map(event => <div key={event.id}><time>{formatDate(event.at, shortTime)}</time><span>{event.jobName || (event.kind ? inspectionTypeLabel(t, event.kind) : t(stateNames[event.status]))}</span>
         {event.sizeBytes != null && <b>{formatBytes(event.sizeBytes, 1)}</b>}</div>)}
       {cell.events.length > 3 && <small>{t('Open to see all records')}</small>}
       {!cell.row.complete && cell.events.length > 0 && <small>{t('Some records may be missing.')}</small>}
-    </div>}
-    <Sheet open={selected !== null} onOpenChange={open => { if (!open) setSelected(null) }}>
-      <SheetContent className={styles.sheet} onCloseAutoFocus={e => { e.preventDefault(); trigger.current?.focus({ preventScroll: true }); handlers.dismiss() }}>
-        {selected && <Detail selected={selected} mode={page.mode} />}
+    </div>, document.body)}
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetContent ref={sheet} className={styles.sheet} onOpenAutoFocus={e => {
+        e.preventDefault()
+        sheet.current?.querySelector<HTMLElement>('[data-slot="sheet-title"]')?.focus({ preventScroll: true })
+      }} onCloseAutoFocus={e => { e.preventDefault(); trigger.current?.focus({ preventScroll: true }); handlers.dismiss() }}>
+        {selected && <Detail key={selected.row.id + selected.date} selected={selected} mode={page.mode} />}
       </SheetContent>
     </Sheet>
   </>

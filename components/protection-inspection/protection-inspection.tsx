@@ -5,14 +5,18 @@ import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { LensSwitcher } from '@/components/lens/lens-switcher'
+import { FilterFacet } from '@/components/operations/filter-facet'
+import { FilterFields } from '@/components/operations/filter-fields'
+import { FilterWorkspace } from '@/components/operations/filter-workspace'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { DataLoading } from '@/components/ui/data-loading'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { veeamApi } from '@/lib/api/veeam-client'
 import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
+import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { downloadInspection } from '@/lib/protection-inspection/export'
-import { inspectionTypeLabel, inspectionTypeOptions } from '@/lib/protection-inspection/labels'
+import { inspectionTypeOptions } from '@/lib/protection-inspection/labels'
 import type { InspectionDays, InspectionFilters, InspectionMode, InspectionPage } from '@/lib/protection-inspection/model'
 import { InspectionMatrix } from './inspection-matrix'
 import ops from '@/components/operations/operations.module.css'
@@ -21,29 +25,15 @@ import styles from './inspection.module.css'
 type Lens = 'protection-inspection' | 'job-inspection'
 type LoadResult = { key: string; page?: InspectionPage; error?: string }
 
-const inspectionResources = [
-  'Protected Data inventory','Object restore-point history','Job inventory','Job session history','Backup inventory','Object session history',
-]
+type QueryChanges = Record<string, string | string[] | null> & { q?: string | null }
 
-function inspectionWarning(message: string, t: ReturnType<typeof useI18n>['t'], formatNumber: (value: number) => string) {
-  for (const resource of inspectionResources) {
-    if (message === resource + ' is partial. Only returned records are shown.')
-      return t('{resource} is partial. Only returned records are shown.', { resource: t(resource) })
-    if (message === resource + ' is unavailable.')
-      return t('{resource} is unavailable.', { resource: t(resource) })
-    if (message === 'The connected account cannot read ' + resource.toLowerCase() + '.')
-      return t('The connected account cannot read {resource}.', { resource: t(resource) })
-  }
-  const unmatched = /^(\d+) object sessions could not be linked to a protected workload with confidence\.$/.exec(message)
-  if (unmatched) return t('{count} object sessions could not be linked to a protected workload with confidence.', { count: formatNumber(Number(unmatched[1])) })
-  return t(message)
-}
-
-function updateQuery(changes: Record<string, string | null>, replace = false) {
+function updateQuery(changes: QueryChanges, replace = false) {
   const url = new URL(location.href)
   for (const [key, value] of Object.entries(changes)) {
-    if (value) url.searchParams.set(key, value)
-    else url.searchParams.delete(key)
+    url.searchParams.delete(key)
+    if (Array.isArray(value)) {
+      for (const entry of value) url.searchParams.append(key, entry)
+    } else if (value) url.searchParams.set(key, value)
   }
   const next = url.pathname + url.search + url.hash
   if (next !== location.pathname + location.search + location.hash) {
@@ -61,14 +51,20 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const limit = query.get('rows') === '50' ? 50 : 25
   const rawOffset = Number(query.get('offset'))
   const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset / limit) * limit : 0
-  const search = query.get('q') ?? '', job = query.get('job') ?? '', type = query.get('type') ?? ''
+  const search = query.get('q') ?? ''
+  const selectedJobs = [...new Set(query.getAll('job').filter(Boolean))]
+  const selectedTypes = [...new Set(query.getAll('type').filter(Boolean))]
   const [draft, setDraft] = useState(search)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const nameLabel = jobs ? t('Job name') : t('Workload name')
   const editing = draft.trim() !== search
-  const filters: InspectionFilters = { search: search || undefined, job: job || undefined, type: type || undefined }
+  const filters: InspectionFilters = { search: search || undefined,
+    job: selectedJobs.length > 1 ? selectedJobs : selectedJobs[0],
+    type: selectedTypes.length > 1 ? selectedTypes : selectedTypes[0] }
   const params = new URLSearchParams({ mode, days: String(days), limit: String(limit), offset: String(offset) })
-  for (const [k, value] of Object.entries(filters)) if (value) params.set(k, value)
+  if (search) params.set('search', search)
+  for (const job of selectedJobs) params.append('job', job)
+  for (const type of selectedTypes) params.append('type', type)
   const request = params.toString()
   const [revision, setRevision] = useState(0)
   const [sourceVersion, setSourceVersion] = useState(0)
@@ -82,6 +78,12 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const page = result?.key === key ? result.page : undefined
   const error = result?.key === key ? result.error : undefined
   const options = facets?.source === sourceVersion && facets.mode === mode ? facets.value : undefined
+  const jobOptions = options?.jobs.map(item => ({ value: item.id, label: item.name, searchText: item.id })) ?? []
+  for (const id of selectedJobs) {
+    if (!jobOptions.some(option => option.value === id)) jobOptions.push({ value: id, label: id, searchText: id })
+  }
+  const typeOptions = inspectionTypeOptions(t, [...new Set([...(options?.types ?? []), ...selectedTypes])])
+  const activeCount = activeGridFilters({ query: draft, job: selectedJobs, type: selectedTypes })
 
   useEffect(() => {
     function restoreSearch() {
@@ -140,7 +142,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
       updateQuery({ q: value.trim() || null, offset: null }, true)
     }, 200)
   }
-  function change(fields: Record<string, string | null>) {
+  function change(fields: QueryChanges) {
     clearTimeout(searchTimer.current)
     searchTimer.current = undefined
     if ('q' in fields) setDraft(fields.q ?? '')
@@ -192,22 +194,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
       </div>}
       <label className={styles.field}><span>{t('Time window')}</span><select value={days} onChange={e => change({ days: e.target.value })}>
         {[7, 30, 90].map(value => <option key={value} value={value}>{t('{count} days', { count: value })}</option>)}</select></label>
-      <label className={styles.search}><span>{nameLabel}</span><div><Search size={15} aria-hidden />
-        <input type="search" value={draft} placeholder={nameLabel} onChange={e => searchFor(e.target.value)} maxLength={160} />
-      </div></label>
-      <label className={styles.field}><span>{t('Job')}</span><select value={job} onChange={e => change({ job: e.target.value })}>
-        <option value="">{t('All jobs')}</option>
-        {job && !options?.jobs.some(item => item.id === job) && <option value={job}>{job}</option>}
-        {options?.jobs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label className={styles.field}><span>{jobs ? t('Job type') : t('Object type')}</span><select value={type} onChange={e => change({ type: e.target.value })}>
-        <option value="">{t('All types')}</option>
-        {type && !options?.types.includes(type) && <option value={type}>{inspectionTypeLabel(t, type)}</option>}
-        {inspectionTypeOptions(t, options?.types ?? []).map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select></label>
-      {(draft || search || job || type) && <button className={styles.clear} onClick={() => change({ q: null, job: null, type: null })}>{t('Clear filters')}</button>}
     </div>
-    {page && (!page.inventoryComplete || page.warnings.length > 0) && <details className={styles.notes}><summary>{t('Data coverage notes')}</summary>
-      {!page.inventoryComplete && <p>{t('VBR returned a partial inventory.')}</p>}
-      {page.warnings.map(warning => <p key={warning}>{inspectionWarning(warning,t,formatNumber)}</p>)}</details>}
     <section className={styles.card} aria-label={section} aria-busy={!page && !error}>
       <div className={styles.cardHead}><div><h2><CalendarDays size={17} aria-hidden />{section}</h2>
         {page && page.dates.length > 0 && <small>{rangeLabel(page.dates[0])} – {rangeLabel(page.dates[page.dates.length - 1])} · UTC</small>}
@@ -215,16 +202,28 @@ export function ProtectionInspection({ view }: { view: Lens }) {
         <Button variant="outline" size="sm" disabled={!page || !page.total || exporting || editing}><Download size={14} />{exporting ? t('Exporting…') : t('Export')}<ChevronDown size={13} /></Button>
       </DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => void exportRows('csv')}>{t('Export CSV')}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void exportRows('json')}>{t('Export JSON')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div>
-      {exportError && <p role="alert" className={styles.error}>{t(exportError)}</p>}
-      {error ? <p role="alert" className={styles.error}>{t(error)}</p> : !page ? <div className={styles.loading}><DataLoading compact /></div>
-        : page.rows.length ? <InspectionMatrix key={key} page={page} /> : <p className={styles.empty}>{t('No matching records')}</p>}
-      <div className={styles.footer}><span aria-live="polite">{page && (page.total ? t('{start}–{end} of {count}', {
-        start: formatNumber(page.offset + 1), end: formatNumber(page.offset + page.rows.length), count: formatNumber(page.total)
-      }) : formatNumber(0))}</span>
-        <label>{t('Rows per page')}<select value={limit} onChange={e => change({ rows: e.target.value })}><option>25</option><option>50</option></select></label>
-        <Button size="icon" variant="outline" aria-label={t('Previous page')} disabled={editing || !page || !offset} onClick={() => updateQuery({ offset: String(Math.max(0, offset - limit)) })}><ChevronLeft size={16} /></Button>
-        <Button size="icon" variant="outline" aria-label={t('Next page')} disabled={editing || page?.nextOffset == null} onClick={() => updateQuery({ offset: String(page?.nextOffset) })}><ChevronRight size={16} /></Button>
-      </div>
+      <FilterWorkspace label="Grid filters" activeCount={activeCount}
+        search={<label className={ops.search}><Search size={15} aria-hidden />
+          <input type="search" style={{ flex: 1 }} aria-label={nameLabel} value={draft} placeholder={nameLabel} onChange={e => searchFor(e.target.value)} maxLength={160} />
+        </label>}
+        onClear={() => change({ q: null, job: null, type: null })}
+        filters={<FilterFields>
+          <FilterFacet title="Job" options={jobOptions} selected={selectedJobs} onChange={job => change({ job })} defaultOpen />
+          <FilterFacet title={jobs ? 'Job type' : 'Object type'} options={typeOptions} selected={selectedTypes} onChange={type => change({ type })} defaultOpen />
+        </FilterFields>}>
+        {exportError && <p role="alert" className={styles.error}>{t(exportError)}</p>}
+        {error ? <p role="alert" className={styles.error}>{t(error)}</p> : !page ? <div className={styles.loading}><DataLoading compact /></div>
+          : page.rows.length ? <InspectionMatrix key={key} page={page} /> : <p className={styles.empty}>
+            {page.inventoryComplete ? t('No matching records') : t('No matching records in the available data.')}
+          </p>}
+        <div className={styles.footer}><span aria-live="polite">{page && (page.total ? t('{start}–{end} of {count}', {
+          start: formatNumber(page.offset + 1), end: formatNumber(page.offset + page.rows.length), count: formatNumber(page.total)
+        }) : formatNumber(0))}</span>
+          <label>{t('Rows per page')}<select value={limit} onChange={e => change({ rows: e.target.value })}><option>25</option><option>50</option></select></label>
+          <Button size="icon" variant="outline" aria-label={t('Previous page')} disabled={editing || !page || !offset} onClick={() => updateQuery({ offset: String(Math.max(0, offset - limit)) })}><ChevronLeft size={16} /></Button>
+          <Button size="icon" variant="outline" aria-label={t('Next page')} disabled={editing || page?.nextOffset == null} onClick={() => updateQuery({ offset: String(page?.nextOffset) })}><ChevronRight size={16} /></Button>
+        </div>
+      </FilterWorkspace>
     </section>
   </main>
 }

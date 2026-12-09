@@ -6,9 +6,9 @@
   gap: .7rem 1rem;
   margin: .5rem 0 1.1rem;
 }
-.field, .search { display: grid; gap: .3rem; min-width: 0 }
-.field > span, .search > span, .footer label { font-size: .75rem; color: var(--muted-foreground); font-weight: 500 }
-.field select, .footer select, .search > div, .switch {
+.field { display: grid; gap: .3rem; min-width: 0 }
+.field > span, .footer label { font-size: .75rem; color: var(--muted-foreground); font-weight: 500 }
+.field select, .footer select, .switch {
   background: var(--card);
   color: var(--foreground);
   border: 1px solid var(--border);
@@ -17,60 +17,54 @@
 }
 .field select, .footer select { padding: .35rem .6rem; max-width: 14rem; font-size: .8125rem }
 .field option, .footer option { background: var(--background); color: var(--foreground) }
-.search { flex: 1 1 11rem; max-width: 21rem }
-.search > div { display: flex; align-items: center; gap: .5rem; padding: 0 .65rem }
-.search svg { color: var(--muted-foreground); flex-shrink: 0 }
-.search input { background: transparent; color: var(--foreground); min-width: 0; width: 100%; font-size: .8125rem; height: 2.15rem; outline: 0 }
-.search > div:focus-within, .field select:focus-visible, .footer select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
+.field select:focus-visible, .footer select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
 .switch { display: inline-flex; padding: 2px; align-self: end }
 .switch button { font-size: .8rem; padding: .3rem .65rem; border-radius: .38rem; border: 1px solid transparent; color: var(--muted-foreground); cursor: pointer }
 .switch button[aria-pressed=true] { background: color-mix(in srgb, var(--ops-accent) 13%, transparent); border-color: color-mix(in srgb, var(--ops-accent) 55%, transparent); color: var(--foreground) }
-.clear, .detailLink, .event a { color: var(--ops-accent); font-size: .8rem }
-.clear { padding: .5rem .2rem; cursor: pointer }
-.notes { border-inline-start: 2px solid var(--ops-chart-warning); padding: .35rem .8rem; margin-bottom: .8rem; font-size: .8125rem }
-.notes summary { cursor: pointer; width: fit-content }
-.notes p { margin-top: .3rem; color: var(--muted-foreground) }
-.card { --name-width: clamp(10rem, 21vw, 16rem); min-width: 0; border: 1px solid var(--border); border-radius: var(--ops-panel-radius, .8rem); box-shadow: var(--ops-panel-shadow); background: var(--card) }
+.detailLink, .event a { color: var(--ops-accent); font-size: .8rem }
+.card { --name-width: clamp(12rem, 21vw, 18rem); --grid-gutter: clamp(.65rem, 1.4vw, 1.2rem); min-width: 0; border: 1px solid var(--border); border-radius: var(--ops-panel-radius, .8rem); box-shadow: var(--ops-panel-shadow); background: var(--card) }
 .cardHead, .footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; padding: .95rem 1.15rem }
 .cardHead h2 { font-size: 1rem; font-weight: 650; display: flex; gap: .55rem; align-items: center; margin: 0 }
 .cardHead h2 svg, .name > svg { color: var(--ops-accent); flex: 0 0 auto }
 .cardHead small, .name small, .footer { font-size: .75rem; color: var(--muted-foreground) }
-.legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; padding: 0 1.15rem .85rem; font-size: .75rem; color: var(--muted-foreground) }
+.legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; padding: .8rem var(--grid-gutter); font-size: .75rem; color: var(--muted-foreground) }
 .legend > span, .legend i, .tile, .event header > span { display: inline-flex; align-items: center; justify-content: center; gap: .28rem }
 .legend i { width: 1.15rem; height: 1.05rem; font-style: normal; border-radius: .22rem }
 .legend i svg, .tile svg, .event header svg { width: .78rem; height: .78rem; stroke-width: 2.7 }
-.scroller { width: 100%; max-height: 76vh; overflow: auto; overscroll-behavior-x: contain; scrollbar-color: var(--border) transparent; isolation: isolate; border-block: 1px solid var(--border) }
+.scroller { min-width: 0; max-height: 72vh; margin-inline: var(--grid-gutter); overflow: auto; overscroll-behavior-x: contain; scroll-padding-inline: calc(var(--name-width) + .4rem) .5rem; scroll-padding-block: 3.9rem .5rem; scrollbar-color: var(--border) transparent; isolation: isolate; border: 1px solid var(--border); border-radius: .6rem }
 .matrix { table-layout: fixed; width: 100%; border-collapse: separate; border-spacing: 0; font-size: .75rem; font-variant-numeric: tabular-nums }
 .nameColumn { width: var(--name-width) }
 .matrix thead { position: sticky; top: 0; z-index: 3 }
 .matrix thead th { color: var(--muted-foreground); font-weight: 500; background: var(--background); line-height: 1.15; padding: .33rem 0; text-align: center; border-bottom: 1px solid var(--border) }
 .matrix thead small { display: block; font-size: .63rem; margin-bottom: .18rem }
-.matrix thead .month { text-align: left; padding-inline: .3rem; height: 1.5rem; border-inline-end: 1px solid var(--border); font-weight: 600 }
+.matrix thead .month { text-align: left; padding-inline: .55rem; height: 1.5rem; border-inline-end: 1px solid var(--border); font-weight: 600 }
 .month span { display: block; position: sticky; width: max-content; max-width: 100%; left: calc(var(--name-width) + .4rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.matrix .identity { position: sticky; left: 0; z-index: 2; background: var(--background); text-align: left; border-inline-end: 1px solid var(--border); padding: .36rem .75rem; color: var(--foreground) }
+.matrix .identity { position: sticky; left: 0; z-index: 2; background: var(--background); text-align: left; border-inline-end: 1px solid var(--border); padding: .48rem .85rem; color: var(--foreground) }
 .matrix thead .identity { z-index: 4; font-weight: 650 }
 .matrix tbody th, .matrix td { border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent) }
 .matrix tbody tr:last-child > * { border-bottom: 0 }
-.matrix tbody tr:hover td { background: color-mix(in srgb, var(--foreground) 4%, transparent) }
-.matrix td { padding: .2rem .1rem; vertical-align: middle; text-align: center }
+.matrix tbody tr:is(:hover, :focus-within) td { background: color-mix(in srgb, var(--foreground) 4%, transparent) }
+.matrix td { padding: .28rem .125rem; vertical-align: middle; text-align: center }
+.matrix td:nth-child(2) { padding-inline-start: .55rem }
+.matrix td:last-child { padding-inline-end: .55rem }
 .matrix [data-week=true] { border-inline-start: 1px solid var(--border) }
 .name { display: flex; align-items: center; gap: .6rem }
 .name > div { min-width: 0; width: 100% }
-.name strong, .name a, .name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start }
-.name a, .name strong { font-size: .8125rem; font-weight: 600 }
+.name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start }
+.name a, .name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: .8125rem; font-weight: 600; line-height: 1.32 }
 .name a:hover, .event a:hover, .detailLink:hover { text-decoration: underline }
 .name small { font-size: .675rem; font-weight: 400; margin-top: .12rem }
-.tile { min-height: 1.58rem; width: 100%; min-width: 0; gap: .08rem; padding: 0 .05rem; border-radius: .28rem; cursor: pointer; font-size: .7rem; line-height: 1 }
+.tile { min-height: 1.7rem; width: 100%; min-width: 0; gap: .12rem; padding: 0 .05rem; border-radius: .3rem; cursor: pointer; font-size: .7rem; line-height: 1 }
 .tile b { font-weight: 700 }
 .tile:hover { filter: brightness(1.12) }
-.tile:focus-visible, .switch button:focus-visible, .clear:focus-visible, .card a:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; position: relative; z-index: 1 }
-.card [data-state], .event [data-state] { --tone: var(--muted-foreground); background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent) }
-.card [data-state=retained], .card [data-state=success], .event [data-state=success], .event [data-state=retained] { --tone: var(--ops-success, var(--ops-chart-success)) }
-.card [data-state=failed], .event [data-state=failed] { --tone: var(--ops-danger, var(--ops-chart-danger)) }
-.card [data-state=warning], .event [data-state=warning] { --tone: var(--ops-warning, var(--ops-chart-warning)) }
-.card [data-state=running], .event [data-state=running] { --tone: var(--ops-active, var(--ops-accent)) }
-.card [data-state=empty] { background: color-mix(in srgb, var(--muted-foreground) 5%, transparent); border-color: color-mix(in srgb, var(--muted-foreground) 14%, transparent) }
-.card [data-state=unknown] { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--muted-foreground) 13%, transparent) 3px 4px); border-style: dashed }
+.tile:focus-visible, .switch button:focus-visible, .name a:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; position: relative; z-index: 1 }
+.stateMark { --tone: var(--muted-foreground); background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent) }
+.stateMark:is([data-state=retained], [data-state=success]) { --tone: var(--ops-success, var(--ops-chart-success)) }
+.stateMark[data-state=failed] { --tone: var(--ops-danger, var(--ops-chart-danger)) }
+.stateMark[data-state=warning] { --tone: var(--ops-warning, var(--ops-chart-warning)) }
+.stateMark[data-state=running] { --tone: var(--ops-active, var(--ops-accent)) }
+.stateMark[data-state=empty] { background: color-mix(in srgb, var(--muted-foreground) 5%, transparent); border-color: color-mix(in srgb, var(--muted-foreground) 14%, transparent) }
+.stateMark[data-state=unknown] { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--muted-foreground) 13%, transparent) 3px 4px); border-style: dashed }
 .footer { justify-content: flex-end; gap: .5rem }
 .footer > span { margin-inline-end: auto; font-variant-numeric: tabular-nums }
 .footer label { display: flex; align-items: center; gap: .4rem }
@@ -84,21 +78,44 @@
 .tooltip > div { display: flex; align-items: center; gap: .45rem; margin-top: .4rem }
 .tooltip > div span { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .tooltip b { white-space: nowrap; font-size: .68rem }
-.sheet { width: min(94vw, 29rem); max-width: none; gap: 0 }
-.detailHeader { border-bottom: 1px solid var(--border); padding: 1.25rem 2.75rem 1.15rem 1.25rem }
-.detailHeader > span, .detailBody > p { font-size: .8rem; color: var(--muted-foreground) }
-.detailHeader h2 { overflow-wrap: anywhere; font-size: 1.25rem }
-.detailLink, .event a { display: inline-flex; align-items: center; gap: .25rem }
-.detailLink { margin-top: .4rem }
-.detailBody { overflow: auto; padding: .25rem 1.25rem; min-height: 0 }
-.partial { padding-top: .65rem }
-.event { padding: 1rem 0; border-bottom: 1px solid var(--border) }
-.event:last-child { border-bottom: 0 }
-.event header { display: flex; align-items: center; justify-content: space-between; font-size: .875rem; font-weight: 600 }
-.event header > span { border-radius: .28rem; padding: .15rem .4rem; font-size: .7rem }
-.event dl { display: grid; grid-template-columns: minmax(5rem, 30%) 1fr; gap: .3rem .7rem; margin-top: .7rem; font-size: .8rem }
+.sheet[data-slot="sheet-content"] { --detail-gutter: clamp(1rem, 3vw, 1.5rem); width: min(100%, 32rem); height: 100dvh; max-width: none; padding: 0; gap: 0; overflow: hidden; color: var(--foreground) }
+.sheet > button:last-child { width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: .45rem; top: .8rem; right: .85rem }
+.detailHeader { flex: 0 0 auto; max-height: 50dvh; overflow-y: auto; border-bottom: 1px solid var(--border); padding: 1.15rem 3.25rem 1.1rem var(--detail-gutter); gap: .4rem; align-items: flex-start }
+.dateLabel, .event time, .partial { display: flex; align-items: center; gap: .45rem }
+.dateLabel { color: var(--muted-foreground); font-size: .78rem; font-weight: 550; font-variant-numeric: tabular-nums }
+.dateLabel svg { color: var(--ops-accent) }
+.detailHeader h2 { overflow-wrap: anywhere; max-width: 100%; font-size: 1.3rem; line-height: 1.25; outline: none }
+.detailLink, .event a { display: inline-flex; align-items: baseline; gap: .25rem }
+.detailLink svg, .event a svg { flex-shrink: 0; align-self: center }
+.detailLink { margin-top: .3rem }
+.detailBody { display: flex; flex-direction: column; align-items: stretch; gap: .75rem; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 1rem var(--detail-gutter) max(1.25rem, env(safe-area-inset-bottom)); scrollbar-color: var(--border) transparent }
+.detailBody > * { flex-shrink: 0 }
+.partial { font-size: .8rem; color: var(--muted-foreground); margin: 0 }
+.partial svg { color: var(--ops-warning, var(--ops-chart-warning)); flex-shrink: 0 }
+.emptyDay { display: grid; justify-items: center; text-align: center; gap: .4rem; padding: 2rem .75rem; color: var(--muted-foreground); font-size: .8rem }
+.emptyDay strong { color: var(--foreground); font-size: .9rem }
+.event { min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card) }
+.event header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .45rem; padding-bottom: .6rem; border-bottom: 1px solid var(--border); font-size: .87rem; font-weight: 600 }
+.event time { font-variant-numeric: tabular-nums }
+.event time svg { color: var(--muted-foreground); stroke-width: 2 }
+.event header > span { border-radius: .35rem; padding: .17rem .42rem; font-size: .72rem }
+.event dl { display: grid; grid-template-columns: minmax(4.1rem, 25%) minmax(0, 1fr); gap: .35rem .65rem; margin: .75rem 0 .55rem; font-size: .8rem; line-height: 1.45 }
 .event dt { color: var(--muted-foreground) }
-.event dd { overflow-wrap: anywhere; min-width: 0 }
-.recordId { font-family: monospace; font-size: .7rem }
-.eventLinks { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: .4rem }
-@media (max-width: 660px) { .card { --name-width: 9.5rem } .field select { max-width: 10.5rem } .switch { width: 100% } .switch button { flex: 1 } .toolbar { gap: .5rem } .name > svg { display: none } .matrix .identity { padding-inline: .45rem } }
+.event dd { overflow-wrap: anywhere; min-width: 0; margin: 0 }
+.recordId { color: var(--muted-foreground); font-size: .73rem }
+.recordId summary { display: flex; align-items: center; gap: .25rem; width: fit-content; cursor: pointer; padding: .2rem 0 }
+.recordId summary::-webkit-details-marker { display: none }
+.recordId[open] summary svg { transform: rotate(90deg) }
+.recordId code { display: block; overflow-wrap: anywhere; user-select: all; margin: .2rem 0 .1rem 1.05rem }
+.eventLinks { display: flex; flex-wrap: wrap; gap: .4rem .85rem; margin: .55rem 0 }
+.sheet :is(a, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: .15rem }
+@media (max-width: 660px) {
+  .card { --name-width: clamp(7.25rem, 36vw, 11rem) }
+  .field select { max-width: 10.5rem }
+  .switch { width: 100% }
+  .switch button { flex: 1 }
+  .toolbar { gap: .5rem }
+  .name > svg { display: none }
+  .matrix .identity { padding-inline: .55rem }
+  .legend { column-gap: .65rem }
+}

@@ -42,6 +42,34 @@ test('filters use the workload name, object type and exact job and restrict even
   assert.equal(selectInspection(snapshot, {rowId:'vm1',evidenceDay:'2026-01-02'}).rows[0].events.length, 0)
 })
 
+test('a workload matches any selected value within each facet and shows only those jobs’ evidence', () => {
+  const first = snapshot.rows[0]
+  const other = { id: 'j3', name: 'Archive' }
+  const rows = [
+    { ...first, jobs: [...first.jobs, other], events: [...first.events,
+      event('archive', asOf, other.id), event('unattributed', asOf, undefined)] },
+    { ...first, id: 'agent', name: 'VM agent', type: 'Computer', jobs: [job] },
+    { ...first, id: 'share', name: 'VM share', type: 'File' },
+    { ...first, id: 'db', name: 'Database' },
+    { ...first, id: 'archived', name: 'VM archive', jobs: [other] },
+  ]
+  const page = selectInspection({ ...snapshot, rows }, { search: 'vm', job: ['j1','j2'], type: ['Computer','VM'] })
+  assert.deepEqual(page.rows.map(row => row.id), ['vm1','agent'])
+  assert.deepEqual(page.rows[0].events.map(record => record.id), ['p2','p1'])
+  assert.equal(page.rows[0].complete, false)
+  assert.deepEqual(page.facets.types, ['Computer','File','VM'])
+  assert.equal(selectInspection({ ...snapshot, rows }, { job: [], type: [] }).total, rows.length)
+})
+
+test('job facets select exact job rows and retain runs for each selected job', () => {
+  const rows = ['j1', 'j2', 'j3'].map(id => ({
+    id, name: id, jobs: [], type: 'Backup', complete: true,
+    events: [event('run-' + id, asOf, id, { status: 'success' })],
+  }))
+  const page = selectInspection({ ...snapshot, rows, mode: 'jobs' }, { job: ['j1', 'j3'] })
+  assert.deepEqual(page.rows.map(row => row.events[0].id), ['run-j1', 'run-j3'])
+})
+
 test('mixed outcomes retain all records and surface the most severe result; unknown coverage stays distinct', () => {
   const events = [{status:'success'}, {status:'failed'}, {status:'warning'}]
   assert.deepEqual(inspectionCell(events, false), {count:3, state:'failed'})

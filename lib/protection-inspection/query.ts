@@ -3,7 +3,10 @@ import type { InspectionDays, InspectionFilters, InspectionMode } from './model'
 
 export function parseInspectionQuery(params: URLSearchParams) {
   const allowed = new Set(['mode','days','search','job','type','rowId','evidenceDay','limit','offset','refresh','format','eventOffset','eventLimit'])
-  for (const key of params.keys()) if (!allowed.has(key) || params.getAll(key).length !== 1) return
+  for (const key of new Set(params.keys())) {
+    if (!allowed.has(key)) return
+    if (key !== 'job' && key !== 'type' && params.getAll(key).length !== 1) return
+  }
   const mode = params.get('mode') ?? 'points', days = params.get('days') ?? '7'
   const refresh = params.get('refresh'), format = params.get('format') ?? 'page'
   if (!['points','tasks','jobs'].includes(mode) || !['7','30','90'].includes(days) ||
@@ -20,9 +23,10 @@ export function parseInspectionQuery(params: URLSearchParams) {
   if (offset === undefined || limit === undefined || eventOffset === undefined || eventLimit === undefined) return
   const filters: InspectionFilters = {}
   for (const field of ['search','job','type','rowId'] as const) {
-    const value = params.get(field)
-    if (value && (value.length > 256 || /[\u0000-\u001f\u007f]/.test(value))) return
-    if (value) filters[field] = value
+    const values = [...new Set(params.getAll(field).filter(Boolean))]
+    if (values.some(value => value.length > 256 || /[\u0000-\u001f\u007f]/.test(value))) return
+    if (values.length === 1) filters[field] = values[0]
+    else if (values.length && (field === 'job' || field === 'type')) filters[field] = values
   }
   if (params.has('evidenceDay')) {
     const date = params.get('evidenceDay')!

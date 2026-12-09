@@ -161,6 +161,10 @@ test('job run history is shared with object inspection for the same principal an
 test('request accepts 7/30/90 days and bounded exact-day detail; malformed inputs are rejected',()=>{
   const parse = text => parseInspectionQuery(new URLSearchParams(text))
   for (const days of [7,30,90]) assert.equal(parse('days='+days).days,days)
+  assert.deepEqual(parse('job=a&job=b&job=a&type=VM&type=Agent').filters, {job:['a','b'], type:['VM','Agent']})
+  assert.deepEqual(parse('job=a&type=File%2CShare').filters, {job:'a', type:'File,Share'})
+  assert.equal(parse('job=a&job=%00'), undefined)
+  assert.equal(parse('search=a&search=b'), undefined)
   assert.equal(parse('format=evidence&rowId=abc&evidenceDay=2024-02-29&eventLimit=50').eventLimit,50)
   for (const input of ['days=8','days=7&days=90','limit=51','mode=sessions','rowId=a%00b','offset=-1','format=evidence','evidenceDay=2025-02-29','eventLimit=3'])
     assert.equal(parse(input),undefined,input)
