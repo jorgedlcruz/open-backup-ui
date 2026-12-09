@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const channelName = 'open-backup-ui-vbr-selection'
 
 export function notifyJobSourceChanged() {

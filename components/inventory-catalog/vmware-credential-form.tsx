@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/components/providers/i18n-provider'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { PluginCard } from './extension-catalog'
 import { rowsFrom, type Snapshot } from '../protected-data/model'
 import { vbrKind } from '../overview/inventory'

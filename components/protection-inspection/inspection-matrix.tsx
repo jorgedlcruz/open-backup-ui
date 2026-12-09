@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { memo, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'

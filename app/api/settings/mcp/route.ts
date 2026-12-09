@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { createHash } from 'node:crypto'
 import { authorizedMcpAdmin, closeManagementSession, createManagementSession, describeMcpState, getManagementSession, managementBinding, managementSession, McpError, readMcpState, updateMcp } from '@/lib/server/mcp-access'
 import { boundedJson, mcpRequestOrigin, mcpFailure, mcpHeaders } from '@/lib/server/mcp-http'

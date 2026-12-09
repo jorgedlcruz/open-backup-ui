@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { ShieldCheck, AlertTriangle } from "lucide-react"

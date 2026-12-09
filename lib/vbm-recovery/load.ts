@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 import { objectSchema, pointSchema, opaqueId } from '../vbm-protected/model'
 import { type Execute, RestoreStatisticsPendingError } from './transport'

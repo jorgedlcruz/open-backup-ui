@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import path from 'node:path'
 import {RecoverySubmissions} from './recovery-submissions'
 export {RecoverySubmissions as AdSubmissions}

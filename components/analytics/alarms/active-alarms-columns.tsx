@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { format, parseISO } from "date-fns"
 import { ColumnDef } from "@tanstack/react-table"

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { Ref } from 'react'
 import {
   AppWindow, Box, Boxes, Cloud, CloudCog, Cloudy, Database, FileSpreadsheet, FolderClosed, FolderTree,

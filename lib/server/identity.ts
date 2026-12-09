@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { fetchVbrCompatible, resolveForEndpoint } from '../vbr/compatible-fetch'
 import type { VbrRevision } from '../vbr/view-requirements'
 import { createHash } from 'node:crypto'

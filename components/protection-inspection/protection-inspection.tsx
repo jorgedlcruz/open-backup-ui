@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react'

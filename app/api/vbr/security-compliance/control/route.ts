@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest, NextResponse } from 'next/server'
 import { readBody } from '@/lib/server/kiosk-http'
 import { isSameApplicationOrigin } from '@/lib/server/request-origin'

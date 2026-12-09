@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 import { validId } from '../investigation/model'
 import { rowsFrom, type Snapshot } from '../protected-data/model'

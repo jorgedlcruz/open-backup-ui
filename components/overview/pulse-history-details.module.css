@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .card {
   box-sizing: border-box; z-index: 60; width: min(24rem, calc(100vw - 1.5rem)); max-height: min(36rem, var(--radix-popover-content-available-height, 85dvh));
   display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain;

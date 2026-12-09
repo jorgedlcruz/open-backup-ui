@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { Metadata } from 'next'
 import { ProtectionOverview } from '@/components/overview/protection-overview'
 import { pulseSources, readInitialPulseSnapshots } from '@/lib/server/pulse-sources'

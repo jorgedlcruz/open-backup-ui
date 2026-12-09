@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { cacheRefreshMs } from '../server/cache-settings'
 export const isAuthorizationError = (error: unknown) => error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403)
 export const isAbortedRead = (error: unknown) => error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type {SqlIntent,SqlStep} from './sql-actions'
 
 export function requiredSqlChecks(intent:SqlIntent,settings:{pointInTime?:boolean}):SqlStep[] {

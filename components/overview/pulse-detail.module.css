@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .back, .link { color:var(--ops-accent); display:inline-flex; align-items:center; gap:.38rem; }
 .back { align-self:flex-start; font-size:.8rem; }
 .back:hover, .link:hover, .missedLink:hover { text-decoration:underline; }

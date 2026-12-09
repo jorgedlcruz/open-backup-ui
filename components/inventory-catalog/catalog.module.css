@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .section {margin: 0 0 1.75rem}
 .section h2 {font-size:1rem;font-weight:650;margin:0 0 .8rem}
 .tiles {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem}

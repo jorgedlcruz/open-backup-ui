@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),fsp=fs.promises,path=require('node:path'),os=require('node:os'),{randomUUID}=require('node:crypto'),ts=require('typescript')
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename)

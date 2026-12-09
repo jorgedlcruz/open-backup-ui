@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export type HistorySource = 'vbr' | 'vbm'
 export type HistoryMode = 'jobs' | 'objects'
 export type HistoryDays = 1 | 7 | 14 | 30

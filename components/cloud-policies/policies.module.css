@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .period,.filters,.controls,.confirm { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; }
 .period { margin-bottom:1rem; width:fit-content; }
 .filters,.confirm,.facts,.description,.message { padding:0 1.3rem 1rem; }

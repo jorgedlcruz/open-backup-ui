@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { enumLabel, type Translator } from '../i18n/presentation'
 
 export function inspectionTypeLabel(t: Translator, value: string) {

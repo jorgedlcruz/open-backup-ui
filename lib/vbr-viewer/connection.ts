@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { isViewerResource, pageSize, viewerResources, type ViewerIdentity, type ViewerPage } from './model'

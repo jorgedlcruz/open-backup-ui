@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export type InspectionMode = 'points' | 'tasks' | 'jobs'
 export type InspectionDays = 7 | 30 | 90
 export type InspectionJob = { id: string; name: string }

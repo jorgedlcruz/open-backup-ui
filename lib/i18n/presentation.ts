@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { MessageValues } from './model'
 
 export type Translator = (source: string, values?: MessageValues) => string

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import Link from 'next/link'
 import { ArrowRight, ExternalLink, Plug } from 'lucide-react'
 import { Empty, Loading, Notice, Status, useEvidence } from '@/components/investigation/shared'

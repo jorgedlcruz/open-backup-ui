@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { usage, vbmSchema } from '../licensing/model'
 import { collection, type Reader } from '../vbm-dashboard/load'
 import { jobSchema, kinds, status } from '../vbm-dashboard/model'

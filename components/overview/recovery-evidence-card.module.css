@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .card { min-width: 0; margin-block-start: 1.1rem; container: evidence / inline-size; }
 .sessions { min-width: 0; container: evidence / inline-size; }
 .toolbar { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0 1.25rem .85rem; }

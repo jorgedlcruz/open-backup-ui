@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useEffect, useState, type FormEvent } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'

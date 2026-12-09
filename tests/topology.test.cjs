@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // Use the existing TypeScript compiler with Node's test runner; no extra runner.
 const fs = require('node:fs')
 const ts = require('typescript')

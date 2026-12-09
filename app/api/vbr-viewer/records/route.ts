@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest, NextResponse } from 'next/server'
 import { withViewer,viewerSessions } from '@/lib/server/vbr-viewer'
 export const dynamic='force-dynamic'

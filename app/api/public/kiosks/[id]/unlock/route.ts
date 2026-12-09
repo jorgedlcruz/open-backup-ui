@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest } from 'next/server'
 import { ShareError, unlockShare } from '@/lib/server/kiosk-shares'
 import { ACCESS_COOKIE, cookieOptions, failure, json, readBody, sameOrigin } from '@/lib/server/kiosk-http'

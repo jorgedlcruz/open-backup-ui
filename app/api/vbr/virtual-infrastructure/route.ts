@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest } from 'next/server'
 import { withVbrRead } from '@/lib/server/vbr-read'
 import { loadVirtualInventory, searchVirtualInventory } from '@/lib/virtual-infrastructure/load'

@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .fullWidth { grid-column:1 / -1; min-width:0; }
 .clientInstructions:not([hidden]) { display:grid; gap:12px; min-width:0; padding-top:8px; font-size:var(--ops-small,12px); line-height:1.6; }
 .clientCode { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }

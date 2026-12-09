@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { ForecastSnapshot } from './model'
 import { cacheRefreshMs } from '../server/cache-settings'
 

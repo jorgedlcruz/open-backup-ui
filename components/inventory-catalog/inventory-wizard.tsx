@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import Link from 'next/link'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft, Check, Database, Server } from 'lucide-react'

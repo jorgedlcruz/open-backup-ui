@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { CompliancePage } from '@/components/security-compliance/compliance-page'
 
 export const metadata = {title:'Security & Compliance'}

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // Veeam Backup & Replication API Client
 // This client now uses Next.js API routes to avoid CORS issues
 import { applicationRequest, ApplicationRequestError } from './application-request';

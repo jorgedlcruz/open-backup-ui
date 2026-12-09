@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { RecoveryPage } from '../../lib/vbm-recovery/model'
 
 export type BrowsePage = RecoveryPage & { readError?: Error }

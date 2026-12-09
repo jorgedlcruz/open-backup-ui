@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Check, CircleCheck, Database, KeyRound, ListChecks, Pencil, Plus, Server, Shapes, TriangleAlert, UsersRound } from 'lucide-react'

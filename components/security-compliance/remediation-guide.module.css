@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .guide, .compact { container: guidance / inline-size; min-width: 0; overflow-wrap: anywhere; }
 .guide { width: 100%; display: grid; gap: 1rem; }
 .context, .sources, .steps, .verify { padding: 1.1rem 1.3rem; min-width: 0; }

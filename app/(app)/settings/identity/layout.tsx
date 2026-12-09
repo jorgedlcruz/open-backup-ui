@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { ReactNode } from 'react'
 import { VbrRouteGate } from '@/components/vbr-compatibility/revision-gate'
 

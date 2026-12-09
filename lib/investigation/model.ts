@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { normalizeVbrPlatform } from '../vbr/platform'
 import { z } from 'zod'
 import { jobSchema, type Collection } from '../operations/model'

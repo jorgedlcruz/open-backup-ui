@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { ChevronDown, Columns3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'

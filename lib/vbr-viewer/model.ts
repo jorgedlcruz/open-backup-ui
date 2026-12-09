@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export const viewerResources = {
   jobs: {label:'Jobs',path:'jobs/states',name:'name',type:'type',status:'lastResult',date:'lastRun'},
   sessions: {label:'Sessions',path:'sessions',name:'name',type:'sessionType',status:'state',date:'creationTime'},

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),ts=require('typescript'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test'),{createRequire}=require('node:module')
 require.extensions['.ts']=(mod,file)=>mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,file)
 const base=Date.parse('2026-10-24T12:00:00Z'),source=()=>({id:'vbr',platform:'vbr',protocol:'https',host:'backup.test',port:9419,username:'admin',password:'fixture-password'}),repo={id:'00000000-0000-4000-8000-000000000001',name:'Repo',type:'LinuxLocal',capacityGB:100,freeGB:50}

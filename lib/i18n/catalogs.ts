@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { Locale, Messages } from './model'
 
 // Source strings are the English fallback. The catalog parity test checks these overrides.

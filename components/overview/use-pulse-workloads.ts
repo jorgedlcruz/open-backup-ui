@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { veeamApi } from '@/lib/api/veeam-client'

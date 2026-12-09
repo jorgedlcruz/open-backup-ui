@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { cookies } from 'next/headers'
 import { createHash } from 'node:crypto'
 import { type McpContext, type McpPlatform, isMcpReadPath } from '../mcp/catalog'

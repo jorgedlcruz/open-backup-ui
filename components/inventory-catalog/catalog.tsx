@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useCallback } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Boxes, Cloud, CloudCog, FolderTree, HardDrive, Layers3, Network, Plus, RefreshCw, UsersRound } from 'lucide-react'

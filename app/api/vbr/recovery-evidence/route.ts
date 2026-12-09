@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest, NextResponse } from 'next/server'
 import { parseHistoryQuery } from '@/lib/overview/history'
 import { readRecoveryEvidence } from '@/lib/overview/recovery-evidence-cache'

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 'use strict'
 // Claude Desktop stdio client for the stateless JSON MCP endpoint.
 const { once } = require('node:events')

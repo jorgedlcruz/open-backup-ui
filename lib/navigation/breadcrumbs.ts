@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { lenses } from '../lens/navigation'
 import { pluginPlatforms } from '../inventory-catalog/platforms'
 import { recoverySessionReference } from '../vbm-recovery/presentation'

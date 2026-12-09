@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 /** RFC 6749 requires form-encoding each credential before constructing HTTP Basic. */
 export function applicationGrant(clientId: string, secret: string) {
     const encode = (value: string) => new URLSearchParams({ v: value }).toString().slice(2)

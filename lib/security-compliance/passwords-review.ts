@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export type PasswordKind = 'encryption' | 'credential'
 export const isPasswordFinding = (type?:string|null) => type === 'PasswordsRotation' ||
   type === 'CredentialsPasswordsComplexityRules' || type === 'EncryptionPasswordsComplexityRules'

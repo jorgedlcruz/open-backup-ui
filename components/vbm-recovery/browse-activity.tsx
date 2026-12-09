@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useI18n } from '@/components/providers/i18n-provider'
 import type { BrowseActivityEvent,BrowseActivityAvailability } from '@/lib/vbm-recovery/browse-activity'
 import css from './workspace.module.css'

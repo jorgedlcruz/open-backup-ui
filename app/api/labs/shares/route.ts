@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest } from 'next/server'
 import { listShares, opaqueToken, publishSchema, publishShare, ShareError } from '@/lib/server/kiosk-shares'
 import { cookieOptions, failure, json, linkInfo, managedSource, m365SourceInfo, OWNER_COOKIE, ownerCookie, publicationSources, readBody, sameOrigin } from '@/lib/server/kiosk-http'

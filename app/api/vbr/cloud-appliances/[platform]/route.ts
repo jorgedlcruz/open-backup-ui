@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextResponse, type NextRequest } from 'next/server'
 import { withVbrRead } from '@/lib/server/vbr-read'
 import { TopologyRequestError } from '@/lib/topology/load'

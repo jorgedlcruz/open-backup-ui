@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { PARTIAL_CACHE_MS, SearchCache } from '../search/cache'
 import { cacheRefreshMs } from '../server/cache-settings'
 import { isAuthorizationError, isAbortedRead } from '../recovery/catalog-cache'

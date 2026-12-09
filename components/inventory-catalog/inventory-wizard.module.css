@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .page { container-type: inline-size; width: 100%; min-width: 0; box-sizing: border-box; }
 .inventoryLink { width: fit-content; text-decoration: none; }
 .inventoryLink:hover { text-decoration: underline; text-underline-offset: 3px; }

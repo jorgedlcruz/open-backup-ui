@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { MessageValues } from '@/lib/i18n/model'
 import { vbrError } from '@/lib/i18n/vbr-errors'
 

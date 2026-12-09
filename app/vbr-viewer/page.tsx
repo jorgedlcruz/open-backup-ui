@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { Metadata } from 'next'
 import { ApplicationViewer } from '@/components/vbr-viewer/application-viewer'
 import { getRequestI18n } from '@/lib/i18n/server'

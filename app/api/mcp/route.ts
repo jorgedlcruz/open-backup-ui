@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { authorizeMcpClient, McpError } from '@/lib/server/mcp-access'
 import { boundedJson, checkMcpOrigin, mcpFailure, mcpHeaders } from '@/lib/server/mcp-http'
 import { handleMcpMessage, rpcError, supportedProtocols } from '@/lib/server/mcp-protocol'

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useState } from 'react'
 import { protectionColors as colors, protectionTextColors, protectionStatusLabel } from '@/lib/protected-data/colors'
 import { Empty,Pager } from '@/components/investigation/shared'

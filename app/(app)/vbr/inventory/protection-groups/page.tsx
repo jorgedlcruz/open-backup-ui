@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { ProtectionOperations } from '@/components/protection-groups/protection-operations'
 
 export const metadata = { title: 'Protection Groups' }

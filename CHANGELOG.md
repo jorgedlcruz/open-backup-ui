@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 (unreleased)
+
+- Added Protection Inspection and Job Inspection for daily VBR restore points, workload tasks and job runs. Both lenses support 7-, 30- and 90-day windows, cached drill-downs, CSV and JSON exports, and read-only MCP inspection tools.
+- Fixed Microsoft 365 repository capacity reads and aligned the overdue recovery-point count with the workloads shown in Pulse and MCP.
+
 ## 1.4.0
 
 - Added **Protection Pulse** across VBR and Microsoft 365. Drill into protected workloads and IaaS resource types, review daily job or object outcomes against a configurable target, and open the records behind each count.

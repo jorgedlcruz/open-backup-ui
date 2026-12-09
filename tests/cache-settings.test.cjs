@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')

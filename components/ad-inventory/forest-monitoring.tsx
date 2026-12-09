@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { CalendarDays, ShieldCheck } from 'lucide-react'
 import { InventoryStepPanel } from '@/components/inventory-catalog/inventory-wizard'
 import { Field, Toggle } from '@/components/job-builder/policy-editors'

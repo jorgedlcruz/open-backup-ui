@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { ApplicationsConsole } from '@/components/identity/applications-console'
 import { getRequestI18n } from '@/lib/i18n/server'
 export async function generateMetadata(){

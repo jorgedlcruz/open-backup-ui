@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Manrope, Roboto } from "next/font/google";
 import "./globals.css";

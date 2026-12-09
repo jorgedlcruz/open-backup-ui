@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { historyWindow, type HistoryDays, type HistoryMode, type HistoryOutcome, type HistoryResult, type HistoryRow, type HistorySource } from './history'
 
 export const pulseBubblePageSize=10

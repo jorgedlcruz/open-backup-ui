@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13.5rem),1fr));gap:.65rem;min-width:0}
 .choice {display:flex;align-items:center;gap:.7rem;min-width:0;min-height:4rem;padding:.8rem .95rem;border:1px solid var(--border);border-radius:.6rem;background:var(--background);cursor:pointer}
 .choice:hover {border-color:var(--muted-foreground)}

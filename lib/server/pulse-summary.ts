@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import path from 'node:path'
 import { createPulseSummaryStore } from './pulse-summary-store'
 import { cacheRefreshMs } from './cache-settings'

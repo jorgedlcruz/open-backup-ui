@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 
 export const platformSchema = z.enum(['vbr', 'vb365', 'vro', 'one', 'kasten'])

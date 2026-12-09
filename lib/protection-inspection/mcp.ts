@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { page as boundPage, project } from '../mcp/data-page'
 import { inspectionCell, type InspectionEvent, type InspectionPage, type InspectionRow } from './model'
 

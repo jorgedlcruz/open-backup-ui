@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { notFound } from 'next/navigation'
 import { CloudAppliances } from '@/components/cloud-appliances/cloud-appliances'
 import { cloudProvider } from '@/lib/cloud-appliances/model'

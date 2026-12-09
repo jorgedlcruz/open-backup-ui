@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { deploymentPaths, type DeploymentPath } from './workload-path'
 
 export type DeploymentScope = { workload:DeploymentPath|null; job:string|null; days:1|3|7 }

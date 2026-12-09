@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { PublishedRecoveryReader, VbrReader, VmPowerReader } from '../server/vbr-read'
 import { investigationSessionSchema, taskSchema, validId, knownReadRevision, type Evidence, type Logs, type Session, type Task } from '../investigation/model'
 import { supportsVbrRevision } from '../vbr/view-requirements'

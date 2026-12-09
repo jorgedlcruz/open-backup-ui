@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { fetchVbrCompatible } from '../../../../lib/vbr/compatible-fetch'
 // API Route for Veeam Backup Jobs
 // This route proxies requests to the Veeam API to avoid CORS issues

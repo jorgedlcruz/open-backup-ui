@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { VbrRevision } from '../vbr/revision'
 import { isConfigBackupCheck } from './config-backup-review'
 import type { SecurityCheck } from './model'

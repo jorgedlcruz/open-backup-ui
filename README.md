@@ -2,9 +2,9 @@
 
 **A community operations and recovery console for Veeam environments.**
 
-See what is protected, investigate failures, plan storage and recover data from one interface. **v1.4.0 introduces Protection Pulse and a read-only MCP server.** Follow an overdue workload to its protecting job, or ask Claude Desktop for a one-page handover across your backup sources.
+See what is protected, investigate failures, plan storage and recover data from one interface. The **v1.5.0 development build** adds Protection Inspection and Job Inspection under Protection Lens. Select a workload and day to see its retained restore points or open the individual backup task.
 
-[What's new in v1.4.0](docs/releases/v1.4.0.md) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
+[Changes in v1.5.0 development](CHANGELOG.md#150-unreleased) · [v1.4.0 release notes](docs/releases/v1.4.0.md) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
 
 > [!IMPORTANT]
 > This is an independent, community-maintained project, not an official or vendor-supported product. It is provided as-is, without support obligations or SLAs. Test in a lab and review access controls before connecting production systems. Vendor names are used for identification only.
@@ -177,7 +177,7 @@ Run `npm ci` after cloning or extracting the source on a new machine; dependenci
 
 The release source ZIP includes the application, tests, documentation, release screenshots, and connection-page images. It excludes installed dependencies, generated builds, local credentials, and runtime `data/`. Configure your own connections after extracting it; keep your existing instance's `data/` and encryption key when upgrading.
 
-To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.4.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
+To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.5.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
 
 The separate Linux standalone release includes the production build and runtime dependencies. Follow [standalone startup instructions](STANDALONE.md) to run it directly; use the source ZIP to install and build on Windows, macOS, or another architecture.
 

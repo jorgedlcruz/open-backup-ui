@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export const policyKinds = ['schedule-based', 'sla-based'] as const
 export type PolicyKind = typeof policyKinds[number]
 export const reportingPeriods = ['Daily', 'Weekly', 'Monthly'] as const

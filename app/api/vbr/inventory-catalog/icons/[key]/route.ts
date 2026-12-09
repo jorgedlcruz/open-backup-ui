@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { readInventoryIcon } from '@/lib/inventory-catalog/native-icons'
 
 export const dynamic = 'force-dynamic'

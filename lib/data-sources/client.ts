@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { DataSource, PlatformType } from '../context/data-sources-context'
 import { applicationRequest } from '../api/application-request'
 

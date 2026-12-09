@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm')
 const {randomUUID}=require('node:crypto'),assert=require('node:assert/strict'),{test}=require('node:test'),ts=require('typescript')
 const compile=file=>ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText

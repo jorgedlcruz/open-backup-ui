@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export const object = (input: unknown): Record<string, unknown> =>
   input !== null && typeof input === 'object' && !Array.isArray(input) ? input as Record<string,unknown> : {}
 

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { useRef, useState } from 'react'
 import { Download, FileDown, Loader2, ShieldCheck } from 'lucide-react'

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { useVbmPresentation } from '@/components/vbm-jobs/presentation'
 import { Trans } from "@/components/providers/i18n-provider"
