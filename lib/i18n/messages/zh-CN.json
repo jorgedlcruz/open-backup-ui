@@ -1,4 +1,8 @@
 {
+  "Italy radio": "Italy 地图收音机",
+  "Play Italy radio": "打开 Italy 地图收音机",
+  "Stop Italy radio": "关闭 Italy 地图收音机",
+  "Could not play the radio. Try again.": "无法播放收音机。请重试。",
   "Protected Data inventory": "受保护数据清单",
   "Object restore-point history": "对象还原点历史记录",
   "Object session history": "对象会话历史记录",

@@ -1,4 +1,8 @@
 {
+  "Italy radio": "Italy 라디오",
+  "Play Italy radio": "Italy 라디오 켜기",
+  "Stop Italy radio": "Italy 라디오 끄기",
+  "Could not play the radio. Try again.": "라디오를 재생할 수 없습니다. 다시 시도하세요.",
   "Protected Data inventory": "보호된 데이터 인벤토리",
   "Object restore-point history": "개체 복원 지점 기록",
   "Object session history": "개체 세션 기록",

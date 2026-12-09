@@ -1,4 +1,8 @@
 {
+  "Italy radio": "Radio de Italy",
+  "Play Italy radio": "Encender la radio de Italy",
+  "Stop Italy radio": "Apagar la radio de Italy",
+  "Could not play the radio. Try again.": "No se ha podido reproducir la radio. Inténtalo de nuevo.",
   "Protected Data inventory": "Inventario de datos protegidos",
   "Object restore-point history": "Historial de puntos de restauración de objetos",
   "Object session history": "Historial de sesiones de objetos",

@@ -1,4 +1,8 @@
 {
+  "Italy radio": "Радио на карте Italy",
+  "Play Italy radio": "Включить радио на карте Italy",
+  "Stop Italy radio": "Выключить радио на карте Italy",
+  "Could not play the radio. Try again.": "Не удалось включить радио. Попробуйте ещё раз.",
   "Protected Data inventory": "Инвентарь защищённых данных",
   "Object restore-point history": "История точек восстановления объектов",
   "Object session history": "История сеансов объектов",
