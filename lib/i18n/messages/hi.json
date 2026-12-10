@@ -1,4 +1,5 @@
 {
+  "Saved VBR connections refresh the 7-day and 30-day workload session views in the background at this interval.": "सहेजे गए VBR कनेक्शन इस अंतराल पर पिछले 7 और 30 दिनों के वर्कलोड सत्रों के दृश्य बैकग्राउंड में रीफ़्रेश करते हैं।",
   "Days with sessions": "सत्र वाले दिन",
   "Days with restore points": "पुनर्स्थापना बिंदु वाले दिन",
   "No sessions or only Unknown/Other": "कोई सत्र नहीं या केवल अज्ञात/अन्य परिणाम",

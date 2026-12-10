@@ -217,6 +217,8 @@ Forecasts are advisory. Retained-file history is not historical disk usage, and 
 
 ## Deployment and data
 
+With saved VBR credentials, Protection Inspection loads the 7-day and 30-day **Workload sessions** views when the server starts. Both refresh in the background at the interval in **Settings > Data cache**, even with the browser closed. During a refresh you can keep using the last completed report. Its timestamp shows when it was collected.
+
 Use a persistent Node server or container for unattended capacity collection. Persist `data/` and the encryption key across upgrades. Profiles and capacity history are local to the application instance; this is not a distributed or multi-tenant service.
 
 Capacity planning uses a server-memory cache scoped to the authenticated source and principal. Saved VBR connections refresh their planning evidence in the background, even with the browser closed. In **Settings > Data cache**, choose a refresh interval from 1 to 1,440 minutes. The default is 60 minutes. The page shows the snapshot time and refresh state; **Refresh** requests current evidence immediately. Transient refresh failures retain the previous snapshot with a visible warning. The cache rebuilds after a server restart. Browser-only sessions can use the cache while connected but cannot refresh unattended; `CAPACITY_COLLECTOR_ENABLED=false` disables both background planning refresh and physical-capacity collection.

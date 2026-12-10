@@ -1,4 +1,5 @@
 {
+  "Saved VBR connections refresh the 7-day and 30-day workload session views in the background at this interval.": "已保存的 VBR 连接会按此间隔在后台刷新最近 7 天和 30 天的工作负载会话视图。",
   "Days with sessions": "有会话的天数",
   "Days with restore points": "有还原点的天数",
   "No sessions or only Unknown/Other": "无会话，或只有“未知”或“其他”",

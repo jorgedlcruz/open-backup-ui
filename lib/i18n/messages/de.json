@@ -1,4 +1,5 @@
 {
+  "Saved VBR connections refresh the 7-day and 30-day workload session views in the background at this interval.": "Gespeicherte VBR-Verbindungen aktualisieren die Workload-Sitzungen der letzten 7 und 30 Tage in diesem Intervall im Hintergrund.",
   "Days with sessions": "Tage mit Sitzungen",
   "Days with restore points": "Tage mit Wiederherstellungspunkten",
   "No sessions or only Unknown/Other": "Keine Sitzungen oder nur unbekannte bzw. sonstige Ergebnisse",

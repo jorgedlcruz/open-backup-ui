@@ -1,4 +1,5 @@
 {
+  "Saved VBR connections refresh the 7-day and 30-day workload session views in the background at this interval.": "Для сохранённых подключений VBR представления сеансов рабочих нагрузок за 7 и 30 дней обновляются в фоновом режиме с этим интервалом.",
   "Days with sessions": "Дни с сеансами",
   "Days with restore points": "Дни с точками восстановления",
   "No sessions or only Unknown/Other": "Нет сеансов или только неизвестные и прочие результаты",

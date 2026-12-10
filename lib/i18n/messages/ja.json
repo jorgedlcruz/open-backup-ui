@@ -1,4 +1,5 @@
 {
+  "Saved VBR connections refresh the 7-day and 30-day workload session views in the background at this interval.": "保存済みの VBR 接続では、この間隔で過去 7 日間と 30 日間のワークロードセッションビューがバックグラウンドで更新されます。",
   "Days with sessions": "セッションがあった日数",
   "Days with restore points": "復元ポイントがある日数",
   "No sessions or only Unknown/Other": "セッションなし、または「不明」「その他」のみ",

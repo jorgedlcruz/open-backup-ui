@@ -83,7 +83,8 @@ export function CacheSettingsPage() {
               value={custom} onChange={event => { setCustom(event.target.value); setSaved(false); setError('') }}/>
             <small>{t('Enter a whole number between 1 and 1,440 minutes.')}</small>
           </label>}
-          <p className={styles.hint}>{t('After this interval, opening a reporting view can refresh its data. Use Refresh in Protection Pulse to check sooner.')}</p>
+          <p className={styles.hint}>{t('After this interval, opening a reporting view can refresh its data. Use Refresh in Protection Pulse to check sooner.')}{' '}
+            {t('Saved VBR connections refresh the 7-day and 30-day workload session views in the background at this interval.')}</p>
           <Button type="submit" disabled={!valid || minutes === stored}>
             {saving && <Loader2 size={15} className="animate-spin" aria-hidden/>}
             {t(saving ? 'Saving…' : 'Save changes')}

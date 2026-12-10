@@ -7,7 +7,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 }).outputText, file)
 const { collectInspection } = require('../lib/protection-inspection/collect.ts')
 const { inspectionDayComplete, selectInspection } = require('../lib/protection-inspection/model.ts')
-const { readInspection } = require('../lib/protection-inspection/cache.ts')
+const { readInspection, createTaskInspectionCache } = require('../lib/protection-inspection/cache.ts')
 const { parseInspectionQuery } = require('../lib/protection-inspection/query.ts')
 const { TopologyRequestError } = require('../lib/topology/load.ts')
 
@@ -470,21 +470,13 @@ test('job run history is shared with object inspection for the same principal an
   await readInspection(read,'jobs',30,{...input,refresh:true})
   assert.equal(calls.filter(path => path.startsWith('/api/v1/sessions?')).length,2)
 })
-test('a usable snapshot with pending Azure membership retries in 15 seconds and resumes normal caching once resolved', async t => {
-  const modulePath = require.resolve('../lib/protection-inspection/cache.ts')
-  const previousModule = require.cache[modulePath]
-  const previousCache = globalThis.protectionInspectionV2
-  t.after(() => { require.cache[modulePath] = previousModule; globalThis.protectionInspectionV2 = previousCache })
-  const { SearchCache } = require('../lib/search/cache.ts')
+test('a usable snapshot with pending Azure membership retries in 15 seconds and resumes normal caching once resolved', async () => {
   let clock = now.getTime(), reads = 0
-  globalThis.protectionInspectionV2 = new SearchCache(() => clock, 24, 3_600_000)
-  delete require.cache[modulePath]
-  const { readInspection: readWithClock } = require(modulePath)
-  t.mock.method(require('../lib/protection-inspection/collect.ts'), 'collectInspection', async () => ({
+  const get = createTaskInspectionCache(() => clock, () => 3_600_000, async () => ({
     asOf: new Date(clock).toISOString(), inventoryComplete: false, rows: [{ complete: true, events: [] }],
     azureMembershipPending: ++reads === 1,
   }))
-  const fetch = () => readWithClock(source().read, 'tasks', 30, { ...options('azure-snapshot-retry'), now: new Date(clock) })
+  const fetch = () => get(source().read, 30, { ...options('azure-snapshot-retry'), now: new Date(clock) })
   assert.equal((await fetch()).azureMembershipPending, true)
   clock += 14_999
   assert.equal((await fetch()).azureMembershipPending, true)
@@ -494,6 +486,109 @@ test('a usable snapshot with pending Azure membership retries in 15 seconds and 
   clock += 30_000
   assert.equal((await fetch()).azureMembershipPending, false)
   assert.equal(reads, 2)
+})
+test('scheduled warming publishes atomically, shares foreground refresh and continues partial work immediately', async () => {
+  let clock = now.getTime(), calls = 0, finish
+  const get = createTaskInspectionCache(() => clock, () => 60_000, async (_read, _mode, _days, input) => {
+    calls++
+    assert.equal(input.refresh, false)
+    const partial = await new Promise(resolve => { finish = resolve })
+    return { asOf: new Date(clock).toISOString(), rows: [{id:obj.id, complete:true, events:[]}], azureMembershipPending:partial }
+  })
+  const fetch = (input = {}) => get(source().read, 30, {
+    ...options('azure-scheduled-publication'), now: new Date(clock), refresh:false, ...input,
+  })
+  const first = fetch({background:true})
+  finish(false)
+  const published = await first
+  clock += 60_005
+  assert.equal(await fetch(), published) // before the next scheduler tick
+  assert.equal(calls, 1)
+  const warming = fetch({background:true})
+  const manual = fetch({refresh:true})
+  assert.equal(await fetch(), published)
+  assert.equal(calls, 2)
+  finish(true)
+  const partial = await warming
+  assert.equal(partial.azureMembershipPending, true)
+  assert.equal(await manual, partial)
+  assert.equal(await fetch(), published)
+  const continuation = fetch({background:true})
+  assert.equal(calls, 3)
+  assert.equal(await fetch(), published)
+  finish(false)
+  const next = await continuation
+  assert.notEqual(next, published)
+  assert.equal(await fetch(), next)
+  assert.equal(calls, 3)
+})
+test('authorization loss inside a soft-failing section immediately removes the earlier publication', async () => {
+  let deny = false, finish, sawDenial
+  const detected = new Promise(resolve => { sawDenial = resolve })
+  const get = createTaskInspectionCache(() => now.getTime(), () => 60_000, async read => {
+    try { await read('/api/v1/taskSessions') }
+    catch {
+      sawDenial()
+      await new Promise(resolve => { finish = resolve })
+      return { asOf: now.toISOString(), rows: [], inventoryComplete:false }
+    }
+    return { asOf: now.toISOString(), rows: [{ id:obj.id, complete:true, events:[] }] }
+  })
+  const fetch = (input = {}) => get(async () => { if (deny) throw new TopologyRequestError('Forbidden', 403) }, 7,
+    { ...options('azure-permissions-changed'), ...input })
+  assert.equal((await fetch({background:true})).rows.length, 1)
+  deny = true
+  const warming = fetch({background:true})
+  await detected
+  const reader = fetch()
+  finish()
+  assert.equal((await reader).rows.length, 0)
+  assert.equal((await warming).rows.length, 0)
+})
+test('invalidating a warm principal discards an in-flight publication and requires fresh access before rebuilding', async () => {
+  const principal = 'warm-principal-revoked'
+  let finish, builds = 0, deny = false, probes = 0
+  const get = createTaskInspectionCache(() => now.getTime(), () => 60_000, async (_read, _mode, _days, input) => {
+    builds++
+    if (builds === 1) await new Promise(resolve => { finish = resolve })
+    else assert.equal(input.refresh, true)
+    return { asOf: now.toISOString(), rows: [{ id: obj.id, events: [], complete: true }] }
+  })
+  const read = async path => {
+    assert.equal(path, '/api/v1/taskSessions?limit=1')
+    probes++
+    if (deny) throw new TopologyRequestError('Forbidden', 403)
+  }
+  const pending = get(read, 30, options(principal))
+  get.invalidateScope(principal)
+  finish()
+  await assert.rejects(pending, { status: 403 })
+  deny = true
+  await assert.rejects(get(read, 30, options(principal)), { status: 403 })
+  assert.equal(builds, 1)
+  deny = false
+  assert.equal((await get(read, 30, options(principal))).rows.length, 1)
+  assert.equal(probes, 2)
+})
+
+test('scheduled publication is isolated by principal, revision, UTC date and window and has a bounded stale interval', async () => {
+  let clock = now.getTime(), reads = 0
+  const get = createTaskInspectionCache(() => clock, () => 60_000, async (_read, _mode, _days, input) => {
+    reads++
+    return { asOf: input.now.toISOString(), rows: [{id:obj.id, complete:true, events:[]}] }
+  })
+  const fetch = (scope, days, extra = {}) => get(source().read, days, { ...options(scope), now:new Date(clock), ...extra })
+  await fetch('scheduled-A',7,{background:true})
+  await fetch('interactive-B',7)
+  await fetch('scheduled-A',30)
+  await fetch('scheduled-A',7,{revision:'1.3-rev1'})
+  assert.equal(reads,4)
+  clock += 2 * 60_000
+  await fetch('scheduled-A',7)
+  assert.equal(reads,5)
+  clock += 86_400_000
+  await fetch('scheduled-A',7)
+  assert.equal(reads,6)
 })
 test('inspection requests accept only 7 or 30 days and bounded exact-day detail',()=>{
   const parse = text => parseInspectionQuery(new URLSearchParams(text))
