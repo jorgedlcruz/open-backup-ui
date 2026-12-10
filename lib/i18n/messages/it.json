@@ -6256,5 +6256,10 @@
   "VBR did not return the certificate thumbprint for a cluster node. Check the node connection and retry.": "VBR non ha restituito l’impronta digitale del certificato di un nodo del cluster. Verifica la connessione al nodo e riprova.",
   "VBR could not connect to any cluster node. Check the SSH account and node connectivity.": "VBR non è riuscito a connettersi a nessun nodo del cluster. Verifica l’account SSH e la connettività dei nodi.",
   "Confirm the cluster node warnings before registering.": "Conferma gli avvisi sui nodi prima di registrare il cluster.",
-  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "La composizione del cluster Proxmox, lo stato di un nodo o un certificato è cambiato. Verifica di nuovo il cluster."
+  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "La composizione del cluster Proxmox, lo stato di un nodo o un certificato è cambiato. Verifica di nuovo il cluster.",
+  "Root connects directly over SSH.": "Root si connette direttamente tramite SSH.",
+  "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "Questo account root salvato usa sudo. Sul nodo di ingresso deve essere installato sudo. Puoi anche aggiungere credenziali per connetterti direttamente come root.",
+  "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "Il nodo Proxmox segnala che sudo non è disponibile. Usa credenziali SSH per connetterti direttamente come root oppure configura sudo per l’account selezionato.",
+  "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR non è riuscito a rilevare il cluster. Queste credenziali SSH di root utilizzano sudo. Se sudo non è disponibile sul nodo di ingresso, seleziona credenziali per l’accesso diretto come root con l’elevazione dei privilegi disattivata.",
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR non è riuscito a rilevare il cluster. Controlla il log del servizio del plug-in Proxmox VE sul server di backup."
 }

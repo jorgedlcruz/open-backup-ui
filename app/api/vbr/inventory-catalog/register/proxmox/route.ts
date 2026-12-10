@@ -13,7 +13,8 @@ import { supportsVbrRevision } from '@/lib/vbr/view-requirements'
 export const dynamic = 'force-dynamic'
 const headers = {'Cache-Control':'private, no-store'}
 const credential = z.object({id:z.string().uuid(),uniqueId:z.string().uuid().nullish(),type:z.string(),
-  authenticationType:z.string().nullish(),username:z.string().nullish(),description:z.string().nullish()})
+  authenticationType:z.string().nullish(),username:z.string().nullish(),description:z.string().nullish(),
+  elevateToRoot:z.boolean().nullish(),useSu:z.boolean().nullish()})
 const reply = (error:string,status:number) => NextResponse.json({error},{status,headers})
 
 async function handle(req:NextRequest,input?:z.infer<typeof proxmoxRequest>) {
@@ -29,9 +30,10 @@ async function handle(req:NextRequest,input?:z.infer<typeof proxmoxRequest>) {
         const rows=await readOperationsCollection(path=>read(path,revision),'/api/v1/credentials',credential)
         return rows.data.filter(item=>item.type==='Linux' && item.authenticationType==='Password').map(item=>({
           id:item.uniqueId??item.id,name:vmwareCredentialLabel(item.username??item.id,item.description),type:'Linux',
+          ...(item.username==='root' && item.elevateToRoot===true && !item.useSu ? {rootWithSudo:true} : {}),
         }))
       }
-      const body=input ? await runProxmoxRegistration(input,ctx.cacheKey,service,async()=>new Set((await credentials()).map(option=>option.id))) :
+      const body=input ? await runProxmoxRegistration(input,ctx.cacheKey,service,async id=>(await credentials()).find(option=>option.id===id)) :
         {sourceKey:ctx.sourceKey,sourceName,credentials:await credentials()}
       return {body,status:input?.action==='register'?202:200}
     } catch (error) {

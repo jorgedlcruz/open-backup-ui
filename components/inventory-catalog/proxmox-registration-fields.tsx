@@ -1,5 +1,6 @@
 // Open Backup UI v1.5.0
 import { useI18n } from '@/components/providers/i18n-provider'
+import { useId, type ReactNode } from 'react'
 import type { Option } from '@/lib/inventory-catalog/registration'
 import builder from '@/components/job-builder/builder.module.css'
 import styles from './registration.module.css'
@@ -10,6 +11,7 @@ export type ProxmoxConnectionFields = {
   credentialId: string
   description: string
 }
+export type ProxmoxCredentialOption = Option & { rootWithSudo?: boolean }
 
 // Preserve an explicitly pasted :443. URL.port erases the HTTPS default.
 export function normalizeProxmoxAddress(value: string): { host: string; port?: number } | null {
@@ -28,13 +30,16 @@ export function normalizeProxmoxAddress(value: string): { host: string; port?: n
   } catch { return null }
 }
 
-export function ProxmoxSourceFields({ values, accounts, disabled, onChange }: {
+export function ProxmoxSourceFields({ values, accounts, credentialAction, disabled, onChange }: {
   values: ProxmoxConnectionFields
-  accounts: Option[]
+  accounts: ProxmoxCredentialOption[]
+  credentialAction?: ReactNode
   disabled: boolean
   onChange: (values: ProxmoxConnectionFields) => void
 }) {
   const { t } = useI18n()
+  const credentialHintId = useId()
+  const rootWithSudo = accounts.find(account => account.id === values.credentialId)?.rootWithSudo
   function normalize() {
     const normalized = normalizeProxmoxAddress(values.address)
     if (normalized) onChange({ ...values, address: normalized.host, port: normalized.port?.toString() || values.port })
@@ -51,14 +56,20 @@ export function ProxmoxSourceFields({ values, accounts, disabled, onChange }: {
       <input name="port" type="number" inputMode="numeric" min={1} max={65535} step={1} required value={values.port}
         onChange={event => onChange({ ...values, port: event.target.value })}/>
     </label>
-    <label className={builder.field + ' ' + builder.wide}>
+    <div className={builder.wide}>
+      <label className={builder.field}>
       <span>{t('SSH credentials')}</span>
-      <select name="credentialId" value={values.credentialId} required onChange={event => onChange({ ...values, credentialId: event.target.value })}>
+      <select name="credentialId" aria-describedby={credentialHintId} value={values.credentialId} required onChange={event => onChange({ ...values, credentialId: event.target.value })}>
         <option value="">{accounts.length ? t('Select…') : t('No saved credentials')}</option>
         {accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
       </select>
-      <small>{t('Choose a saved SSH account with root or elevated privileges on the entry node.')}</small>
-    </label>
+      </label>
+      <small id={credentialHintId} className={styles.credentialHint} role={rootWithSudo ? 'status' : undefined}>
+        {rootWithSudo ? t('This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.')
+          : t('Choose a saved SSH account with root or elevated privileges on the entry node.')}
+      </small>
+      {credentialAction}
+    </div>
     <label className={builder.field + ' ' + builder.wide}>
       <span>{t('Description')} <small>({t('Optional')})</small></span>
       <input name="description" value={values.description} maxLength={2048}

@@ -6256,5 +6256,10 @@
   "VBR did not return the certificate thumbprint for a cluster node. Check the node connection and retry.": "VBR did not return the certificate thumbprint for a cluster node. Check the node connection and retry.",
   "VBR could not connect to any cluster node. Check the SSH account and node connectivity.": "VBR could not connect to any cluster node. Check the SSH account and node connectivity.",
   "Confirm the cluster node warnings before registering.": "Confirm the cluster node warnings before registering.",
-  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Proxmox cluster membership, node status or a certificate changed. Review the cluster again."
+  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.",
+  "Root connects directly over SSH.": "Root connects directly over SSH.",
+  "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.",
+  "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.",
+  "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.",
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server."
 }

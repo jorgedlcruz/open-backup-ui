@@ -6256,5 +6256,10 @@
   "VBR did not return the certificate thumbprint for a cluster node. Check the node connection and retry.": "VBR ने क्लस्टर के एक नोड के प्रमाणपत्र का फ़िंगरप्रिंट नहीं लौटाया। नोड से कनेक्शन की जाँच करें और दोबारा प्रयास करें।",
   "VBR could not connect to any cluster node. Check the SSH account and node connectivity.": "VBR क्लस्टर के किसी भी नोड से कनेक्ट नहीं कर सका। SSH खाते और नोड के कनेक्शन की जाँच करें।",
   "Confirm the cluster node warnings before registering.": "पंजीकरण से पहले क्लस्टर नोड की चेतावनियों की पुष्टि करें।",
-  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Proxmox क्लस्टर की सदस्यता, किसी नोड की स्थिति या कोई प्रमाणपत्र बदल गया है। क्लस्टर की फिर से समीक्षा करें।"
+  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Proxmox क्लस्टर की सदस्यता, किसी नोड की स्थिति या कोई प्रमाणपत्र बदल गया है। क्लस्टर की फिर से समीक्षा करें।",
+  "Root connects directly over SSH.": "root सीधे SSH के ज़रिए कनेक्ट होता है।",
+  "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "यह सहेजा गया root खाता sudo का उपयोग करता है। प्रवेश नोड पर sudo इंस्टॉल होना चाहिए। आप सीधे root के रूप में कनेक्ट करने के लिए क्रेडेंशियल भी जोड़ सकते हैं।",
+  "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "Proxmox नोड ने बताया कि sudo उपलब्ध नहीं है। सीधे root के रूप में कनेक्ट करने वाले SSH क्रेडेंशियल का उपयोग करें या चुने गए खाते के लिए sudo कॉन्फ़िगर करें।",
+  "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR क्लस्टर का पता नहीं लगा सका। यह root SSH क्रेडेंशियल sudo का उपयोग करता है। अगर प्रवेश नोड पर sudo उपलब्ध नहीं है, तो ऐसा क्रेडेंशियल चुनें जो सीधे root के रूप में कनेक्ट हो और जिसके लिए विशेषाधिकार बढ़ाना बंद हो।",
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR क्लस्टर का पता नहीं लगा सका। बैकअप सर्वर पर Proxmox VE प्लग-इन सेवा का लॉग देखें।"
 }

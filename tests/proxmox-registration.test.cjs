@@ -18,7 +18,7 @@ function fixture() {
     if (op==='storage') return {results:[{id:'local',name:'Local storage'}]}
     if (op==='register') return {sessionId:uuid(3)}
   }}
-  const run=(action,scope='tester',now=1000)=>runProxmoxRegistration({...action,sourceKey:target.sourceKey},scope,service,async()=>new Set([uuid(2)]),now)
+  const run=(action,scope='tester',now=1000)=>runProxmoxRegistration({...action,sourceKey:target.sourceKey},scope,service,async id=>id===uuid(2)?{}:undefined,now)
   return {calls,node,nodes,ssh,run}
 }
 test('Proxmox registration submits only reviewed nodes and listed storage; concurrent final submissions have one native write',async()=>{
@@ -140,4 +140,51 @@ test('extension tokens stay within the discovered same-origin proxy and writes a
   info.data[0].uri='https://different.invalid'+uri
   await assert.rejects(open(),/unavailable/)
   assert.equal(calls.length,2)
+})
+test('discovery distinguishes confirmed missing sudo from a generic plug-in error and exposes no upstream details',async()=>{
+  const instanceId=uuid(1),uri='/extension/'+instanceId+'/',origin=new URL('https://vbr.invalid')
+  let response={status:500,value:{title:'Internal error',detail:'',traceId:'private-trace'}}
+  const requests=[]
+  const service=await openProxmoxService(origin,async()=>({data:[{type:'Proxmox',instanceId,uri}]}),async()=>'web',
+    async(url,method,headers,body)=>{
+      if (url.pathname==='/private-api/oauth2/vbr_extension') return {status:200,value:{access_token:'platform'}}
+      requests.push(JSON.parse(body))
+      return response
+    },new AbortController().signal)
+  await assert.rejects(service.post('nodes',{},{}),e=>e.status===502 && !e.uncertain && /service log/.test(e.message) && !/sudo|private/.test(e.message))
+  await assert.rejects(service.post('nodes',{},{rootWithSudo:true}),e=>e.status===502 && /If sudo is unavailable/.test(e.message) && !/private/.test(e.message))
+  response.value.detail='bash: sudo: command not found; confidential diagnostic'
+  await assert.rejects(service.post('nodes',{},{}),e=>/reported that sudo is unavailable/.test(e.message) && !/confidential|private/.test(e.message))
+  response.status=403
+  await assert.rejects(service.post('nodes',{},{rootWithSudo:true}),e=>e.status===403 && !/sudo|private/.test(e.message))
+  assert.deepEqual(requests,[{},{},{},{}])
+})
+test('Proxmox options keep saved Linux password accounts selectable and expose a sudo hint only for the exact root account',async()=>{
+  const {VbrRecoveryError}=require('../lib/recovery/error.ts')
+  const rows=[
+    {username:'root',elevateToRoot:true,useSu:false}, {username:'root',elevateToRoot:false},
+    {username:'Root',elevateToRoot:true}, {username:'root',elevateToRoot:true,useSu:true},
+    {username:'tester',authenticationType:'PrivateKey'},
+  ].map((values,index)=>({id:uuid(index+11),type:'Linux',authenticationType:'Password',password:'private-fixture',...values}))
+  const imports={
+    'next/server':{NextResponse:Response}, zod:require('zod'),
+    '@/lib/inventory-catalog/proxmox-registration':{runProxmoxRegistration,proxmoxRequest},
+    '@/lib/inventory-catalog/registration':require('../lib/inventory-catalog/registration.ts'),
+    '@/lib/operations/load':{readOperationsCollection:async(read,path,schema)=>({data:rows.map(row=>schema.parse(row))})},
+    '@/lib/recovery/error':{VbrRecoveryError},'@/lib/server/kiosk-http':{},'@/lib/server/request-origin':{},
+    '@/lib/vbr/view-requirements':{supportsVbrRevision:()=>true},
+    '@/lib/server/vbr-read':{withVbrRead:async(req,fn)=>Response.json(await fn(null,'vbr',null,{
+      cacheKey:'scope',sourceKey:'one',explorerPrincipalKey:'operator',getRevision:async()=>'1.3-rev3',getExplorer:()=>({getProxmoxService:()=>({})})}))},
+  }
+  const file=require('node:path').join(__dirname,'../app/api/vbr/inventory-catalog/register/proxmox/route.ts')
+  const module={exports:{}}
+  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+  require('node:vm').runInNewContext(code,{exports:module.exports,require:key=>imports[key]})
+  const result=await module.exports.GET(new Request('http://localhost/api/vbr/inventory-catalog/register/proxmox'))
+  assert.equal(result.status,200)
+  const {credentials}=await result.json()
+  assert.equal(credentials.length,4)
+  assert.equal(credentials[0].rootWithSudo,true)
+  assert.ok(credentials.slice(1).every(c=>!Object.hasOwn(c,'rootWithSudo')))
+  assert.ok(!JSON.stringify(credentials).match(/elevateToRoot|useSu|private-fixture/))
 })

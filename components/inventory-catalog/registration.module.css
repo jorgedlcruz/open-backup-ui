@@ -11,6 +11,8 @@
 .addCredential {justify-self:start;margin-top:1.5rem}
 .credentialEditor {display:grid;gap:1rem;padding-top:1rem;margin-top:1rem;border-top:1px solid var(--border)}
 .credentialActions {display:flex;flex-wrap:wrap;gap:.45rem}
+.credentialAction {margin-top:.45rem}
+.credentialHint {display:block;margin-top:.35rem;font-size:.78rem;line-height:1.5;color:var(--muted-foreground)}
 @media(max-width:750px){.addCredential {margin-top:0}}
 .review {display:grid;gap:.6rem;min-width:0}
 .review div {display:grid;grid-template-columns:minmax(7rem,.8fr) minmax(0,1.25fr);gap:1rem;font-size:.84rem}

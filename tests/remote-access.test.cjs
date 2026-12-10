@@ -67,6 +67,14 @@ test('network failures are recoverable and aborts remain aborts',async()=>{
   const c=new AbortController();c.abort()
   await assert.rejects(m.applicationRequest('/api/config/sources',{signal:c.signal}),e=>e===failure)
 })
+test('application errors preserve confirmed pre-write failures and unconfirmed writes separately',async()=>{
+  for(const flag of [true,false,undefined]) {
+    const body=flag===undefined?{error:'Gateway error'}:{error:'Registration failed',uncertain:flag}
+    const m=requestModule(async()=>Response.json(body,{status:502}))
+    await assert.rejects(m.applicationRequest('/api/vbr/inventory-catalog/register/proxmox'),error=>
+      error instanceof m.ApplicationRequestError && error.status===502 && error.uncertain===flag)
+  }
+})
 test('external targets are rejected before any credentials or request are sent',async()=>{
   let count=0;const m=requestModule(async()=>{count++;return Response.json({})})
   for(const url of ['https://external.test/api/test','//external.test/api/test','/connect'])await assert.rejects(m.applicationRequest(url))

@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
         'x-api-version': revision, Authorization: 'Bearer ' + connection.token,
       },
       body: JSON.stringify({ username, password, description: description ?? '', ...(ssh ? {
-        type: 'Linux', authenticationType: 'Password', SSHPort: ssh.sshPort, elevateToRoot: ssh.elevate,
+        type: 'Linux', authenticationType: 'Password', SSHPort: ssh.sshPort, elevateToRoot: username !== 'root' && ssh.elevate,
         addToSudoers: false, useSu: false,
       } : { type: 'Standard' }) }),
     })

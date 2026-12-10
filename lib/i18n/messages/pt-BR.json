@@ -6256,5 +6256,10 @@
   "VBR did not return the certificate thumbprint for a cluster node. Check the node connection and retry.": "O VBR não retornou a impressão digital do certificado de um nó do cluster. Verifique a conexão com o nó e tente novamente.",
   "VBR could not connect to any cluster node. Check the SSH account and node connectivity.": "O VBR não conseguiu se conectar a nenhum nó do cluster. Verifique a conta SSH e a conectividade dos nós.",
   "Confirm the cluster node warnings before registering.": "Confirme os avisos dos nós do cluster antes do registro.",
-  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Os membros do cluster Proxmox, o status de um nó ou um certificado mudaram. Revise o cluster novamente."
+  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Os membros do cluster Proxmox, o status de um nó ou um certificado mudaram. Revise o cluster novamente.",
+  "Root connects directly over SSH.": "O root se conecta diretamente por SSH.",
+  "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "Esta conta root salva usa sudo. O nó de entrada precisa ter o sudo instalado. Você também pode adicionar credenciais para se conectar diretamente como root.",
+  "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "O nó Proxmox informou que o sudo está indisponível. Use uma credencial SSH para acesso direto como root ou configure o sudo para a conta selecionada.",
+  "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "O VBR não conseguiu detectar o cluster. Esta credencial SSH de root usa sudo. Se o sudo estiver indisponível no nó de entrada, selecione uma credencial de acesso direto como root com a elevação de privilégios desativada.",
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "O VBR não conseguiu detectar o cluster. Verifique o log do serviço do plug-in Proxmox VE no servidor de backup."
 }

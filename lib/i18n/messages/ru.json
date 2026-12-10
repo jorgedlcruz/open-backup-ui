@@ -6256,5 +6256,10 @@
   "VBR did not return the certificate thumbprint for a cluster node. Check the node connection and retry.": "VBR не вернул отпечаток сертификата одного из узлов кластера. Проверьте подключение к узлу и повторите попытку.",
   "VBR could not connect to any cluster node. Check the SSH account and node connectivity.": "VBR не удалось подключиться ни к одному узлу кластера. Проверьте учётную запись SSH и доступность узлов.",
   "Confirm the cluster node warnings before registering.": "Подтвердите предупреждения об узлах кластера перед регистрацией.",
-  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Изменился состав кластера Proxmox, состояние узла или один из сертификатов. Проверьте кластер ещё раз."
+  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Изменился состав кластера Proxmox, состояние узла или один из сертификатов. Проверьте кластер ещё раз.",
+  "Root connects directly over SSH.": "Пользователь root подключается напрямую по SSH.",
+  "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "Эта сохранённая учётная запись root использует sudo. На входном узле должна быть установлена утилита sudo. Можно также добавить учётные данные для прямого подключения от имени root.",
+  "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "Узел Proxmox сообщил, что sudo недоступна. Используйте учётные данные SSH для прямого входа от имени root или настройте sudo для выбранной учётной записи.",
+  "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR не удалось обнаружить кластер. Эти учётные данные SSH для root используют sudo. Если sudo недоступна на входном узле, выберите учётные данные для прямого входа от имени root с отключённым повышением привилегий.",
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR не удалось обнаружить кластер. Проверьте журнал службы подключаемого модуля Proxmox VE на сервере резервного копирования."
 }

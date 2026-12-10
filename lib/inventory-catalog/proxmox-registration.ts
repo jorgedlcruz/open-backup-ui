@@ -23,7 +23,7 @@ const sshValidation = validation.extend({certificateBase64:z.string().max(32768)
 const discovery = z.object({nodes:z.array(z.object({name:text, ipOrDnsName:host, connectionValidationResult:validation})).min(1).max(256)})
 const storageList = z.object({results:z.array(z.object({id:text,name:text})).max(4096)})
 type Node = {name:string;host:string;trusted:boolean;thumbprint:string|null;issue?:'unavailable'|'experimental'}
-type Review = {expires:number;scope:string;serviceId:string; target:Target; ssh:string; entryThumbprint?:string; nodes?:Node[]; storages:Map<string,Set<string>>}
+type Review = {expires:number;scope:string;serviceId:string; target:Target; ssh:string; rootWithSudo?:boolean; entryThumbprint?:string; nodes?:Node[]; storages:Map<string,Set<string>>}
 const reviews = new Map<string,Review>()
 const reject = (message:string,status=409) => new VbrRecoveryError(message,status)
 const unavailable = 'The Proxmox VE plug-in response could not be verified.'
@@ -37,7 +37,7 @@ function connection(target:Target,ssh?:string) {
   return {ipOrDnsName:target.host, port:target.port, credentialsTag:target.credentialsId, ...(ssh?{sshKeyFingerprint:ssh}:{})}
 }
 async function verifyNodes(service:ProxmoxService, review:Review):Promise<Node[]> {
-  const result = discovery.safeParse(await service.post('nodes',{...connection(review.target,review.ssh),certificateThumbprint:null}))
+  const result = discovery.safeParse(await service.post('nodes',{...connection(review.target,review.ssh),certificateThumbprint:null},{rootWithSudo:review.rootWithSudo}))
   if (!result.success) throw reject(unavailable,502)
   const names = new Set<string>(), hosts = new Set<string>()
   const nodes=result.data.nodes.map(({name,ipOrDnsName,connectionValidationResult:check}):Node=>{
@@ -64,17 +64,18 @@ function sameNodes(current:Node[],reviewed:Node[]) {
   })
 }
 export async function runProxmoxRegistration(input:z.infer<typeof proxmoxRequest>, scope:string, service:ProxmoxService,
-  credentialIds:()=>Promise<Set<string>>, now=Date.now()) {
+  findCredential:(id:string)=>Promise<{rootWithSudo?:boolean}|undefined>, now=Date.now()) {
   for (const [id,review] of reviews) if (review.expires<=now) reviews.delete(id)
   if (input.action==='checkSsh') {
-    if (!(await credentialIds()).has(input.credentialsId)) throw reject('Select a saved VBR SSH account.',400)
+    const account=await findCredential(input.credentialsId)
+    if (!account) throw reject('Select a saved VBR SSH account.',400)
     const result=sshValidation.safeParse(await service.post('ssh',{...connection(input),certificateThumbprint:null}))
     if (!result.success) throw reject(unavailable,502)
     const check=result.data
     if (!['None','Certificate'].includes(check.errorType) || !check.certificateBase64)
       throw reject('VBR could not verify the Proxmox SSH host key. Check the address, SSH account and connectivity.')
     const id=remember({expires:now+10*60_000, scope, serviceId:service.id, target:input, ssh:check.certificateBase64,
-      entryThumbprint:check.certificateInfo?.thumbprint??undefined, storages:new Map()})
+      rootWithSudo:account.rootWithSudo, entryThumbprint:check.certificateInfo?.thumbprint??undefined, storages:new Map()})
     return {reviewId:id,ssh:{trusted:check.errorType==='None',fingerprint:check.certificateBase64,keyType:check.sshKeyType??null,keySize:check.sshKeySize??null}}
   }
   const review=reviews.get(input.reviewId)

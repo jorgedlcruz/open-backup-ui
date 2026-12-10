@@ -6256,5 +6256,10 @@
   "VBR did not return the certificate thumbprint for a cluster node. Check the node connection and retry.": "VBR からクラスタノードの証明書のフィンガープリントが返されませんでした。ノードへの接続を確認してから再試行してください。",
   "VBR could not connect to any cluster node. Check the SSH account and node connectivity.": "VBR はどのクラスタノードにも接続できませんでした。SSH アカウントとノードへの接続を確認してください。",
   "Confirm the cluster node warnings before registering.": "登録する前にクラスタノードの警告を確認してください。",
-  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Proxmox クラスタの構成ノード、ノードの状態、または証明書が変更されました。クラスタをもう一度確認してください。"
+  "Proxmox cluster membership, node status or a certificate changed. Review the cluster again.": "Proxmox クラスタの構成ノード、ノードの状態、または証明書が変更されました。クラスタをもう一度確認してください。",
+  "Root connects directly over SSH.": "root は SSH で直接接続します。",
+  "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "この保存済みの root アカウントは sudo を使用します。接続先の最初のノードには sudo が必要です。root で直接接続するための認証情報を追加することもできます。",
+  "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "Proxmox ノードで sudo を使用できません。root で直接接続する SSH 認証情報を使用するか、選択したアカウントで sudo を設定してください。",
+  "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR はクラスターを検出できませんでした。この root の SSH 認証情報は sudo を使用します。接続先の最初のノードで sudo を使用できない場合は、権限昇格を無効にした root 直接接続用の認証情報を選択してください。",
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR はクラスターを検出できませんでした。バックアップサーバーで Proxmox VE プラグインサービスのログを確認してください。"
 }

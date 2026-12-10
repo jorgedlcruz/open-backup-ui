@@ -1,5 +1,6 @@
 // Open Backup UI v1.5.0
 export class ApplicationRequestError extends Error {
+  declare readonly uncertain?: boolean
   constructor(message: string, public kind: 'access' | 'network' | 'response', public status = 0) {
     super(message)
     this.name = 'ApplicationRequestError'
@@ -35,7 +36,7 @@ export async function applicationRequest<T>(path: string, init: RequestInit = {}
   catch { throw new ApplicationRequestError('The application returned an unreadable response. Please retry.', 'response', response.status) }
   if (!response.ok) {
     throw Object.assign(new ApplicationRequestError(typeof data?.error === 'string' ? data.error : `Application request failed (HTTP ${response.status}).`, 'response', response.status),
-      data?.uncertain===true?{uncertain:true}:{})
+      typeof data?.uncertain==='boolean'?{uncertain:data.uncertain}:{})
   }
   return data
 }

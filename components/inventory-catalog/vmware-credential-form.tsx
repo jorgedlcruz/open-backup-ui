@@ -1,5 +1,5 @@
 // Open Backup UI v1.5.0
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
@@ -22,6 +22,9 @@ export function InventoryCredentialForm({sourceKey,busy,onBusyChange,onSaved,onR
   const pending=useRef(false)
   const [error,setError]=useState('')
   const [uncertain,setUncertain]=useState(false)
+  const [directRoot,setDirectRoot]=useState(false)
+  const [elevate,setElevate]=useState(false)
+  const rootHintId=useId()
 
   async function save(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -38,7 +41,7 @@ export function InventoryCredentialForm({sourceKey,busy,onBusyChange,onSaved,onR
       const result=await applicationRequest<{credential:Option}>('/api/vbr/inventory-catalog/register/credentials',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({sourceKey,username,password,...(description?{description}:{}),
-          ...(proxmox ? { platform:'proxmox', sshPort:Number(fields.get('sshPort')), elevate:fields.has('elevate') } : {})}),
+          ...(proxmox ? { platform:'proxmox', sshPort:Number(fields.get('sshPort')), elevate:username!=='root' && fields.has('elevate') } : {})}),
       })
       if (!result?.credential?.id || !result.credential.name) throw new Error()
       onSaved(result.credential)
@@ -74,7 +77,12 @@ export function InventoryCredentialForm({sourceKey,busy,onBusyChange,onSaved,onR
   return <form aria-label={t('Add credentials')} onSubmit={save} className={styles.credentialEditor+' ph-no-capture'}>
     {!uncertain && <fieldset className={builder.fields+' '+styles.fields} disabled={busy}>
       <label className={builder.field}><span>{t('Username')}</span>
-        <input autoFocus required name="username" maxLength={256} autoComplete="off" autoCapitalize="none" spellCheck={false}/>
+        <input autoFocus required name="username" maxLength={256} autoComplete="off" autoCapitalize="none" spellCheck={false}
+          onChange={proxmox ? event=>{
+            const root=event.target.value.trim()==='root'
+            setDirectRoot(root)
+            if (root) setElevate(false)
+          } : undefined}/>
       </label>
       <label className={builder.field}><span>{t('Password')}</span>
         <input required name="password" type="password" maxLength={4096} autoComplete="new-password"/>
@@ -83,7 +91,11 @@ export function InventoryCredentialForm({sourceKey,busy,onBusyChange,onSaved,onR
         <label className={builder.field}><span>{t('SSH port')}</span>
           <input required type="number" name="sshPort" min={1} max={65535} defaultValue={22}/>
         </label>
-        <label className={builder.toggle}><input type="checkbox" name="elevate"/>{t('Elevate account with sudo')}</label>
+        <div>
+          <label className={builder.toggle}><input type="checkbox" name="elevate" disabled={directRoot} checked={elevate && !directRoot}
+            onChange={event=>setElevate(event.target.checked)} aria-describedby={directRoot ? rootHintId : undefined}/>{t('Elevate account with sudo')}</label>
+          {directRoot && <small className={styles.credentialHint} id={rootHintId}>{t('Root connects directly over SSH.')}</small>}
+        </div>
       </>}
       <label className={builder.field+' '+builder.wide}><span>{t('Description')} <small>({t('Optional')})</small></span>
         <input name="description" maxLength={1024} autoComplete="off"/>

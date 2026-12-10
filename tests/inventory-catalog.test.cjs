@@ -249,10 +249,14 @@ test('inline VMware credentials bind a single standard-account write to the sele
   assert.equal(saved.status,201)
   assert.deepEqual(await saved.json(),{credential:{id:id(12),name:'root (ESXi test)',type:'Linux'}})
   assert.deepEqual(JSON.parse(calls.at(-1).init.body),{type:'Linux',username:'root',password:input.password,description:'ESXi test',
-    authenticationType:'Password',SSHPort:2222,elevateToRoot:true,addToSudoers:false,useSu:false})
+    authenticationType:'Password',SSHPort:2222,elevateToRoot:false,addToSudoers:false,useSu:false})
+  assert.equal((await send({...ssh,username:'Root'})).status,201)
+  assert.equal(JSON.parse(calls.at(-1).init.body).elevateToRoot,true)
+  assert.equal((await send({...ssh,username:'veeam',elevate:false})).status,201)
+  assert.equal(JSON.parse(calls.at(-1).init.body).elevateToRoot,false)
   respond=()=>Response.json(record,{status:201})
   assert.equal((await(await send(ssh)).json()).uncertain,true)
-  assert.equal(calls.length,8)
+  assert.equal(calls.length,10)
 })
 test('cloud inventory picks the latest execution for each provider with its own result and detail URL', async()=>{
   const {readCloudRuns}=require('../lib/inventory-catalog/cloud-runs.ts')

@@ -13,12 +13,12 @@ import { Loading, Notice, useEvidence } from '@/components/investigation/shared'
 import builder from '@/components/job-builder/builder.module.css'
 import { InventoryWizard, InventoryStepPanel, InventoryWizardActions } from './inventory-wizard'
 import { InventoryCredentialForm } from './vmware-credential-form'
-import { normalizeProxmoxAddress, ProxmoxSourceFields, type ProxmoxConnectionFields } from './proxmox-registration-fields'
+import { normalizeProxmoxAddress, ProxmoxSourceFields, type ProxmoxConnectionFields, type ProxmoxCredentialOption } from './proxmox-registration-fields'
 import styles from './registration.module.css'
 
 const endpoint = '/api/vbr/inventory-catalog/register/proxmox'
 const inventory = '/vbr/infrastructure/managed-servers?platform=proxmox'
-type Options = { sourceKey: string; sourceName: string; credentials: Option[] }
+type Options = { sourceKey: string; sourceName: string; credentials: ProxmoxCredentialOption[] }
 type KeyReview = { reviewId: string; ssh: { trusted: boolean; fingerprint: string; keyType: string | null; keySize: number | null } }
 type ClusterNode = { name: string; host: string; trusted: boolean; thumbprint: string | null; issue?: 'unavailable' | 'experimental' }
 type ClusterReview = { reviewId: string; nodes: ClusterNode[] }
@@ -187,7 +187,7 @@ function ClusterForm({ options }: { options: Options }) {
       }
     } catch (cause) {
       const uncertainWrite = !!cluster && (!(cause instanceof ApplicationRequestError) || cause.kind === 'network' ||
-        cause.status >= 500 || cause.status < 300 || ('uncertain' in cause && cause.uncertain === true))
+        (cause.uncertain ?? (cause.status >= 500 || cause.status < 300)))
       if (uncertainWrite) {
         setUncertain(true)
         setError(t('Check VBR sessions before submitting again. The registration outcome is unknown.'))
@@ -218,9 +218,13 @@ function ClusterForm({ options }: { options: Options }) {
       {step === 0 && <InventoryStepPanel title={steps[0].label} icon={<Server size={18}/>}>
         <form id={formId} onSubmit={advance}>
           <ProxmoxSourceFields values={values} accounts={credentials} disabled={locked || editing}
+            credentialAction={!editing && <Button type="button" size="sm" variant="outline" className={styles.credentialAction} ref={addButton}
+              disabled={locked} onClick={() => { setEditing(true); setError('') }}>
+              <Plus aria-hidden size={15}/>{t('Add credentials')}
+            </Button>}
             onChange={next => { setValues(next); setError('') }}/>
         </form>
-        {editing ? <InventoryCredentialForm sourceKey={sourceKey} proxmox={{ load: loadOptions }} busy={busy} onBusyChange={setBusy}
+        {editing && <InventoryCredentialForm sourceKey={sourceKey} proxmox={{ load: loadOptions }} busy={busy} onBusyChange={setBusy}
           onSaved={item => {
             setCredentials(current => [item, ...current.filter(row => row.id !== item.id)])
             setValues(current => ({ ...current, credentialId: item.id }))
@@ -230,11 +234,7 @@ function ClusterForm({ options }: { options: Options }) {
             setCredentials(items)
             if (!items.some(row => row.id === values.credentialId)) setValues(current => ({ ...current, credentialId: '' }))
             closeAccountForm()
-          }} onCancel={closeAccountForm}/>
-          : <Button type="button" size="sm" variant="outline" className={styles.resultActions} ref={addButton}
-            disabled={locked} onClick={() => { setEditing(true); setError('') }}>
-            <Plus aria-hidden size={15}/>{t('Add credentials')}
-          </Button>}
+          }} onCancel={closeAccountForm}/>}
       </InventoryStepPanel>}
       {step === 1 && keyReview && <InventoryStepPanel title={steps[1].label} icon={<ShieldCheck size={18}/>}
         description={t('Verify the SSH host key before VBR uses the selected account to discover cluster nodes.')}>
