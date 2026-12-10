@@ -16,7 +16,7 @@ import { veeamApi } from '@/lib/api/veeam-client'
 import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
 import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { downloadInspection } from '@/lib/protection-inspection/export'
-import { inspectionTypeOptions } from '@/lib/protection-inspection/labels'
+import { inspectionJobOptions, inspectionTypeOptions } from '@/lib/protection-inspection/labels'
 import type { InspectionDays, InspectionFilters, InspectionMode, InspectionPage } from '@/lib/protection-inspection/model'
 import { InspectionMatrix } from './inspection-matrix'
 import ops from '@/components/operations/operations.module.css'
@@ -78,10 +78,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const page = result?.key === key ? result.page : undefined
   const error = result?.key === key ? result.error : undefined
   const options = facets?.source === sourceVersion && facets.mode === mode ? facets.value : undefined
-  const jobOptions = options?.jobs.map(item => ({ value: item.id, label: item.name, searchText: item.id })) ?? []
-  for (const id of selectedJobs) {
-    if (!jobOptions.some(option => option.value === id)) jobOptions.push({ value: id, label: id, searchText: id })
-  }
+  const jobOptions = inspectionJobOptions(t, options?.jobs ?? [], selectedJobs)
   const typeOptions = inspectionTypeOptions(t, [...new Set([...(options?.types ?? []), ...selectedTypes])])
   const activeCount = activeGridFilters({ query: draft, job: selectedJobs, type: selectedTypes })
 
@@ -208,7 +205,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
         </label>}
         onClear={() => change({ q: null, job: null, type: null })}
         filters={<FilterFields>
-          <FilterFacet title="Job" options={jobOptions} selected={selectedJobs} onChange={job => change({ job })} defaultOpen />
+          <FilterFacet title="Job" options={jobOptions} selected={selectedJobs} onChange={job => change({ job })} defaultOpen singleLine />
           <FilterFacet title={jobs ? 'Job type' : 'Object type'} options={typeOptions} selected={selectedTypes} onChange={type => change({ type })} defaultOpen />
         </FilterFields>}>
         {exportError && <p role="alert" className={styles.error}>{t(exportError)}</p>}

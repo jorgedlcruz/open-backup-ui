@@ -23,7 +23,8 @@ export function GET(request: NextRequest) {
       await read('/api/v1/' + probe + '?limit=1', revision, context.signal)
     }
     const snapshot = await readInspection(read, query.mode, query.days, {
-      scope: context.cacheKey, source, revision, signal: context.signal, refresh: query.refresh, rowId: query.filters.rowId,
+      scope: context.cacheKey, source, revision, signal: context.signal, inventoryContext: context,
+      refresh: query.refresh, rowId: query.filters.rowId,
     })
     const page = selectInspection(snapshot, query.filters, query.offset, query.limit)
     if (query.format === 'summary') return inspectionMcpSummary(page)

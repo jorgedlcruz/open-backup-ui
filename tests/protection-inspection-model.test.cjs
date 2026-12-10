@@ -7,6 +7,7 @@ require.extensions['.ts'] = (mod, name) => mod._compile(ts.transpileModule(fs.re
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, name)
 const { inspectionDates, selectInspection, inspectionCell } = require('../lib/protection-inspection/model.ts')
+const { inspectionJobOptions } = require('../lib/protection-inspection/labels.ts')
 const { collectInspectionPages, inspectionReport, inspectionCsv } = require('../lib/protection-inspection/export.ts')
 
 const asOf = '2026-01-02T01:23:45.000Z'
@@ -22,6 +23,19 @@ const snapshot = {
     { id: 'vm2', name: 'vm 2', type: 'VM', complete: false, jobs: [job], events: [] },
   ],
 }
+
+test('job option labels keep the full name searchable and distinguish duplicate and unavailable jobs', () => {
+  const ids = [1, 2, 3, 4, 5].map(n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'))
+  const longName = 'Windows - Backup from Physical AD - Branch 42'
+  const jobs = [longName, 'Daily', 'Daily', ids[3]].map((name, i) => ({id: ids[i], name}))
+  const translate = key => key === 'Unknown job' ? 'Tarea desconocida' : key
+  const options = inspectionJobOptions(translate, jobs, [ids[4]])
+  assert.deepEqual(options.map(option => option.value), ids)
+  assert.deepEqual(options.map(option => option.searchText), ids)
+  assert.deepEqual(options.map(option => option.label), [
+    longName, 'Daily · 00000002', 'Daily · 00000003', 'Tarea desconocida · 00000004', 'Tarea desconocida · 00000005',
+  ])
+})
 
 test('UTC calendar windows include the current day across year and leap-day boundaries', () => {
   for (const n of [7, 30, 90]) {

@@ -6,6 +6,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText, file)
 const { collectInspection } = require('../lib/protection-inspection/collect.ts')
+const { selectInspection } = require('../lib/protection-inspection/model.ts')
 const { readInspection } = require('../lib/protection-inspection/cache.ts')
 const { parseInspectionQuery } = require('../lib/protection-inspection/query.ts')
 const { TopologyRequestError } = require('../lib/topology/load.ts')
@@ -103,6 +104,79 @@ test('actual task result and processed zero survive a successful parent run', as
   assert.equal(event.taskId,id(6))
   assert.equal(event.sizeBytes,0)
   assert.equal(event.sizeKind,'processed')
+})
+test('historical job names reach every workload, filter and run even if job states has only an ID', async () => {
+  const oldJob = '1000000a-0000-4000-8000-000000000001'
+  const second = { ...obj, id: id(8), name: 'vm-two' }
+  const { read } = source({
+    '/api/v1/jobs/states': [{ id: oldJob, name: oldJob }],
+    '/api/v1/backupObjects': [obj, second],
+    '/api/v1/backups': [{ id: obj.backupId, jobId: oldJob, name: 'An archive copy' }],
+    '/api/v1/sessions': [
+      { ...run, id:id(28), jobId:oldJob, name:'Infrastructure Item Saving', sessionType:'Infrastructure' },
+      { ...run, jobId:oldJob.toUpperCase(), name:'Historical nightly job' },
+    ],
+    ['/api/v1/backupObjects/' + second.id + '/restorePoints']: [],
+  })
+  for (const mode of ['points', 'tasks', 'jobs']) {
+    const snapshot = await collectInspection(read, mode, 7, options('names-' + mode))
+    const page = selectInspection(snapshot, {job:oldJob})
+    assert.deepEqual(page.facets.jobs, [{id:oldJob, name:'Historical nightly job'}])
+    assert.equal(page.total, mode === 'jobs' ? 1 : 2)
+    assert.ok(page.rows.every(row => row.jobs[0].name === 'Historical nightly job'))
+    assert.equal(page.rows[0].events[0].jobName, 'Historical nightly job')
+  }
+})
+test('missing names retain distinct selectable IDs without inventing a job name from a workload or backup', async () => {
+  const { read } = source({
+    '/api/v1/jobs/states': [], '/api/v1/sessions': [],
+    '/api/v1/taskSessions': [{ ...task, backupObjectId:obj.id, jobId:id(1), jobName:id(1) }],
+    '/api/v1/backupObjects': [obj, { ...obj, backupId:id(22), jobId:id(21) }],
+  })
+  const snapshot = await collectInspection(read, 'tasks', 7, options('unreported-job-names'))
+  const page = selectInspection(snapshot, { job:id(1) })
+  assert.deepEqual(page.facets.jobs, [{id:id(1), name:'Unknown job'}, {id:id(21), name:'Unknown job'}])
+  assert.equal(page.rows[0].events[0].jobId, id(1))
+  assert.equal(page.rows[0].events[0].jobName, undefined)
+  assert.deepEqual(selectInspection(snapshot, { job:id(21) }).rows[0].events, [])
+})
+test('cloud facets join schedule and SLA policy names by VBR job ID; display names and policy unique IDs are separate', async () => {
+  const vpc = { ...obj, jobId:id(1), platformName:'AWS', type:'ExternalPlatformValue5', jobName:'123456789012' }
+  const other = { ...vpc, id:id(43), jobId:id(41), backupId:id(42), name:'another object' }
+  const { read } = source({
+    '/api/v1/jobs/states': [], '/api/v1/backupObjects':[vpc, other],
+    '/api/v1/backups': [{id:obj.backupId, jobId:id(1), name:'123456789012'}, {id:id(42), jobId:id(41), name:'retained copy'}],
+    '/api/v1/sessions': [], '/api/v1/taskSessions': [],
+    ['/api/v1/backupObjects/' + other.id + '/restorePoints']: [],
+  })
+  const calls = []
+  const inventoryContext = { serverCredentials:true, explorerPrincipalKey:'inspector', getExplorer:() => ({
+    send: async (path, { body }) => {
+      calls.push(path)
+      const sla = path.endsWith('/slaBased')
+      const policy = { id:sla ? id(41) : id(1), uniqueId: sla ? id(1) : id(41),
+        name:sla ? 'Nightly SLA' : 'VPC configuration', policyType:'Aws_VPC', appliance:{type:'Aws'}, isEnabled:true }
+      return { data:[policy], pagination:{ skip:body.skip, total:1 } }
+    },
+  }) }
+  const input = { ...options('cloud-policy-names'), inventoryContext }
+  for (const mode of ['tasks','points']) {
+    const snapshot = await collectInspection(read, mode, 7, input)
+    assert.deepEqual(selectInspection(snapshot, {}).facets.jobs,
+      [{id:id(41),name:'Nightly SLA'}, {id:id(1),name:'VPC configuration'}])
+  }
+  assert.equal(calls.length, 2)
+  assert.ok(calls.some(path => path.endsWith('/scheduleBased')) && calls.some(path => path.endsWith('/slaBased')))
+  for (const override of [{revision:'1.3-rev2'}, {inventoryContext:{ ...inventoryContext, serverCredentials:false }}]) {
+    const snapshot = await collectInspection(read, 'tasks', 7, { ...input, ...override })
+    assert.ok(selectInspection(snapshot, {}).facets.jobs.every(job => job.name === 'Unknown job'))
+  }
+  assert.equal(calls.length, 2)
+  const restricted = { ...inventoryContext, explorerPrincipalKey:'restricted', getExplorer:() => {
+    throw new Error('Policy catalog forbidden')
+  } }
+  const snapshot = await collectInspection(read, 'tasks', 7, { ...input, inventoryContext:restricted })
+  assert.ok(selectInspection(snapshot, {}).facets.jobs.every(job => job.name === 'Unknown job'))
 })
 test('ambiguous names stay unknown; explicit restore-point membership resolves a renamed object', async () => {
   const second = {...obj,id:id(10)}

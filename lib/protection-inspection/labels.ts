@@ -1,5 +1,28 @@
 // Open Backup UI v1.5.0
 import { enumLabel, type Translator } from '../i18n/presentation'
+import type { InspectionJob } from './model'
+
+export function inspectionJobOptions(t: Translator, jobs: InspectionJob[], selected: string[]) {
+  const names = new Map<string, string | undefined>(jobs.map(job => [job.id, job.name?.trim()]))
+  for (const id of selected) if (!names.has(id)) names.set(id, undefined)
+
+  const unknown = t('Unknown job')
+  const groups = new Map<string, string[]>()
+  for (const [id, name] of names) {
+    const label = !name || name === 'Unknown job' || name.toLowerCase() === id.toLowerCase() ? unknown : name
+    const group = groups.get(label)
+    if (group) group.push(id)
+    else groups.set(label, [id])
+  }
+  return [...groups].flatMap(([name, ids]) => {
+    const distinguish = name === unknown || ids.length > 1
+    const suffixes = new Set(ids.map(id => id.slice(-8)))
+    return ids.map(id => {
+      const identifier = suffixes.size === ids.length ? id.slice(-8) : id
+      return { value: id, label: distinguish ? name + ' · ' + identifier : name, searchText: id }
+    })
+  })
+}
 
 export function inspectionTypeLabel(t: Translator, value: string) {
   switch (value) {

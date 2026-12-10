@@ -1108,6 +1108,7 @@
     "lib/protection-inspection/labels.ts": "1.5.0",
     "lib/protection-inspection/mcp.ts": "1.5.0",
     "lib/protection-inspection/model.ts": "1.5.0",
+    "lib/protection-inspection/policy-names.ts": "1.5.0",
     "lib/protection-inspection/query.ts": "1.5.0",
     "lib/proxies/load.ts": "1.5.0",
     "lib/proxies/model.ts": "1.5.0",

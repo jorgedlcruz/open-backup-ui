@@ -1,11 +1,11 @@
 // Open Backup UI v1.5.0
 import { z } from 'zod'
-import { investigationSessionSchema, recordStatus, taskSchema, validId, type Session } from '../investigation/model'
+import { investigationSessionSchema, recordStatus, taskSchema, uuid, validId, type Session } from '../investigation/model'
 import { readOperationsCollection } from '../operations/load'
 import { isProtectionSession, jobSchema, type Collection } from '../operations/model'
 import { readVbrObjectInventory } from '../overview/inventory-cache'
 import { protectedDataCache } from '../protected-data/cache'
-import { protectedType, resourceLabel } from '../protected-data/cloud-types'
+import { cloudProvider, protectedType, resourceLabel } from '../protected-data/cloud-types'
 import { backupKey, backupSchema, type ObjectRecord } from '../protected-data/model'
 import { readObjectRestorePointWindow } from '../restore-points/cached-collection'
 import { knownSize, type RestorePoint } from '../restore-points/model'
@@ -15,12 +15,14 @@ import type { VbrReader, VbrRevision } from '../server/vbr-read'
 import { TopologyRequestError } from '../topology/load'
 import type { InspectionDays, InspectionEvent, InspectionJob, InspectionMode, InspectionRow, InspectionSnapshot } from './model'
 import { readInspectionHistory } from './history'
+import { readPolicyNames, type PolicyNameContext } from './policy-names'
 
 const nativeTask = taskSchema.extend({
-  backupObjectId: z.string().nullish(), jobId: z.string().nullish(),
+  backupObjectId: z.string().nullish(), jobId: z.string().nullish(), jobName: z.string().nullish(),
 })
 type NativeTask = z.infer<typeof nativeTask>
-export type InspectionInputs = { scope: string; source: string; revision: VbrRevision; signal: AbortSignal; refresh?: boolean; now?: Date; rowId?: string }
+export type InspectionInputs = { scope: string; source: string; revision: VbrRevision; signal: AbortSignal; refresh?: boolean; now?: Date; rowId?: string;
+  inventoryContext?: PolicyNameContext }
 type Window = { start: number; end: number }
 
 type RunHistory = Collection<Session> & { fetchedAt: string }
@@ -146,22 +148,54 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     }))
     if (index < ids.length) warnings.add('Some workloads exceeded the restore-point collection budget. Their missing evidence is marked unknown.')
   }
-  const [jobs, runs, objects, backups, tasks] = await Promise.all([
+  const runsPromise = optional('Job session history', sessionHistory())
+  async function cloudJobs(): Promise<InspectionJob[]> {
+    const context = input.inventoryContext
+    if (input.revision !== '1.3-rev3' || !context?.serverCredentials) return []
+    const hasCloud = objectMode
+      ? (await objectsPromise).data.some(object => cloudProvider(object.platformName))
+      : (await runsPromise).data.some(run => cloudProvider(run.platformName) || run.sessionType?.startsWith('Platform'))
+    if (!hasCloud || signal.aborted) return []
+    try {
+      return await readPolicyNames(context, input.scope, signal, input.refresh)
+    } catch {
+      input.signal.throwIfAborted()
+      return []
+    }
+  }
+  const [jobs, runs, objects, backups, tasks, policies] = await Promise.all([
     optional('Job inventory', readOperationsCollection(read, '/api/v1/jobs/states', jobSchema)),
-    optional('Job session history', sessionHistory()),
+    runsPromise,
     objectsPromise,
     objectMode ? optional('Backup inventory', readOperationsCollection(read, '/api/v1/backups', backupSchema)) : Promise.resolve(noData<z.infer<typeof backupSchema>>()),
     mode === 'tasks' ? optional('Object session history', readInspectionHistory(read, '/api/v1/taskSessions?' + query, nativeTask, signal)) : Promise.resolve(noData<NativeTask>()),
-    loadPoints(),
+    cloudJobs(), loadPoints(),
   ])
   input.signal.throwIfAborted()
   if (deadline.aborted) warnings.add('The source exceeded the inspection time budget. Missing evidence is marked unknown.')
-  const jobInfo = new Map(jobs.data.map(job => [job.id.toLowerCase(), job]))
+  // A retained copy can still refer to a job that no longer appears in job states.
+  // Resolve labels once by exact ID so bare references never overwrite named ones.
+  const jobNames = new Map<string, string>()
+  function rememberJobName(id?: string | null, name?: string | null) {
+    const key = uid(id), label = name?.trim()
+    if (key && label && !uuid.test(label) && !jobNames.has(key)) jobNames.set(key, label)
+  }
+  for (const job of jobs.data) rememberJobName(job.id, job.name)
+  // For a cloud backup, the policy's VBR ID is its reported jobId. Its backup
+  // name and native object label can both be an account number instead.
+  for (const policy of policies) rememberJobName(policy.id, policy.name)
+  for (const object of objects.data) {
+    if (!cloudProvider(object.platformName)) rememberJobName(object.jobId, object.jobName)
+  }
+  for (const task of tasks.data) rememberJobName(task.jobId, task.jobName)
+  for (const run of runs.data) {
+    if (inspectionSession(run.sessionType) || run.sessionType === 'SureBackup') rememberJobName(run.jobId, run.name)
+  }
   const runInfo = new Map(runs.data.map(run => [run.id, run]))
   const backupInfo = new Map(backups.data.map(backup => [backup.id, backup]))
-  function jobRef(id?: string | null, label?: string | null): InspectionJob | undefined {
+  function jobRef(id?: string | null): InspectionJob | undefined {
     const key = uid(id)
-    return key ? { id: key, name: jobInfo.get(key)?.name || label || key } : undefined
+    return key ? { id: key, name: jobNames.get(key) ?? 'Unknown job' } : undefined
   }
   const rows = new Map<string, InspectionRow>()
   let inventoryComplete = mode === 'jobs' ? jobs.complete && runs.complete : objects.complete
@@ -181,14 +215,14 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         continue
       }
       if (!inspectionSession(run.sessionType) && run.sessionType !== 'SureBackup') continue
-      const job = jobRef(run.jobId, run.name)
+      const job = jobRef(run.jobId)
       if (!job) { inventoryComplete = false; warnings.add('Some runs have no reported job ID and could not be grouped.'); continue }
       const row = rows.get(job.id) ?? createJob(job, run.sessionType)
       rows.set(job.id, row)
       const at = dateInWindow(run.creationTime, period)
       if (!uid(run.id)) { row.complete = false; continue }
       if (!at) { if (!Number.isFinite(Date.parse(run.creationTime || ''))) row.complete = false; continue }
-      row.events.push({ id: run.id, at, status: recordOutcome(run), sessionId: run.id, jobId: job.id, jobName: job.name,
+      row.events.push({ id: run.id, at, status: recordOutcome(run), sessionId: run.id, jobId: job.id, jobName: jobNames.get(job.id),
         href: linkRun(run.id, job.id), kind: run.sessionType || undefined, sizeBytes: size(run.progress?.processedSize), sizeKind: 'processed' })
     }
   } else {
@@ -210,7 +244,7 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
       }
       if (object.name) index(byName, object.name, id)
       const backup = backupInfo.get(object.backupId || '')
-      const declared = jobRef(object.jobId, object.jobName)
+      const declared = jobRef(object.jobId)
       if (declared && object.backupId) copyJobs.set(backupKey(object), declared)
       includeJob(row, declared)
       includeJob(row, jobRef(backup?.jobId))
@@ -220,14 +254,14 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
       for (const point of points.data) {
         const pointId = uid(point.id), sessionId = uid(point.sessionId)
         if (pointId) index(byPoint, pointId, id)
-        const runJob = jobRef(runInfo.get(sessionId || '')?.jobId, runInfo.get(sessionId || '')?.name)
+        const runJob = jobRef(runInfo.get(sessionId || '')?.jobId)
         const job = runJob || jobRef(backupInfo.get(point.backupId.toLowerCase())?.jobId) || copyJobs.get(id + '|' + point.backupId.toLowerCase())
         includeJob(row, job)
         if (mode !== 'points') continue
         const params = new URLSearchParams({ objectId: id, name: row.name, pointId: point.id })
         if (uid(point.backupId)) params.set('backupId', point.backupId.toLowerCase())
         row.events.push({ id: point.id, at: new Date(point.creationTime!).toISOString(), status: 'retained',
-          sessionId, jobId: job?.id, jobName: job?.name, href: linkRun(sessionId, runJob?.id), pointHref: pointId ? '/vbr/protected-data/restore-points?' + params : undefined,
+          sessionId, jobId: job?.id, jobName: job && jobNames.get(job.id), href: linkRun(sessionId, runJob?.id), pointHref: pointId ? '/vbr/protected-data/restore-points?' + params : undefined,
           kind: point.type || undefined, sizeBytes: size(point.originalSize), sizeKind: 'original' })
       }
     }
@@ -241,7 +275,7 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         if ((sessionType && !inspectionSession(sessionType)) || (task.type && !['Backup','Replica','Cdp'].includes(task.type))) continue
         const at = dateInWindow(task.creationTime, period)
         if (!at && Number.isFinite(Date.parse(task.creationTime || ''))) continue
-        const job = jobRef(parent?.jobId || task.jobId, parent?.name)
+        const job = jobRef(parent?.jobId) || jobRef(task.jobId)
         const direct = uid(task.backupObjectId)
         const exactPoint = byPoint.get(uid(task.restorePointId) ?? '')
         const names = byName.get(task.name || '')
@@ -266,7 +300,7 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         const row = rows.get(owners[0])!
         if (!at || !uid(task.id)) { row.complete = false; continue }
         includeJob(row, job)
-        row.events.push({ id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobId: job?.id, jobName: job?.name,
+        row.events.push({ id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobId: job?.id, jobName: job && jobNames.get(job.id),
           href: sessionId ? `/vbr/sessions/${sessionId}?task=${task.id}` : undefined, kind: task.type || undefined,
           sizeBytes: size(task.progress?.processedSize), sizeKind: 'processed' })
       }

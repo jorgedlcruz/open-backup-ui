@@ -5,6 +5,7 @@ import { ChevronDown,Search } from 'lucide-react'
 import { Children,Fragment,isValidElement,useId,useState,type ReactNode } from 'react'
 import styles from './filter-facet.module.css'
 import { Trans, useI18n } from '@/components/providers/i18n-provider'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 export type FilterOption = { value: string; label: ReactNode; searchText?: string; count?: number; countText?: string; disabled?: boolean; translateLabel?: boolean }
 
@@ -17,8 +18,8 @@ export function FilterGroup({ title, children, count = 0, defaultOpen = false }:
   </details>
 }
 
-export function FilterFacet({ title, options, selected, onChange, multiple = true, defaultOpen = false }: {
-  title: string; options: FilterOption[]; selected: string[]; onChange: (values: string[]) => void; multiple?: boolean; defaultOpen?: boolean
+export function FilterFacet({ title, options, selected, onChange, multiple = true, defaultOpen = false, singleLine = false }: {
+  title: string; options: FilterOption[]; selected: string[]; onChange: (values: string[]) => void; multiple?: boolean; defaultOpen?: boolean; singleLine?: boolean
 }) {
   const id = useId(), [query, setQuery] = useState('')
   const { t, formatNumber } = useI18n()
@@ -26,12 +27,20 @@ export function FilterFacet({ title, options, selected, onChange, multiple = tru
   const filtered = options.filter(option => [option.searchText, typeof option.label === 'string' ? option.label : option.value, typeof optionLabel(option) === 'string' ? optionLabel(option) : ''].join(' ').toLocaleLowerCase().includes(query.toLocaleLowerCase()))
   const selectedCount = multiple ? selected.length : selected[0] !== options[0]?.value ? 1 : 0
   return <FilterGroup title={title} count={selectedCount} defaultOpen={defaultOpen}>
-    {options.length > 8 && <label className={styles.search}><Search size={13} /><input type="search" aria-label={t('Search {title} options', { title: t(title) })} placeholder={t('Find an option…')} value={query} onChange={event => setQuery(event.target.value)} /></label>}
+    {(options.length > 8 || (singleLine && options.length > 0)) && <label className={styles.search}><Search size={13} /><input type="search" aria-label={t('Search {title} options', { title: t(title) })} placeholder={t('Find an option…')} value={query} onChange={event => setQuery(event.target.value)} /></label>}
     <div className={styles.options} role="group" aria-label={t(title)}>
-      {filtered.map(option => <label key={option.value} className={styles.option} data-selected={selected.includes(option.value)}>
-        <input type={multiple ? 'checkbox' : 'radio'} name={multiple ? undefined : id} checked={selected.includes(option.value)} disabled={option.disabled} onChange={() => onChange(multiple ? selected.includes(option.value) ? selected.filter(value => value !== option.value) : [...selected, option.value] : [option.value])} />
-        <span>{optionLabel(option)}</span>{(option.countText !== undefined || option.count !== undefined) && <small>{option.countText ?? formatNumber(option.count!)}</small>}
-      </label>)}
+      {filtered.map(option => {
+        const label = optionLabel(option)
+        const row = <label key={option.value} className={styles.option} data-compact={singleLine || undefined} data-selected={selected.includes(option.value)}>
+          <input type={multiple ? 'checkbox' : 'radio'} name={multiple ? undefined : id} checked={selected.includes(option.value)} disabled={option.disabled} onChange={() => onChange(multiple ? selected.includes(option.value) ? selected.filter(value => value !== option.value) : [...selected, option.value] : [option.value])} />
+          <span>{label}</span>{(option.countText !== undefined || option.count !== undefined) && <small>{option.countText ?? formatNumber(option.count!)}</small>}
+        </label>
+        if (!singleLine) return row
+        return <Tooltip key={option.value} delayDuration={250}>
+          <TooltipTrigger asChild>{row}</TooltipTrigger>
+          <TooltipContent side="right" sideOffset={6} collisionPadding={8} className={styles.fullLabel}>{label}</TooltipContent>
+        </Tooltip>
+      })}
       {!filtered.length && <p className={styles.empty}>{t('No matching options')}</p>}
     </div>
   </FilterGroup>
