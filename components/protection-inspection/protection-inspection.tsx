@@ -15,11 +15,12 @@ import { Button } from '@/components/ui/button'
 import { DataLoading } from '@/components/ui/data-loading'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { veeamApi } from '@/lib/api/veeam-client'
+import { ApplicationRequestError } from '@/lib/api/application-request'
 import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
 import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { downloadInspection } from '@/lib/protection-inspection/export'
 import { inspectionJobOptions, inspectionTypeOptions } from '@/lib/protection-inspection/labels'
-import { inspectionRowExclusions, inspectionSessionStatuses, inspectionWindows, type InspectionFilters, type InspectionMode, type InspectionPage } from '@/lib/protection-inspection/model'
+import { azureMembershipMaxPasses, inspectionRowExclusions, inspectionSessionStatuses, inspectionWindows, type InspectionFilters, type InspectionMode, type InspectionPage } from '@/lib/protection-inspection/model'
 import { parseInspectionDays } from '@/lib/protection-inspection/query'
 import { InspectionMatrix } from './inspection-matrix'
 import ops from '@/components/operations/operations.module.css'
@@ -122,21 +123,37 @@ export function ProtectionInspection({ view }: { view: Lens }) {
     const abort = new AbortController()
     const next = new URLSearchParams(request)
     if (forceRequest.current === request) next.set('refresh', 'true')
-    veeamApi.getProtectionInspection(next, abort.signal).then(data => {
-      if (abort.signal.aborted) return
-      forceRequest.current = null
-      setFacets({ mode: data.mode, source: sourceVersion, value: data.facets })
-      if (offset && offset >= data.total) {
-        updateQuery({ offset: data.total ? String(Math.floor((data.total - 1) / limit) * limit) : null }, true)
-      }
-      setResult({ key, page: data })
-    }).catch((err: Error) => {
-      if (!abort.signal.aborted) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let passes = 0
+    let previous: InspectionPage | undefined
+    async function load() {
+      passes++
+      try {
+        const data = await veeamApi.getProtectionInspection(next, abort.signal)
+        if (abort.signal.aborted) return
         forceRequest.current = null
-        setResult({ key, error: err.message })
+        next.delete('refresh')
+        setFacets({ mode: data.mode, source: sourceVersion, value: data.facets })
+        if (offset && offset >= data.total) {
+          updateQuery({ offset: data.total ? String(Math.floor((data.total - 1) / limit) * limit) : null }, true)
+        }
+        previous = data
+        setResult({ key, page: data })
+        if (data.azureMembershipPending && passes < azureMembershipMaxPasses) {
+          // Allow the server's 15-second partial cache to expire before continuing.
+          timer = setTimeout(load, 20_000)
+        }
+      } catch (err) {
+        if (!abort.signal.aborted) {
+          forceRequest.current = null
+          const accessDenied = err instanceof ApplicationRequestError && (err.kind === 'access' || err.status === 401 || err.status === 403)
+          if (accessDenied) setFacets(null)
+          setResult({ key, page: accessDenied ? undefined : previous, error: err instanceof Error ? err.message : String(err) })
+        }
       }
-    })
-    return () => abort.abort()
+    }
+    void load()
+    return () => { clearTimeout(timer); abort.abort() }
   }, [key, request, sourceVersion, limit, offset])
   useEffect(() => {
     setExportError('')
@@ -196,6 +213,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
         {page && <small className={ops.source} title={page.evidenceFrom && page.evidenceFrom !== page.asOf
           ? t('Oldest source observation {date}', { date: formatDate(page.evidenceFrom, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC' }) : undefined}>
           {t('Updated {date}', { date: formatDate(page.asOf, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) })} UTC
+          {page.azureMembershipPending && <> · {t('Partial')}</>}
         </small>}
       </div>
       <div className={styles.pageActions}>
@@ -250,7 +268,8 @@ export function ProtectionInspection({ view }: { view: Lens }) {
             selected={selectedTypes} onChange={type => change({ type })} defaultOpen />
         </FilterFields>}>
         {exportError && <p role="alert" className={styles.error}>{t(exportError)}</p>}
-        {error ? <p role="alert" className={styles.error}>{t(error)}</p> : !page ? <div className={styles.loading}><DataLoading compact /></div>
+        {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+        {!page ? (!error && <div className={styles.loading}><DataLoading compact /></div>)
           : page.rows.length ? <InspectionMatrix key={key} page={page} summary={summary} /> : <><div className={styles.reportInfo}>{summary}</div><p className={styles.empty}>
             {page.inventoryComplete ? t('No matching records') : t('No matching records in the available data.')}
           </p></>}

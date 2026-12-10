@@ -28,6 +28,7 @@ function coverage(page: InspectionPage) {
   return {
     mode: page.mode, asOf: page.asOf, evidenceFrom: page.evidenceFrom, days: page.days, timezone: 'UTC',
     inventoryComplete: page.inventoryComplete, dates: page.dates,
+    ...(page.azureMembershipPending && { azureMembershipPending: true }),
     warnings: page.warnings.slice(0, 10).map(message => message.slice(0, 200)),
   }
 }

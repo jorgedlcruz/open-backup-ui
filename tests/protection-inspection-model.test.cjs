@@ -175,14 +175,16 @@ test('a dated gap affects only its UTC day across filtering, exports and MCP evi
   const row = { ...snapshot.rows[0], events: [] }
   markInspectionDayIncomplete(row, '2026-01-01T23:55:00Z')
   markInspectionDayIncomplete(row, '2026-01-01T23:59:00Z')
-  const data = { ...snapshot, mode: 'tasks', rows: [row] }
+  const data = { ...snapshot, mode: 'tasks', rows: [row], azureMembershipPending: true }
   const page = selectInspection(data, {})
+  assert.equal(inspectionMcpSummary(page).azureMembershipPending, true)
   assert.deepEqual(inspectionMcpSummary(page).rows[0].incompleteDates, ['2026-01-01'])
   const cells = inspectionReport(page, {}, page.rows).rows[0].cells
   assert.deepEqual(cells.slice(-2).map(cell => [cell.state, cell.complete]), [['unknown', false], ['empty', true]])
   for (const [date, expected] of [['2026-01-01','unknown'], ['2026-01-02','empty']]) {
     const dayPage = selectInspection(data, { evidenceDay: date, rowId: row.id })
     assert.equal(inspectionMcpEvidence(dayPage, 0, 10).state, expected)
+    assert.equal(inspectionMcpEvidence(dayPage, 0, 10).azureMembershipPending, true)
     assert.equal(dayPage.rows[0].complete, expected === 'empty')
   }
   assert.deepEqual(row.incompleteDates, ['2026-01-01'])

@@ -29,7 +29,7 @@ export async function readInspection(read: VbrReader, mode: InspectionMode, days
     // Retained-history gaps and ambiguous IDs do not improve on a 15-second
     // retry. Honor the configured interval for usable partial snapshots too.
     const usable = snapshot.rows.length ? snapshot.rows.some(row => row.complete || row.events.length > 0) : snapshot.inventoryComplete
-    return { snapshot, complete: usable }
+    return { snapshot, complete: usable && !snapshot.azureMembershipPending }
   }, input.signal, input.refresh || expired(cache.peek(target)))
   return result.snapshot
 }

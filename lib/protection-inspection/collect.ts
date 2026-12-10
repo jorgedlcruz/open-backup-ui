@@ -1,11 +1,11 @@
 // Open Backup UI v1.5.0
 import { z } from 'zod'
-import { belongsToScopedTaskList, investigationSessionSchema, recordStatus, taskSchema, uuid, validId, type Session } from '../investigation/model'
+import { belongsToScopedTaskList, investigationSessionSchema, isAzureVmBackupTask, recordStatus, taskSchema, uuid, validId, type Session } from '../investigation/model'
 import { readOperationsCollection } from '../operations/load'
 import { isProtectionSession, jobSchema, type Collection } from '../operations/model'
 import { readVbrObjectInventory } from '../overview/inventory-cache'
 import { protectedDataCache } from '../protected-data/cache'
-import { cloudProvider } from '../protected-data/cloud-types'
+import { cloudProvider, protectedType } from '../protected-data/cloud-types'
 import { backupKey, backupSchema, type ObjectRecord } from '../protected-data/model'
 import { readObjectRestorePointWindow } from '../restore-points/cached-collection'
 import { knownSize, type RestorePoint } from '../restore-points/model'
@@ -17,9 +17,10 @@ import { markInspectionDayIncomplete, type InspectionDays, type InspectionEvent,
 import { readInspectionHistory } from './history'
 import { inspectionObjectType } from './object-type'
 import { readPolicyNames, type PolicyNameContext } from './policy-names'
+import { readAzureSessionMembership } from './azure-session-membership'
 
 const nativeTask = taskSchema.extend({
-  backupObjectId: z.string().nullish(), jobId: z.string().nullish(), jobName: z.string().nullish(),
+  backupObjectId: z.string().nullish(), jobId: z.string().nullish(), jobName: z.string().nullish(), platformId: z.string().nullish(),
 })
 type NativeTask = z.infer<typeof nativeTask>
 export type InspectionInputs = { scope: string; source: string; revision: VbrRevision; signal: AbortSignal; refresh?: boolean; now?: Date; rowId?: string;
@@ -27,8 +28,13 @@ export type InspectionInputs = { scope: string; source: string; revision: VbrRev
 type Window = { start: number; end: number }
 
 type RunHistory = Collection<Session> & { fetchedAt: string }
-const processCache = globalThis as typeof globalThis & { protectionInspectionRuns?: SearchCache<RunHistory> }
+type TaskHistory = Collection<NativeTask> & { fetchedAt: string }
+const processCache = globalThis as typeof globalThis & {
+  protectionInspectionRuns?: SearchCache<RunHistory>
+  protectionInspectionTaskHistory?: SearchCache<TaskHistory>
+}
 const runCache = processCache.protectionInspectionRuns ??= new SearchCache<RunHistory>(Date.now, 6, cacheRefreshMs)
+const taskCache = processCache.protectionInspectionTaskHistory ??= new SearchCache<TaskHistory>(Date.now, 6, cacheRefreshMs)
 
 const uid = (value?: string | null) => validId(value) ? value.toLowerCase() : undefined
 const noData = <T>(): Collection<T> => ({ data: [], complete: false, available: false })
@@ -123,10 +129,18 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     }), available: true, complete: snapshot.objectsComplete && !snapshot.previousInventoryAt }
   }
   const objectsPromise = objectMode ? optional('Protected Data inventory', inventory()) : Promise.resolve(noData<ObjectRecord>())
+  const historyKey = JSON.stringify([input.scope, input.revision, days, now.toISOString().slice(0, 10)])
   async function sessionHistory() {
-    const key = JSON.stringify([input.scope, input.revision, days, now.toISOString().slice(0, 10)])
-    const history = await runCache.read(key, async () => ({
+    const history = await runCache.read(historyKey, async () => ({
       ...await readInspectionHistory(read, '/api/v1/sessions?' + query, investigationSessionSchema, signal),
+      fetchedAt: now.toISOString(),
+    }), input.signal, input.refresh)
+    observe(history.fetchedAt)
+    return history
+  }
+  async function taskHistory() {
+    const history = await taskCache.read(historyKey, async () => ({
+      ...await readInspectionHistory(read, '/api/v1/taskSessions?' + query, nativeTask, signal),
       fetchedAt: now.toISOString(),
     }), input.signal, input.refresh)
     observe(history.fetchedAt)
@@ -150,6 +164,14 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     if (index < ids.length) warnings.add('Some workloads exceeded the restore-point collection budget. Their missing evidence is marked unknown.')
   }
   const runsPromise = optional('Job session history', sessionHistory())
+  const tasksPromise = mode === 'tasks'
+    ? optional('Object session history', taskHistory())
+    : Promise.resolve(noData<NativeTask>())
+  async function azureTaskMembership() {
+    if (mode !== 'tasks') return { parents: new Map<string, Session>(), pending: false }
+    const [runs, tasks] = await Promise.all([runsPromise, tasksPromise])
+    return readAzureSessionMembership(raw, runs.data, tasks.data, { ...input, signal, now, days })
+  }
   // Managed agent runs report one internal AgentManagement session per computer.
   // The parent run's task collection is VBR's explicit link to the public job.
   async function agentTaskMembership() {
@@ -193,13 +215,12 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
       return []
     }
   }
-  const [jobs, runs, objects, backups, tasks, policies, agentTasks] = await Promise.all([
+  const [jobs, runs, objects, backups, tasks, policies, agentTasks, azureMembership] = await Promise.all([
     optional('Job inventory', readOperationsCollection(read, '/api/v1/jobs/states', jobSchema)),
     runsPromise,
     objectsPromise,
     objectMode ? optional('Backup inventory', readOperationsCollection(read, '/api/v1/backups', backupSchema)) : Promise.resolve(noData<z.infer<typeof backupSchema>>()),
-    mode === 'tasks' ? optional('Object session history', readInspectionHistory(read, '/api/v1/taskSessions?' + query, nativeTask, signal)) : Promise.resolve(noData<NativeTask>()),
-    cloudJobs(), agentTaskMembership(), loadPoints(),
+    tasksPromise, cloudJobs(), agentTaskMembership(), azureTaskMembership(), loadPoints(),
   ])
   input.signal.throwIfAborted()
   if (deadline.aborted) warnings.add('The source exceeded the inspection time budget. Missing evidence is marked unknown.')
@@ -261,6 +282,8 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     const jobsByPoint = new Map<string, Set<string>>()
     const byName = new Map<string, Set<string>>()
     const agentNames = new Map<string, Set<string>>()
+    const azureVmNames = new Map<string, Set<string>>()
+    const azurePlatformIds = new Map<string, Set<string>>()
     const refsByObject = new Map<string, Set<string>>()
     const uncertainMemberships = new Set<string>()
     const copyJobs = new Map<string, InspectionJob>()
@@ -282,6 +305,11 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         row.type = type
       }
       if (object.name) index(byName, object.name, id)
+      if (object.name && protectedType(object) === 'Azure_VM') {
+        index(azureVmNames, object.name.toLowerCase(), id)
+        const platformId = uid(object.platformId)
+        if (platformId) index(azurePlatformIds, id, platformId)
+      }
       if (object.name && (!object.platformName || /^(Windows|Linux)Physical/.test(object.platformName))) {
         index(agentNames, object.name.toLowerCase(), id)
       }
@@ -342,23 +370,31 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         const agentParent = agentTasks.members.get(task.id)?.parent
         const sessionType = task.sessionType || run?.sessionType || agentParent?.sessionType
         const agentChild = sessionType === 'AgentManagement' && task.type === 'Backup'
+        const azureChild = isAzureVmBackupTask(task)
+        const scopedParent = agentParent ?? azureMembership.parents.get(task.id)
         if ((sessionType && !inspectionSession(sessionType) && !agentChild) || (task.type && !['Backup','Replica','Cdp'].includes(task.type))) continue
         const at = dateInWindow(task.creationTime, period)
         if (!at && Number.isFinite(Date.parse(task.creationTime || ''))) continue
         const pointId = uid(task.restorePointId) ?? ''
         const pointJobs = jobsByPoint.get(pointId)
         const pointJob = pointJobs?.size === 1 ? jobRef([...pointJobs][0]) : undefined
-        const job = agentParent ? jobRef(agentParent.jobId) : agentChild ? pointJob : jobRef(run?.jobId) || jobRef(task.jobId)
-        const jobSessionId = agentParent?.id || (!agentChild && job ? sessionId : undefined)
+        const job = scopedParent ? jobRef(scopedParent.jobId) : agentChild ? pointJob : jobRef(run?.jobId) || jobRef(task.jobId)
+        const jobSessionId = scopedParent?.id || (!agentChild && !azureChild && job ? sessionId : undefined)
+        const detailSessionId = azureChild && scopedParent ? scopedParent.id : sessionId
         const event: InspectionEvent | undefined = at && uid(task.id) ? {
           id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobSessionId, jobId: job?.id, jobName: job && jobNames.get(job.id),
-          href: sessionId ? `/vbr/sessions/${sessionId}?task=${task.id}` : undefined, kind: task.type || undefined,
+          href: detailSessionId ? `/vbr/sessions/${detailSessionId}?task=${task.id}` : undefined,
+          kind: (azureChild && scopedParent?.sessionType) || task.type || undefined,
           sizeBytes: size(task.progress?.processedSize), sizeKind: 'processed',
         } : undefined
         const direct = uid(task.backupObjectId)
         const exactPoint = byPoint.get(pointId)
-        const matchingNames = agentChild || agentParent ? agentNames.get(task.name?.toLowerCase() || '') : byName.get(task.name || '')
-        const names = [...(matchingNames ?? [])]
+        const name = task.name || ''
+        const matchingNames = azureChild ? azureVmNames.get(name.toLowerCase()) :
+          agentChild || agentParent ? agentNames.get(name.toLowerCase()) : byName.get(name)
+        // The Azure platform ID identifies the provider, not an individual VM.
+        const platformId = azureChild ? uid(task.platformId) : undefined
+        const names = [...(matchingNames ?? [])].filter(id => !platformId || !azurePlatformIds.has(id) || azurePlatformIds.get(id)!.has(platformId))
         const jobMatches = job ? names.filter(id => rows.get(id)!.jobs.some(owner => owner.id === job.id)) : []
         // VBR can list a same-name VM from a storage snapshot and a different
         // VM in the actual backup job. Only a verified job membership can win,
@@ -408,5 +444,6 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
   }
   return { mode, days, asOf: now.toISOString(), evidenceFrom: new Date(oldestObservation).toISOString(),
     inventoryComplete, warnings: [...warnings], rows: [...rows.values()],
+    ...(azureMembership.pending ? { azureMembershipPending: true } : {}),
     ...(unassignedTasks.size ? { unassignedTasks: [...unassignedTasks.values()] } : {}) }
 }

@@ -188,6 +188,116 @@ test('managed-agent restore points retain the public backup job and exact child 
   }
   assert.ok(calls.every(path => !path.includes('/taskSessions')))
 })
+function azurePolicySource({ denyParent = false, denyGlobal = false, empty = false } = {}) {
+  const parent = { ...run, name: 'Azure nightly', sessionType: 'PlatformBackupJob', platformName: 'AzureCompute',
+    endTime: '2026-03-01T01:00:00Z' }
+  const peer = { ...parent, id: id(110), sessionType: 'PlatformSnapshotJob' }
+  const vm = { ...obj, platformName: 'AzureCompute', name: 'WEB-EAST' }
+  const vmwareClone = { ...vm, id: id(111), platformName: 'VMware' }
+  const otherPolicyClone = { ...vm, id: id(112), backupId: id(113) }
+  const noTask = { ...vm, id: id(114), name: 'DB-EAST' }
+  const objects = [vm, vmwareClone, otherPolicyClone, noTask]
+  const member = { ...task, id: id(115), sessionId: id(116), sessionType: 'EndpointBackup',
+    platformType: 'AzureCompute', name: 'web-east' }
+  const list = run => '/api/v1/sessions/' + run.id + '/taskSessions'
+  const denied = new TopologyRequestError('forbidden', 403)
+  const fixture = source({
+    '/api/v1/jobs/states': [{ id: parent.jobId, name: parent.name }],
+    '/api/v1/sessions': [peer, parent],
+    '/api/v1/backupObjects': objects,
+    '/api/v1/backups': [{ id: vm.backupId, jobId: parent.jobId }, { id: otherPolicyClone.backupId, jobId: id(117) }],
+    ...Object.fromEntries(objects.map(o => ['/api/v1/backupObjects/' + o.id + '/restorePoints', []])),
+    '/api/v1/taskSessions': denyGlobal ? denied : [member],
+    [list(parent)]: denyParent ? denied : empty ? [] : [member],
+    [list(peer)]: [],
+  })
+  return { ...fixture, parent, peer, member, vm, vmwareClone, otherPolicyClone, noTask, list }
+}
+test('Azure tasks match one VM in its policy and retain both the backing session and exact public run', async () => {
+  const {read, calls, parent, peer, member, vm, vmwareClone, otherPolicyClone, noTask, list} = azurePolicySource()
+  const snapshot = await collectInspection(read, 'tasks', 7, options('azure-exact-task-parent'))
+  const [matched] = snapshot.rows.filter(row => row.id === vm.id)
+  assert.deepEqual(matched.events.map(e => ({
+    id: e.id, taskId: e.taskId, sessionId: e.sessionId, jobSessionId: e.jobSessionId,
+    jobId: e.jobId, status: e.status, href: e.href, kind: e.kind, sizeBytes: e.sizeBytes,
+  })), [{
+    id: member.id, taskId: member.id, sessionId: member.sessionId, jobSessionId: parent.id,
+    jobId: parent.jobId, status: 'failed', href: '/vbr/sessions/' + parent.id + '?task=' + member.id,
+    kind: parent.sessionType, sizeBytes: member.progress.processedSize,
+  }])
+  for (const o of [vmwareClone, otherPolicyClone, noTask]) {
+    assert.deepEqual(snapshot.rows.find(row => row.id === o.id).events, [])
+  }
+  for (const run of [peer, parent]) assert.ok(calls.some(path => path.split('?')[0] === list(run)))
+})
+test('successful Azure policy runs with empty membership cannot claim a same-clock task', async () => {
+  const {read, calls, peer, parent, list} = azurePolicySource({empty:true})
+  const snapshot = await collectInspection(read, 'tasks', 7, options('azure-empty-run-members'))
+  assert.ok(snapshot.rows.length > 0)
+  assert.ok(snapshot.rows.every(row => row.events.length === 0))
+  for (const run of [peer, parent]) assert.ok(calls.some(path => path.split('?')[0] === list(run)))
+})
+test('denied Azure membership keeps an unresolved task unknown on its candidate day only', async () => {
+  const {read, parent, vm, vmwareClone, noTask} = azurePolicySource({denyParent:true})
+  const snapshot = await collectInspection(read, 'tasks', 7, options('azure-restricted-policy-run'))
+  const day = parent.creationTime.slice(0,10)
+  const row = snapshot.rows.find(row => row.id === vm.id)
+  assert.deepEqual(row.events, [])
+  assert.equal(inspectionDayComplete(row, day), false)
+  assert.equal(inspectionDayComplete(row, '2026-02-28'), true)
+  assert.equal(inspectionDayComplete(snapshot.rows.find(row => row.id === noTask.id), day), true)
+  assert.equal(inspectionDayComplete(snapshot.rows.find(row => row.id === vmwareClone.id), day), true)
+})
+test('global task denial leaves Azure workload coverage unknown and avoids scanning policy sessions', async () => {
+  const {read, calls, parent, vm} = azurePolicySource({denyGlobal:true})
+  const snapshot = await collectInspection(read, 'tasks', 7, options('azure-denied-global-history'))
+  const row = snapshot.rows.find(row => row.id === vm.id)
+  assert.deepEqual(row.events, [])
+  assert.equal(inspectionDayComplete(row, parent.creationTime.slice(0,10)), false)
+  assert.ok(calls.every(path => !/\/sessions\/[^/]+\/taskSessions/.test(path)))
+  assert.ok(snapshot.warnings.some(w => w.includes('cannot read object session history')))
+})
+test('Azure membership resumes after successive deadlines without rereading verified policy runs', async () => {
+  const { readAzureSessionMembership } = require('../lib/protection-inspection/azure-session-membership.ts')
+  const { parent, member, list } = azurePolicySource()
+  const pairs = Array.from({ length: 20 }, (_, index) => {
+    const start = now.getTime() - (index + 1) * 60_000
+    const times = { creationTime: new Date(start).toISOString(), endTime: new Date(start + 5000).toISOString() }
+    return {
+      run: { ...parent, ...times, id: id(1000 + index) },
+      task: { ...member, ...times, id: id(2000 + index), sessionId: id(3000 + index) },
+    }
+  })
+  const fixture = source(Object.fromEntries(pairs.map(({ run, task }) => [list(run), [task]])))
+  const runs = pairs.map(pair => pair.run), tasks = pairs.map(pair => pair.task)
+  const context = { ...options('azure-resume-after-deadline'), days: 30 }
+  const verifiedPaths = new Set()
+  async function pass(readBudget, refresh = false) {
+    const deadline = new AbortController()
+    const attempts = []
+    const result = await readAzureSessionMembership(async (path, _revision, signal) => {
+      attempts.push(path.split('?')[0])
+      if (attempts.length > readBudget) deadline.abort(new DOMException('Inspection deadline', 'TimeoutError'))
+      signal.throwIfAborted()
+      return fixture.read(path)
+    }, runs, tasks, { ...context, refresh, signal: deadline.signal })
+    // Already confirmed parents must be replayed from the preceding pass.
+    assert.ok(attempts.every(path => !verifiedPaths.has(path)))
+    for (const run of result.parents.values()) verifiedPaths.add(list(run))
+    return result
+  }
+  const first = await pass(5)
+  assert.equal(first.pending, true)
+  assert.ok(first.parents.size > 0 && first.parents.size < pairs.length)
+  const second = await pass(5, true)
+  assert.equal(second.pending, true)
+  assert.ok(second.parents.size > first.parents.size)
+  for (const [taskId, owner] of first.parents) assert.equal(second.parents.get(taskId)?.id, owner.id)
+  const last = await pass(Infinity)
+  assert.equal(last.pending, false)
+  for (const { run, task } of pairs) assert.equal(last.parents.get(task.id)?.id, run.id)
+  assert.deepEqual(await pass(0), last)
+})
 test('historical job names reach every workload, filter and run even if job states has only an ID', async () => {
   const oldJob = '1000000a-0000-4000-8000-000000000001'
   const second = { ...obj, id: id(8), name: 'vm-two' }
@@ -359,6 +469,31 @@ test('job run history is shared with object inspection for the same principal an
   assert.equal(evidenceFrom,jobs.asOf)
   await readInspection(read,'jobs',30,{...input,refresh:true})
   assert.equal(calls.filter(path => path.startsWith('/api/v1/sessions?')).length,2)
+})
+test('a usable snapshot with pending Azure membership retries in 15 seconds and resumes normal caching once resolved', async t => {
+  const modulePath = require.resolve('../lib/protection-inspection/cache.ts')
+  const previousModule = require.cache[modulePath]
+  const previousCache = globalThis.protectionInspectionV2
+  t.after(() => { require.cache[modulePath] = previousModule; globalThis.protectionInspectionV2 = previousCache })
+  const { SearchCache } = require('../lib/search/cache.ts')
+  let clock = now.getTime(), reads = 0
+  globalThis.protectionInspectionV2 = new SearchCache(() => clock, 24, 3_600_000)
+  delete require.cache[modulePath]
+  const { readInspection: readWithClock } = require(modulePath)
+  t.mock.method(require('../lib/protection-inspection/collect.ts'), 'collectInspection', async () => ({
+    asOf: new Date(clock).toISOString(), inventoryComplete: false, rows: [{ complete: true, events: [] }],
+    azureMembershipPending: ++reads === 1,
+  }))
+  const fetch = () => readWithClock(source().read, 'tasks', 30, { ...options('azure-snapshot-retry'), now: new Date(clock) })
+  assert.equal((await fetch()).azureMembershipPending, true)
+  clock += 14_999
+  assert.equal((await fetch()).azureMembershipPending, true)
+  assert.equal(reads, 1)
+  clock++
+  assert.equal((await fetch()).azureMembershipPending, false)
+  clock += 30_000
+  assert.equal((await fetch()).azureMembershipPending, false)
+  assert.equal(reads, 2)
 })
 test('inspection requests accept only 7 or 30 days and bounded exact-day detail',()=>{
   const parse = text => parseInspectionQuery(new URLSearchParams(text))

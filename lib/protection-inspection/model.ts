@@ -1,6 +1,7 @@
 // Open Backup UI v1.5.0
 export type InspectionMode = 'points' | 'tasks' | 'jobs'
 export const inspectionWindows = [7, 30] as const
+export const azureMembershipMaxPasses = 8
 export type InspectionDays = typeof inspectionWindows[number]
 export type InspectionJob = { id: string; name: string }
 export const inspectionSessionStatuses = ['success', 'warning', 'failed', 'running', 'other'] as const
@@ -42,6 +43,8 @@ export type InspectionSnapshot = {
   asOf: string
   evidenceFrom?: string
   inventoryComplete: boolean
+  /** A bounded Azure policy membership lookup can continue on a subsequent read. */
+  azureMembershipPending?: boolean
   warnings: string[]
   rows: InspectionRow[]
   /** Real object tasks with several possible owners. Excluded from confirmed event counts. */

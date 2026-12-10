@@ -1104,6 +1104,7 @@
     "lib/protected-data/rpo.ts": "1.5.0",
     "lib/protection-groups/load.ts": "1.5.0",
     "lib/protection-groups/model.ts": "1.5.0",
+    "lib/protection-inspection/azure-session-membership.ts": "1.5.0",
     "lib/protection-inspection/cache.ts": "1.5.0",
     "lib/protection-inspection/collect.ts": "1.5.0",
     "lib/protection-inspection/export.ts": "1.5.0",

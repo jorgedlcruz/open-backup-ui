@@ -32,12 +32,21 @@ export const logSchema = z.object({
 export const investigationJobSchema = jobSchema.extend({ description: text, isDisabled: z.boolean().nullish() })
 export type Session = z.infer<typeof investigationSessionSchema>
 export type Task = z.infer<typeof taskSchema>
+export function isAzureVmPolicySession(session: Pick<Session, 'platformName' | 'sessionType'>) {
+  return session.platformName === 'AzureCompute' &&
+    (session.sessionType === 'PlatformBackupJob' || session.sessionType === 'PlatformSnapshotJob')
+}
+export function isAzureVmBackupTask(task: Pick<Task, 'type' | 'platformType' | 'sessionType'>) {
+  return task.platformType === 'AzureCompute' && task.sessionType === 'EndpointBackup' && task.type === 'Backup'
+}
 /** Only for records returned by this parent's /sessions/{id}/taskSessions endpoint. */
 export function belongsToScopedTaskList(session: Session, task: Task) {
   if (task.sessionId === session.id) return true
+  if (task.type !== 'Backup' || !validId(task.sessionId)) return false
   // Managed agent backups list each computer under its own backing session.
-  return session.sessionType === 'AgentBackup' && task.sessionType === 'AgentManagement' &&
-    task.type === 'Backup' && validId(task.sessionId)
+  if (session.sessionType === 'AgentBackup') return task.sessionType === 'AgentManagement'
+  // Azure policy runs also expose VM tasks owned by a separate backing session.
+  return isAzureVmPolicySession(session) && isAzureVmBackupTask(task) && validId(session.id) && validId(task.id)
 }
 export type LogRecord = z.infer<typeof logSchema>
 export type InvestigationJob = z.infer<typeof investigationJobSchema>
