@@ -565,8 +565,6 @@
     "components/protection-groups/protection-operations.module.css": "1.5.0",
     "components/protection-groups/protection-operations.tsx": "1.5.0",
     "components/protection-groups/shared.tsx": "1.5.0",
-    "components/protection-inspection/inspection-filter.module.css": "1.5.0",
-    "components/protection-inspection/inspection-filter.tsx": "1.5.0",
     "components/protection-inspection/inspection-matrix.tsx": "1.5.0",
     "components/protection-inspection/inspection.module.css": "1.5.0",
     "components/protection-inspection/protection-inspection.tsx": "1.5.0",

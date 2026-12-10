@@ -1,13 +1,11 @@
 /* Open Backup UI v1.5.0 */
 .reportHeader, .pageActions, .reportToolbar, .footer { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem }
-.reportPage { --inspection-surface: var(--background); background: var(--inspection-surface); flex: 1 }
 .reportHeader { justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1.15rem }
 .reportHeader h1 { font-size: clamp(1.5rem, 2.1vw, 1.875rem); font-weight: 650; line-height: 1.25; letter-spacing: -.035em; margin: 0 }
 .reportHeader small { margin-top: .25rem }
-.reportToolbar { margin-block-end: .75rem }
-.inlineSelect, .reportSearch {
-  position: relative; display: flex; align-items: center; min-width: 0; height: 2.25rem;
-  border: 1px solid var(--border); border-radius: .4rem; background: var(--card);
+.inlineSelect {
+  position: relative; display: flex; align-items: center; min-width: 0; height: 2rem;
+  border: 1px solid var(--border); border-radius: var(--ops-control-radius,6px); background: transparent;
   color: var(--muted-foreground); font-size: .78rem; line-height: 1.25;
 }
 .inlineSelect { max-width: 100%; padding-inline-start: .65rem; gap: .42rem }
@@ -17,58 +15,47 @@
   color: var(--foreground); cursor: pointer; overflow: hidden; text-overflow: ellipsis;
 }
 .inlineSelect svg { position: absolute; inset-inline-end: .55rem; pointer-events: none }
-.inlineSelect:focus-within, .reportSearch:focus-within { outline: 2px solid var(--ring); outline-offset: 2px }
-.inlineSelect select:focus-visible, .reportSearch input:focus-visible { outline: 0 }
+.inlineSelect:focus-within { outline: 2px solid var(--ring); outline-offset: 2px }
+.inlineSelect select:focus-visible { outline: 0 }
 .inlineSelect option, .footer option { background: var(--background); color: var(--foreground) }
-.reportSearch { margin-inline-start: auto; gap: .45rem; padding-inline: .65rem; flex: 0 1 12rem }
-.reportSearch svg { flex: none }
-.reportSearch input { width: 100%; min-width: 0; height: 100%; background: transparent; font: inherit; color: var(--foreground) }
-.reportSearch input::placeholder { color: var(--muted-foreground) }
-.clear { padding: .4rem .2rem; font-size: .75rem; color: var(--ops-accent); cursor: pointer }
-.clear:hover { text-decoration: underline }
-.clear:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
-.report { min-width: 0; border-top: 1px solid var(--border) }
+.report { --report-gutter: 20px; --filter-toolbar-padding: 18px var(--report-gutter); overflow: clip }
 .summary { display: flex; align-items: baseline; gap: .4rem .8rem; flex-wrap: wrap; font-variant-numeric: tabular-nums }
 .summary h2 { display: flex; align-items: baseline; gap: .4rem; font-size: .9rem; font-weight: 600; margin: 0 }
 .summary h2 strong { font-weight: 650 }
 .summary > span, .footer, .name small { color: var(--muted-foreground); font-size: .75rem }
-.report > .summary { margin-top: .85rem }
-.footer { padding-block: .75rem }
+.footer { padding: .75rem var(--report-gutter); border-top: 1px solid var(--border) }
 .footer select { padding: .15rem .4rem; border: 1px solid var(--border); border-radius: .35rem; font: inherit; color: var(--foreground); background: var(--card) }
 .detailLink, .event a { color: var(--ops-accent); font-size: .8rem }
-@media (max-width:660px) {
-  .reportToolbar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .reportToolbar > button, .inlineSelect { width:100%; max-width:none }
-  .inlineSelect select { flex:1 }
-  .reportSearch { grid-column:1/-1; width:100%; margin-inline-start:0 }
-  .reportToolbar > .clear { grid-column:1/-1; justify-self:start; width:auto }
+@media (max-width:600px) {
+  .report { --report-gutter: 12px; --filter-toolbar-padding: 14px var(--report-gutter) }
 }
-.reportInfo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem 1rem; padding-block: .8rem; border-block-end: 1px solid var(--border) }
+.reportInfo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem 1rem; padding: .8rem var(--report-gutter); border-block-end: 1px solid var(--border) }
 .legend { display: flex; flex-wrap: wrap; gap: .4rem .8rem; font-size: .73rem; color: var(--muted-foreground) }
 .legend > span, .legend i, .signal, .event header > span { display: inline-flex; align-items: center; justify-content: center; gap: .28rem }
 .legend i { width: .95rem; height: .95rem; font-style: normal; border-radius: .2rem }
 .legend i svg, .tile svg, .event header svg { width: .78rem; height: .78rem; stroke-width: 2.7 }
 .scroller { --name-width: clamp(11rem, 16vw, 14rem); --days-total-width: 5.75rem; position: relative; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--name-width) 0; scroll-padding-block: 3.9rem .5rem; scrollbar-color: var(--border) transparent; isolation: isolate }
 .scroller[data-scrollable=false] { overflow: visible }
-.matrix { --day-inset: 3px; --row-line: color-mix(in srgb, var(--border) 65%, transparent); --table-surface: var(--inspection-surface, var(--background)); table-layout: fixed; width: 100%; min-width: calc(var(--name-width) + var(--days-total-width) + var(--day-count) * 1.875rem); border-collapse: separate; border-spacing: 0; background: var(--table-surface); font-size: .75rem; font-variant-numeric: tabular-nums }
+.matrix { --day-inset: 3px; --row-line: color-mix(in srgb, var(--border) 65%, transparent); table-layout: fixed; width: 100%; min-width: calc(var(--name-width) + var(--days-total-width) + var(--day-count) * 1.875rem); border-collapse: separate; border-spacing: 0; font-size: .75rem; font-variant-numeric: tabular-nums }
 .nameColumn { width: var(--name-width) }
 .dayColumn { width: calc((100% - var(--name-width) - var(--days-total-width)) / var(--day-count)) }
 .totalColumn { width: var(--days-total-width) }
-.matrix thead { position: sticky; top: 0; z-index: 3 }
-.matrix thead th { color: var(--foreground); font-weight: 500; background: var(--table-surface); line-height: 1.15; padding: .3rem 0 .45rem; text-align: center; border-bottom: 1px solid var(--border); vertical-align: bottom }
+.matrix thead { position: sticky; top: 0; z-index: 3; background: color-mix(in srgb, var(--popover) 88%, transparent) }
+.matrix thead th { color: var(--foreground); font-weight: 500; line-height: 1.15; padding: .3rem 0 .45rem; text-align: center; border-bottom: 1px solid var(--border); vertical-align: bottom }
 .matrix thead small { display: block; color: var(--muted-foreground); font-weight: 400; font-size: .63rem; margin-bottom: .15rem }
 .matrix thead th[data-weekend=true] { color: var(--muted-foreground); font-weight: 400 }
 .matrix thead th[aria-current=date] { color: var(--ops-accent); box-shadow: inset 0 -2px var(--ops-accent) }
 .matrix thead .month { color: var(--muted-foreground); text-align: left; padding: .5rem var(--day-inset) .15rem; height: 1.3rem; border-bottom: 0; font-weight: 500 }
 .month span { display: block; position: sticky; width: max-content; max-width: 100%; left: calc(var(--name-width) + .4rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.matrix .identity { position: sticky; left: 0; z-index: 2; background: var(--table-surface); text-align: start; padding: .35rem .7rem .35rem 0; color: var(--foreground) }
+.matrix .identity { position: sticky; left: 0; z-index: 2; text-align: start; padding: .35rem .7rem .35rem var(--report-gutter); color: var(--foreground) }
+.scroller[data-scrollable=true] .identity { background: var(--popover) }
 .matrix thead .identity { z-index: 4; font-weight: 600 }
-.matrix .dayTotal { text-align: end; padding-inline: .6rem 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
+.matrix .dayTotal { text-align: end; padding-inline: .4rem var(--report-gutter); overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
 .matrix thead .dayTotal { font-size: .72rem; line-height: 1.25 }
 .matrix tbody th, .matrix td { border-bottom: 1px solid var(--row-line); height: 2.65rem }
 .matrix tbody tr:last-child > * { border-bottom: 0 }
 .matrix tbody tr:is(:hover, :focus-within) td { background: color-mix(in srgb, var(--ops-accent) 5%, transparent) }
-.matrix tbody tr:is(:hover, :focus-within) > th { background: color-mix(in srgb, var(--ops-accent) 5%, var(--table-surface)) }
+.matrix tbody tr:is(:hover, :focus-within) > th { background: color-mix(in srgb, var(--ops-accent) 5%, transparent) }
 .matrix td { padding: .28rem var(--day-inset); vertical-align: middle; text-align: center }
 /* Draw the week boundary in the gutter without consuming space in Monday's cell. */
 .matrix [data-week=true] { position: relative }
@@ -106,7 +93,7 @@
 .footer label { display: flex; align-items: center; gap: .4rem }
 .footer select { min-height: 1.9rem }
 .footer button { width: 1.9rem; height: 1.9rem }
-.empty, .error, .loading { margin: 0; padding: 2rem 1.15rem; color: var(--muted-foreground); font-size: .875rem }
+.empty, .error, .loading { margin: 0; padding: 2rem var(--report-gutter); color: var(--muted-foreground); font-size: .875rem }
 .error { color: var(--destructive); }
 .tooltip { position: fixed; z-index: 49; width: min(292px, calc(100vw - 16px)); pointer-events: none; padding: .7rem .8rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--popover); color: var(--popover-foreground); box-shadow: 0 6px 24px #0004; font-size: .75rem }
 .tooltip > strong, .tooltip > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
