@@ -7,8 +7,24 @@ require.extensions['.ts'] = (mod, name) => mod._compile(ts.transpileModule(fs.re
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, name)
 const { inspectionDates, selectInspection, inspectionCell, inspectionDayComplete, markInspectionDayIncomplete } = require('../lib/protection-inspection/model.ts')
-const { inspectionJobOptions } = require('../lib/protection-inspection/labels.ts')
+const { inspectionJobOptions, inspectionTypeLabel } = require('../lib/protection-inspection/labels.ts')
+const { inspectionObjectType } = require('../lib/protection-inspection/object-type.ts')
 const { collectInspectionPages, inspectionReport, inspectionCsv } = require('../lib/protection-inspection/export.ts')
+
+test('inspection identifies agent computers only with matching machine and backup evidence', () => {
+  const object = {type:'Directory',name:'ad-01.example.test',platformName:'WindowsPhysical',backupId:'copy1'}
+  const backup = {id:'copy1',jobType:'WindowsAgentBackup'}
+  assert.equal(inspectionObjectType(object,backup),'Windows agent computer')
+  assert.equal(inspectionObjectType({...object, platformName:'LinuxPhysical'}, {...backup, jobType:'LinuxAgentBackupServerPolicy'}),'Linux agent computer')
+  assert.equal(inspectionObjectType(object, {...backup, id:'copy2'}),'Directory')
+  assert.equal(inspectionObjectType(object, {...backup, jobType:'FileBackup'}),'Directory')
+  assert.equal(inspectionObjectType(object),'Directory')
+  assert.equal(inspectionObjectType({...object,platformName:'UnstructuredData'},backup),'Directory')
+  assert.equal(inspectionObjectType({...object,name:'C:\\shared'},backup),'Directory')
+  assert.equal(inspectionObjectType({...object,name:'shared',path:'C:\\shared'},backup),'Directory')
+  assert.equal(inspectionObjectType({...object,type:'VM',platformName:'VMware'},backup),'VM')
+  assert.equal(inspectionTypeLabel(key=>({'Agent computer':'Equipo con agente',Windows:'Windows'})[key], 'Windows agent computer'),'Equipo con agente (Windows)')
+})
 
 const asOf = '2026-01-02T01:23:45.000Z'
 const job = { id: 'j1', name: 'Daily' }
@@ -147,6 +163,26 @@ test('unassigned tasks are scoped to candidate rows, dates and jobs, and exporte
   assert.deepEqual(report.unconfirmedTasks[0].candidateIds, ['vm1','vm2'])
   assert.equal(report.rows[0].cells[0].count, 0)
   assert.equal(inspectionCsv(report).split('\r\n').filter(line => line.includes('Unconfirmed workload match')).length, 1)
+})
+
+test('exports and MCP distinguish a computer task owner from its scheduled job run', () => {
+  const { inspectionMcpEvidence } = require('../lib/protection-inspection/mcp.ts')
+  const task = event('task', asOf, job.id, {status:'success', sessionId:'computer-run', jobSessionId:'policy-run', taskId:'task'})
+  const row = {...snapshot.rows[0], events:[task]}
+  const page = selectInspection({...snapshot, mode:'tasks', rows:[row]}, {rowId:row.id, evidenceDay:asOf.slice(0,10)})
+  const report = inspectionReport(page, {}, page.rows)
+  const csv = inspectionCsv(report).split('\r\n')
+  const headers = csv[0].split(',').map(cell => cell.slice(1, -1))
+  const fields = csv[1].split(',').map(cell => cell.slice(1, -1))
+  assert.equal(fields[headers.indexOf('Job session ID')], 'policy-run')
+  assert.equal(fields[headers.indexOf('Session ID')], 'computer-run')
+  const exported = report.rows[0].cells[0].events[0]
+  const evidence = inspectionMcpEvidence(page, 0, 10).events[0]
+  for (const item of [exported, evidence]) {
+    assert.equal(item.jobSessionId, 'policy-run')
+    assert.equal(item.sessionId, 'computer-run')
+    assert.equal(item.taskId, 'task')
+  }
 })
 
 test('CSV preserves separate point IDs, empty cells, numeric zero, and quotes spreadsheet formulas safely', () => {

@@ -6,8 +6,8 @@ import { collectInspection, type InspectionInputs } from './collect'
 import type { InspectionDays, InspectionMode, InspectionSnapshot } from './model'
 
 type Cached = { complete: boolean; snapshot: InspectionSnapshot }
-const processCache = globalThis as typeof globalThis & { protectionInspection?: SearchCache<Cached> }
-const cache = processCache.protectionInspection ??= new SearchCache<Cached>(Date.now, 24, cacheRefreshMs)
+const processCache = globalThis as typeof globalThis & { protectionInspectionV2?: SearchCache<Cached> }
+const cache = processCache.protectionInspectionV2 ??= new SearchCache<Cached>(Date.now, 24, cacheRefreshMs)
 
 export async function readInspection(read: VbrReader, mode: InspectionMode, days: InspectionDays, input: InspectionInputs) {
   const now = input.now ?? new Date()

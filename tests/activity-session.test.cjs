@@ -82,6 +82,15 @@ test('a successful file restore can still have a mounted filesystem; evidence an
   const wrong = await loadActivitySession(read,'vbr',source,sid,{kind:'flr',id:id(2)})
   assert.deepEqual(wrong.mounts,[]); assert.equal(wrong.logs.data.length,2)
 })
+test('managed agent backup activity retains native task owners and per-computer outcomes', async () => {
+  const record = session('AgentBackup', { state:'Stopped', result:{result:'Warning'} })
+  const task = {id:id(2), sessionId:id(3), sessionType:'AgentManagement', type:'Backup', name:'ad-01', result:{result:'Success'}}
+  const data = await loadActivitySession(provider({[path]:record, [path+'/taskSessions']:page([task])}), 'vbr', source, sid)
+  assert.equal(data.tasks.complete,true)
+  assert.equal(data.tasks.data[0].sessionId,task.sessionId)
+  assert.equal(data.tasks.data[0].result.result,'Success')
+  assert.equal(data.session.result.result,'Warning')
+})
 test('guest unmount is offered for a current mount before the session finishes, including mount-only sessions', () => {
   const mounted = {kind:'flr',state:'Mounted'}
   assert.equal(canUnmountGuestFiles(mounted,null),true)

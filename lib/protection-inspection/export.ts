@@ -37,21 +37,21 @@ function csvCell(value: string | number | undefined) {
 export function inspectionCsv(report: Report) {
   const lines = [['Mode', 'Observed at (UTC)', 'Inventory complete', 'Row ID', 'Name', 'Object or job type', 'Object or job link',
     'Oldest source observation (UTC)', 'Row evidence complete', 'Date (UTC)', 'Day status', 'Observed records', 'Record ID', 'Time (UTC)', 'Record type', 'Result',
-    'Job ID', 'Job name', 'Session ID', 'Task ID', 'Size (bytes)', 'Size measurement', 'Session link', 'Restore point link', 'Day evidence complete', 'Candidate workload IDs'].map(csvCell).join(',')]
+    'Job ID', 'Job name', 'Session ID', 'Task ID', 'Size (bytes)', 'Size measurement', 'Session link', 'Restore point link', 'Day evidence complete', 'Candidate workload IDs', 'Job session ID'].map(csvCell).join(',')]
   for (const row of report.rows) {
     for (const cell of row.cells) {
       const prefix = [report.mode, report.asOf, String(report.inventoryComplete), row.id, row.name, row.type, row.href,
         report.evidenceFrom, String(row.complete), cell.date, cell.state, cell.state === 'unknown' ? undefined : cell.count]
       for (const event of cell.events.length ? cell.events : [undefined]) {
         lines.push([...prefix, event?.id, event?.at, event?.kind, event?.status, event?.jobId, event?.jobName, event?.sessionId,
-          event?.taskId, event?.sizeBytes, event?.sizeKind, event?.href, event?.pointHref, String(cell.complete), ''].map(csvCell).join(','))
+          event?.taskId, event?.sizeBytes, event?.sizeKind, event?.href, event?.pointHref, String(cell.complete), '', event?.jobSessionId].map(csvCell).join(','))
       }
     }
   }
   for (const {event, candidateIds} of report.unconfirmedTasks ?? []) {
     lines.push([report.mode, report.asOf, String(report.inventoryComplete), '', '', '', '', report.evidenceFrom, '',
       event.at.slice(0, 10), 'Unconfirmed workload match', '', event.id, event.at, event.kind, event.status,
-      event.jobId, event.jobName, event.sessionId, event.taskId, event.sizeBytes, event.sizeKind, event.href, '', '', candidateIds.join(' ')]
+      event.jobId, event.jobName, event.sessionId, event.taskId, event.sizeBytes, event.sizeKind, event.href, '', '', candidateIds.join(' '), event.jobSessionId]
       .map(csvCell).join(','))
   }
   return lines.join('\r\n')

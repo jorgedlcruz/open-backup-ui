@@ -124,6 +124,24 @@ test('task collection excludes records from other sessions', async () => {
   const result = await loadSessionInvestigation(src.read, 'source', rootId, now);
   assert.equal(result.tasks.data.length, 1); assert.equal(result.tasks.complete, false);
 });
+test('a managed backup lists its computer tasks and opens each log using the child session ID', async () => {
+  const computers = [1, 2].map(n => task({ id: uid(20 + n), sessionId: uid(30 + n), name: 'ad-0' + n,
+    sessionType: 'AgentManagement', type: 'Backup', state: 'Stopped', result: { result: 'Success' } }));
+  const src = source({
+    [`/api/v1/sessions/${rootId}`]: session(rootId, { sessionType: 'AgentBackup', result: { result: 'Warning' } }),
+    [`/api/v1/sessions/${rootId}/taskSessions`]: collection([...computers,
+      task({ sessionId: retryId, sessionType: 'AgentDiscovery' }), task({ sessionId: retryId, sessionType: 'AgentManagement', type: 'Antivirus' })]),
+    ...Object.fromEntries(computers.map(t => ['/api/v1/taskSessions/' + t.id, t])),
+  });
+  const run = await loadSessionInvestigation(src.read, 'source', rootId, now);
+  assert.deepEqual(run.tasks.data.map(t => [t.name, recordStatus(t)]), [['ad-01', 'Success'], ['ad-02', 'Success']]);
+  assert.equal(recordStatus(run.session), 'Warning');
+  for (const machine of run.tasks.data) {
+    const details = await loadTaskInvestigation(src.read, machine.sessionId, machine.id, now);
+    assert.equal(details.task.name, machine.name);
+    await assert.rejects(loadTaskInvestigation(src.read, rootId, machine.id, now), error => error.status === 404);
+  }
+});
 test('unavailable task/log endpoints are explicit partial evidence, not empty success', async () => {
   const src = source({ [`/api/v1/sessions/${rootId}/taskSessions`]: new TopologyRequestError('Forbidden', 403), [`/api/v1/sessions/${rootId}/logs`]: new Error('offline') });
   const result = await loadSessionInvestigation(src.read, 'source', rootId, now);

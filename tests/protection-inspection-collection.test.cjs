@@ -101,9 +101,92 @@ test('actual task result and processed zero survive a successful parent run', as
   const [event] = rows[0].events
   assert.equal(event.status,'failed')
   assert.equal(event.href, '/vbr/sessions/' + id(2) + '?task=' + id(6))
+  assert.equal(event.jobSessionId,id(2))
   assert.equal(event.taskId,id(6))
   assert.equal(event.sizeBytes,0)
   assert.equal(event.sizeKind,'processed')
+})
+function managedAgentSource(scopedError) {
+  const parent = { ...run, id: id(30), sessionType: 'AgentBackup', name: 'Physical servers', result: { result: 'Warning' }, endTime: '2026-03-01T01:05:00Z' }
+  const prior = { ...parent, id: id(31), creationTime: '2026-02-26T23:59:00Z', endTime: '2026-02-27T00:05:00Z' }
+  const computers = ['ad-01.example.test', 'ad-02.example.test'].map((name, i) => ({
+    ...obj, id: id(32+i), name, platformName: 'WindowsPhysical', type: 'Directory',
+  }))
+  const children = [parent, prior].flatMap((p, i) => computers.map((c,j) => ({
+    ...p, id: id(40+i*2+j), name: p.name + ' - ' + c.name, jobId: id(70+j), sessionType: 'AgentManagement',
+  })))
+  const machineTasks = children.map((run,i) => ({
+    ...task, sessionType: 'AgentManagement', id: id(50+i), sessionId: run.id, creationTime: run.creationTime,
+    name: computers[i%2].name.toUpperCase(), result: { result: i < 2 ? 'Success' : 'Failed' },
+    restorePointId: i < 2 ? id(60+i) : null,
+  }))
+  const detail = p => '/api/v1/sessions/' + p.id + '/taskSessions'
+  const other = { ...obj, id: id(35), name: computers[0].name, backupId: id(36) }
+  const fixture = source({
+    '/api/v1/jobs/states': [{ id: id(1), name: parent.name, type: 'WindowsAgentBackup' }],
+    '/api/v1/sessions': [parent, prior, ...children],
+    '/api/v1/backupObjects': [...computers, other],
+    '/api/v1/backups': [{ id: id(4), jobId: id(1), jobType: 'WindowsAgentBackup' }, { id: id(36), jobId: id(37), jobType: 'VSphereBackup' }],
+    ...Object.fromEntries(computers.map((c,i) => ['/api/v1/backupObjects/' + c.id + '/restorePoints', [
+      { ...point, id: id(60+i), sessionId: children[i].id },
+    ]])),
+    ['/api/v1/backupObjects/' + other.id + '/restorePoints']: [],
+    // The parent-scoped listing contains one additional task and also repeats globally visible IDs.
+    '/api/v1/taskSessions': [...machineTasks.slice(0,3),
+      { ...machineTasks[0], id: id(84), sessionType: 'MalwareDetection' },
+      { ...machineTasks[0], id: id(85), type: 'AgentDiscovery' }],
+    [detail(parent)]: scopedError || [...machineTasks.slice(0,2), { ...machineTasks[0], id:id(90), sessionType:'BackupJob' }],
+    [detail(prior)]: scopedError || machineTasks.slice(2),
+  })
+  return { ...fixture, parent, prior, other, computers, children, machineTasks }
+}
+test('managed-agent tasks attach to the canonical job and child detail, including failed tasks without restore points', async () => {
+  const {read,calls,parent,prior,other,computers,machineTasks} = managedAgentSource()
+  const snapshot = await collectInspection(read,'tasks',7,options('agent-parent-membership'))
+  assert.deepEqual(snapshot.warnings, [])
+  assert.equal(snapshot.rows.find(r => r.id === other.id).events.length,0)
+  const page = selectInspection(snapshot,{job: id(1)},0,25)
+  assert.equal(page.total,2)
+  for (const [index,computer] of computers.entries()) {
+    const row = page.rows.find(r => r.id === computer.id)
+    assert.equal(row.type, 'Windows agent computer')
+    assert.deepEqual(row.jobs,[{id: id(1),name: parent.name}])
+    assert.deepEqual(row.events.map(e => e.id), [machineTasks[index].id,machineTasks[2+index].id])
+    assert.deepEqual(row.events.map(e => e.status), ['success','failed'])
+    assert.deepEqual(row.events.map(e => e.jobSessionId),[parent.id,prior.id])
+    for (const e of row.events) {
+      assert.equal(e.jobId,parent.jobId)
+      assert.equal(e.jobName,parent.name)
+      assert.equal(e.href,'/vbr/sessions/' + e.sessionId + '?task=' + e.taskId)
+    }
+  }
+  assert.equal(calls.filter(p => /\/sessions\/[^/]+\/taskSessions/.test(p)).length,2)
+})
+test('agent scope denial preserves only independently verified computer tasks and never links a child as a public job run', async () => {
+  const {read,computers,machineTasks,parent,prior,other} = managedAgentSource(new TopologyRequestError('forbidden',403))
+  const snapshot = await collectInspection(read,'tasks',7,options('agent-parent-denied'))
+  assert.ok(snapshot.warnings.some(w => w.includes('cannot read agent backup')))
+  assert.equal(snapshot.rows.find(r => r.id === other.id).complete,true)
+  for (const [index,computer] of computers.entries()) {
+    const row = snapshot.rows.find(r => r.id === computer.id)
+    assert.deepEqual(row.events.map(e => e.id), [machineTasks[index].id])
+    assert.equal(row.events[0].jobId,parent.jobId)
+    assert.equal(row.events[0].jobSessionId,undefined)
+    assert.equal(inspectionDayComplete(row, prior.creationTime.slice(0,10)),false)
+    assert.equal(inspectionDayComplete(row, prior.endTime.slice(0,10)),false)
+    assert.equal(inspectionDayComplete(row, '2026-02-28'),true)
+  }
+})
+test('managed-agent restore points retain the public backup job and exact child run without a per-run lookup',async () => {
+  const {read,calls,computers,children,parent} = managedAgentSource()
+  const snapshot = await collectInspection(read,'points',7,options('agent-retained'))
+  for (const [index,c] of computers.entries()) {
+    const row = snapshot.rows.find(r => r.id === c.id)
+    assert.deepEqual(row.jobs,[{id: parent.jobId,name: parent.name}])
+    assert.equal(row.events[0].sessionId,children[index].id)
+    assert.equal(row.events[0].href,'/vbr/sessions/' + children[index].id)
+  }
+  assert.ok(calls.every(path => !path.includes('/taskSessions')))
 })
 test('historical job names reach every workload, filter and run even if job states has only an ID', async () => {
   const oldJob = '1000000a-0000-4000-8000-000000000001'

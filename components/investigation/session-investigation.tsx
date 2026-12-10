@@ -75,6 +75,7 @@ export function SessionWorkspace({ id, jobId, revision, onSelect, sourceKey, ini
   if (!data || (sourceKey && error)) return <section className={ops.panel}>{error ? <Notice error>{notice(error)}</Notice> : <Loading />}</section>
   if (jobId && data.session.jobId !== jobId) return <Notice error>{t("This session belongs to a different job.")} <Link href={`/vbr/sessions/${id}`}>{t("Open its session investigation.")}</Link></Notice>
   const session = data.session
+  const taskSessionId = data.tasks.data.find(task => task.id === taskId)?.sessionId ?? id
   const status = recordStatus(session)
   return <div className={styles.workspace} aria-busy={loading}>
     {error && <Notice error>{notice(error)} {t('Showing the last successful snapshot from {date}.', { date: date(data.fetchedAt) })}</Notice>}
@@ -94,7 +95,7 @@ export function SessionWorkspace({ id, jobId, revision, onSelect, sourceKey, ini
       <div role="tabpanel" tabIndex={0} id={tab === 'workloads' ? 'workloads-panel' : 'logs-panel'} aria-labelledby={tab === 'workloads' ? 'workloads-tab' : 'logs-tab'}>{tab === 'workloads' ? <Workloads evidence={data} onInspect={task => setTaskId(task.id)} /> : <LogViewer logs={data.logs} title={t("Session log")} id={id} />}</div>
       <div className={ops.panelFoot}>{t('Updated {date}', { date: date(data.fetchedAt) })} · {data.sourceName} · <span>API</span> {data.apiRevision}{data.progressSource === 'history' ? <> · {t('Performance reported in session history')}</> : null}{loading ? <> · {t('Refreshing…')}</> : null}</div>
     </section>
-    <Dialog open={!!taskId} onOpenChange={open => { if (!open) setTaskId(null) }}><DialogContent className={styles.drawer}>{taskId && <TaskDetails key={taskId} sessionId={id} taskId={taskId} refresh={revision} sourceKey={sourceKey} />}</DialogContent></Dialog>
+    <Dialog open={!!taskId} onOpenChange={open => { if (!open) setTaskId(null) }}><DialogContent className={styles.drawer}>{taskId && <TaskDetails key={taskId} sessionId={taskSessionId} taskId={taskId} refresh={revision} sourceKey={sourceKey} />}</DialogContent></Dialog>
   </div>
 }
 

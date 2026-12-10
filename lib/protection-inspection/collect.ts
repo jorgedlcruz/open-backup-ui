@@ -1,11 +1,11 @@
 // Open Backup UI v1.5.0
 import { z } from 'zod'
-import { investigationSessionSchema, recordStatus, taskSchema, uuid, validId, type Session } from '../investigation/model'
+import { belongsToScopedTaskList, investigationSessionSchema, recordStatus, taskSchema, uuid, validId, type Session } from '../investigation/model'
 import { readOperationsCollection } from '../operations/load'
 import { isProtectionSession, jobSchema, type Collection } from '../operations/model'
 import { readVbrObjectInventory } from '../overview/inventory-cache'
 import { protectedDataCache } from '../protected-data/cache'
-import { cloudProvider, protectedType, resourceLabel } from '../protected-data/cloud-types'
+import { cloudProvider } from '../protected-data/cloud-types'
 import { backupKey, backupSchema, type ObjectRecord } from '../protected-data/model'
 import { readObjectRestorePointWindow } from '../restore-points/cached-collection'
 import { knownSize, type RestorePoint } from '../restore-points/model'
@@ -15,6 +15,7 @@ import type { VbrReader, VbrRevision } from '../server/vbr-read'
 import { TopologyRequestError } from '../topology/load'
 import { markInspectionDayIncomplete, type InspectionDays, type InspectionEvent, type InspectionJob, type InspectionMode, type InspectionRow, type InspectionSnapshot } from './model'
 import { readInspectionHistory } from './history'
+import { inspectionObjectType } from './object-type'
 import { readPolicyNames, type PolicyNameContext } from './policy-names'
 
 const nativeTask = taskSchema.extend({
@@ -149,6 +150,35 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     if (index < ids.length) warnings.add('Some workloads exceeded the restore-point collection budget. Their missing evidence is marked unknown.')
   }
   const runsPromise = optional('Job session history', sessionHistory())
+  // Managed agent runs report one internal AgentManagement session per computer.
+  // The parent run's task collection is VBR's explicit link to the public job.
+  async function agentTaskMembership() {
+    const members = new Map<string, { task: NativeTask; parent?: Session }>()
+    const gaps: Session[] = []
+    if (mode !== 'tasks') return { members, gaps }
+    const parents = (await runsPromise).data.filter(run => run.sessionType === 'AgentBackup' && validId(run.id))
+    let index = 0, count = 0
+    await Promise.all(Array.from({ length: Math.min(3, parents.length) }, async () => {
+      while (!signal.aborted && index < Math.min(parents.length, 256) && count < 60_000) {
+        const parent = parents[index++]
+        const page = await optional('Agent backup workload sessions', readOperationsCollection(read,
+          '/api/v1/sessions/' + parent.id + '/taskSessions', nativeTask, 5000))
+        if (!page.complete) gaps.push(parent)
+        count += page.data.length
+        for (const task of page.data) {
+          if (task.type !== 'Backup' || !belongsToScopedTaskList(parent, task)) continue
+          const previous = members.get(task.id)
+          if (!previous) members.set(task.id, { task, parent })
+          else if (previous.parent?.id !== parent.id) previous.parent = undefined
+        }
+      }
+    }))
+    if (index < parents.length) {
+      gaps.push(...parents.slice(index))
+      warnings.add('Some agent backup runs exceeded the workload session collection budget.')
+    }
+    return { members, gaps }
+  }
   async function cloudJobs(): Promise<InspectionJob[]> {
     const context = input.inventoryContext
     if (input.revision !== '1.3-rev3' || !context?.serverCredentials) return []
@@ -163,13 +193,13 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
       return []
     }
   }
-  const [jobs, runs, objects, backups, tasks, policies] = await Promise.all([
+  const [jobs, runs, objects, backups, tasks, policies, agentTasks] = await Promise.all([
     optional('Job inventory', readOperationsCollection(read, '/api/v1/jobs/states', jobSchema)),
     runsPromise,
     objectsPromise,
     objectMode ? optional('Backup inventory', readOperationsCollection(read, '/api/v1/backups', backupSchema)) : Promise.resolve(noData<z.infer<typeof backupSchema>>()),
     mode === 'tasks' ? optional('Object session history', readInspectionHistory(read, '/api/v1/taskSessions?' + query, nativeTask, signal)) : Promise.resolve(noData<NativeTask>()),
-    cloudJobs(), loadPoints(),
+    cloudJobs(), agentTaskMembership(), loadPoints(),
   ])
   input.signal.throwIfAborted()
   if (deadline.aborted) warnings.add('The source exceeded the inspection time budget. Missing evidence is marked unknown.')
@@ -228,7 +258,9 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     }
   } else {
     const byPoint = new Map<string, Set<string>>()
+    const jobsByPoint = new Map<string, Set<string>>()
     const byName = new Map<string, Set<string>>()
+    const agentNames = new Map<string, Set<string>>()
     const refsByObject = new Map<string, Set<string>>()
     const uncertainMemberships = new Set<string>()
     const copyJobs = new Map<string, InspectionJob>()
@@ -239,15 +271,21 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     }
     for (const object of objects.data) {
       const id = object.id, name = object.name || id
+      const backup = backupInfo.get(object.backupId || '')
+      const type = inspectionObjectType(object, backup)
       let row = rows.get(id)
       if (!row) {
-        row = { id, name, type: resourceLabel(protectedType(object)), href: '/vbr/protected-data/restore-points?' + new URLSearchParams({ objectId: id, name }),
+        row = { id, name, type, href: '/vbr/protected-data/restore-points?' + new URLSearchParams({ objectId: id, name }),
           jobs: [], events: [], complete: mode === 'points' ? !!pointsByObject.get(id)?.complete : tasks.complete }
         rows.set(id, row)
+      } else if (row.type === 'Directory' && type.endsWith('agent computer')) {
+        row.type = type
       }
       if (object.name) index(byName, object.name, id)
+      if (object.name && (!object.platformName || /^(Windows|Linux)Physical/.test(object.platformName))) {
+        index(agentNames, object.name.toLowerCase(), id)
+      }
       if (object.objectId) index(refsByObject, id, object.objectId)
-      const backup = backupInfo.get(object.backupId || '')
       const declared = jobRef(object.jobId)
       if (!declared && !uid(backup?.jobId) && backup?.jobType !== 'StorageSnapshot') uncertainMemberships.add(id)
       if (declared && object.backupId) copyJobs.set(backupKey(object), declared)
@@ -266,8 +304,10 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
       for (const point of points.data) {
         const pointId = uid(point.id), sessionId = uid(point.sessionId)
         if (pointId) index(byPoint, pointId, id)
-        const runJob = jobRef(runInfo.get(sessionId || '')?.jobId)
+        const run = runInfo.get(sessionId || '')
+        const runJob = run?.sessionType === 'AgentManagement' ? undefined : jobRef(run?.jobId)
         const job = runJob || jobRef(backupInfo.get(point.backupId.toLowerCase())?.jobId) || copyJobs.get(id + '|' + point.backupId.toLowerCase())
+        if (job && pointId) index(jobsByPoint, pointId, job.id)
         includeJob(row, job)
         if (mode !== 'points') continue
         const params = new URLSearchParams({ objectId: id, name: row.name, pointId: point.id })
@@ -280,21 +320,45 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     if (mode === 'tasks') {
       let ambiguous = 0, unlinked = 0, unclassified = 0
       const uncertainDatesByJob = new Map<string | undefined, Set<string | undefined>>()
-      for (const task of tasks.data) {
-        const sessionId = uid(task.sessionId), parent = runInfo.get(sessionId || '')
-        const sessionType = task.sessionType || parent?.sessionType
-        if ((sessionType && !inspectionSession(sessionType)) || (task.type && !['Backup','Replica','Cdp'].includes(task.type))) continue
+      for (const gap of agentTasks.gaps) {
+        const jobId = uid(gap.jobId)
+        if (!jobId) continue
+        const dates = uncertainDatesByJob.get(jobId) ?? new Set()
+        const start = Date.parse(gap.creationTime || '')
+        const end = Date.parse(gap.endTime || '')
+        if (!Number.isFinite(start)) dates.add(undefined)
+        else {
+          const dayMs = 86_400_000
+          const first = Math.max(Math.floor(start / dayMs) * dayMs, period.start)
+          const last = Number.isFinite(end) && end >= start ? Math.min(end, period.end) : period.end
+          for (let time = first; time <= last; time += dayMs) dates.add(new Date(time).toISOString().slice(0, 10))
+        }
+        uncertainDatesByJob.set(jobId, dates)
+      }
+      const taskRecords = new Map(tasks.data.map(task => [task.id, task]))
+      for (const { task } of agentTasks.members.values()) taskRecords.set(task.id, task)
+      for (const task of taskRecords.values()) {
+        const sessionId = uid(task.sessionId), run = runInfo.get(sessionId || '')
+        const agentParent = agentTasks.members.get(task.id)?.parent
+        const sessionType = task.sessionType || run?.sessionType || agentParent?.sessionType
+        const agentChild = sessionType === 'AgentManagement' && task.type === 'Backup'
+        if ((sessionType && !inspectionSession(sessionType) && !agentChild) || (task.type && !['Backup','Replica','Cdp'].includes(task.type))) continue
         const at = dateInWindow(task.creationTime, period)
         if (!at && Number.isFinite(Date.parse(task.creationTime || ''))) continue
-        const job = jobRef(parent?.jobId) || jobRef(task.jobId)
+        const pointId = uid(task.restorePointId) ?? ''
+        const pointJobs = jobsByPoint.get(pointId)
+        const pointJob = pointJobs?.size === 1 ? jobRef([...pointJobs][0]) : undefined
+        const job = agentParent ? jobRef(agentParent.jobId) : agentChild ? pointJob : jobRef(run?.jobId) || jobRef(task.jobId)
+        const jobSessionId = agentParent?.id || (!agentChild && job ? sessionId : undefined)
         const event: InspectionEvent | undefined = at && uid(task.id) ? {
-          id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobId: job?.id, jobName: job && jobNames.get(job.id),
+          id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobSessionId, jobId: job?.id, jobName: job && jobNames.get(job.id),
           href: sessionId ? `/vbr/sessions/${sessionId}?task=${task.id}` : undefined, kind: task.type || undefined,
           sizeBytes: size(task.progress?.processedSize), sizeKind: 'processed',
         } : undefined
         const direct = uid(task.backupObjectId)
-        const exactPoint = byPoint.get(uid(task.restorePointId) ?? '')
-        const names = [...(byName.get(task.name || '') ?? [])]
+        const exactPoint = byPoint.get(pointId)
+        const matchingNames = agentChild || agentParent ? agentNames.get(task.name?.toLowerCase() || '') : byName.get(task.name || '')
+        const names = [...(matchingNames ?? [])]
         const jobMatches = job ? names.filter(id => rows.get(id)!.jobs.some(owner => owner.id === job.id)) : []
         // VBR can list a same-name VM from a storage snapshot and a different
         // VM in the actual backup job. Only a verified job membership can win,
@@ -327,7 +391,7 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         includeJob(row, job)
         row.events.push(event)
       }
-      if (ambiguous || unlinked || unclassified) {
+      if (ambiguous || unlinked || unclassified || agentTasks.gaps.length) {
         inventoryComplete = false
         for (const row of rows.values()) {
           const scopes = !row.jobs.length && uncertainMemberships.has(row.id) ? uncertainDatesByJob.keys() :

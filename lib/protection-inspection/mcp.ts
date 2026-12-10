@@ -44,10 +44,10 @@ export function inspectionMcpEvidence(page: InspectionPage, offset: number, limi
   const day = page.dates[0] ?? null
   if (!row || !day) return { ...coverage(page), row: null, date: day, total: 0, offset, nextOffset: null, events: [] }
   const events = boundPage(row.events, { offset, limit }, event =>
-    project(event, 'id at kind status jobId jobName sessionId taskId sizeBytes sizeKind href pointHref'))
+    project(event, 'id at kind status jobId jobName jobSessionId sessionId taskId sizeBytes sizeKind href pointHref'))
   const possible = page.unassignedTasks?.filter(task => task.candidateIds.includes(row.id) && task.event.at.slice(0, 10) === day)
   const unconfirmed = possible?.length ? boundPage(possible, { offset, limit }, ({ event }) =>
-    project(event, 'at status jobId jobName sessionId taskId href')) : undefined
+    project(event, 'at status jobId jobName jobSessionId sessionId taskId href')) : undefined
   return {
     ...coverage(page), row: rowIdentity(row), date: day, ...inspectionCell(row.events, inspectionDayComplete(row, day)),
     total: events.matchingLoaded, offset: events.offset, nextOffset: events.nextOffset, events: events.items,

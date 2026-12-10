@@ -28,8 +28,8 @@ function stateName(state: State, mode: InspectionMode) {
 
 function jobRunLink(event: InspectionEvent, mode: InspectionMode) {
   if (mode !== 'tasks') return event.href
-  if (event.jobId && event.sessionId) {
-    return '/vbr/jobs/' + encodeURIComponent(event.jobId) + '?' + new URLSearchParams({ session: event.sessionId })
+  if (event.jobId && event.jobSessionId) {
+    return '/vbr/jobs/' + encodeURIComponent(event.jobId) + '?' + new URLSearchParams({ session: event.jobSessionId })
   }
 }
 function StateMark({ state }: { state: State }) {

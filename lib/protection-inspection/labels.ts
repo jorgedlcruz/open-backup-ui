@@ -26,6 +26,8 @@ export function inspectionJobOptions(t: Translator, jobs: InspectionJob[], selec
 
 export function inspectionTypeLabel(t: Translator, value: string) {
   switch (value) {
+    case 'Windows agent computer': return t('Agent computer') + ' (' + t('Windows') + ')'
+    case 'Linux agent computer': return t('Agent computer') + ' (' + t('Linux') + ')'
     case 'FileBackupCopy': return t('{provider} backup copy', { provider: t('File') })
     case 'VSphereBackupCopy': return t('{provider} backup copy', { provider: 'VMware' })
     case 'HyperVBackupCopy': return t('{provider} backup copy', { provider: 'Hyper-V' })

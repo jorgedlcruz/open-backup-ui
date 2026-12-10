@@ -476,6 +476,6 @@ export function ActivitySession({id, query}: {id: string; query: string}) {
       </section>
     </div>}
     <Dialog open={!!taskId} onOpenChange={open => {if (!open) setTaskId(undefined)}}><DialogContent className={investigation.drawer}>
-      {taskId && data && <TaskDetails sessionId={id} taskId={taskId} refresh={revision} sourceKey={data.sourceKey}/>}</DialogContent></Dialog>
+      {taskId && data && <TaskDetails sessionId={data.tasks.data.find(task => task.id === taskId)?.sessionId ?? id} taskId={taskId} refresh={revision} sourceKey={data.sourceKey}/>}</DialogContent></Dialog>
   </main>
 }

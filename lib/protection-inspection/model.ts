@@ -10,6 +10,8 @@ export type InspectionEvent = {
   jobId?: string
   jobName?: string
   sessionId?: string
+  /** Public job run for a workload task, which can run inside a different child session. */
+  jobSessionId?: string
   taskId?: string
   href?: string
   pointHref?: string

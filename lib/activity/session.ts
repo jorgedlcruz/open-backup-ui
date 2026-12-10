@@ -1,6 +1,6 @@
 // Open Backup UI v1.5.0
 import type { PublishedRecoveryReader, VbrReader, VmPowerReader } from '../server/vbr-read'
-import { investigationSessionSchema, taskSchema, validId, knownReadRevision, type Evidence, type Logs, type Session, type Task } from '../investigation/model'
+import { investigationSessionSchema, taskSchema, validId, knownReadRevision, belongsToScopedTaskList, type Evidence, type Logs, type Session, type Task } from '../investigation/model'
 import { supportsVbrRevision } from '../vbr/view-requirements'
 import { loadLogs } from '../investigation/load'
 import { readOperationsCollection } from '../operations/load'
@@ -61,7 +61,7 @@ export async function loadActivitySession(raw: VbrReader, sourceName: string, so
   const mounts = inventory.mounts.filter(m => (session ? mountBelongsToSession(m, session) : m.sessionId === id) && m.state !== 'Unmounted' && (!hint || m.id === hint.id && m.kind === hint.kind))
     .map(m => m.sessionId === id ? m : { ...m, sessionId: id })
   if (!session && !mounts.length && !(appExplorer && sessionError instanceof TopologyRequestError && sessionError.status===404)) throw sessionError instanceof TopologyRequestError ? sessionError : new TopologyRequestError('The session is not available on this source.', 404)
-  const tasks = { ...taskRecords, data: taskRecords.data.filter(t => t.sessionId === id) }
+  const tasks = { ...taskRecords, data: session ? taskRecords.data.filter(task => belongsToScopedTaskList(session, task)) : [] }
   if (tasks.data.length !== taskRecords.data.length) tasks.complete = false
   if (children) {
     const scoped = children.data.filter(child => child.id !== id && (!validId(child.parentSessionId) || child.parentSessionId === id))

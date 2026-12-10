@@ -32,6 +32,13 @@ export const logSchema = z.object({
 export const investigationJobSchema = jobSchema.extend({ description: text, isDisabled: z.boolean().nullish() })
 export type Session = z.infer<typeof investigationSessionSchema>
 export type Task = z.infer<typeof taskSchema>
+/** Only for records returned by this parent's /sessions/{id}/taskSessions endpoint. */
+export function belongsToScopedTaskList(session: Session, task: Task) {
+  if (task.sessionId === session.id) return true
+  // Managed agent backups list each computer under its own backing session.
+  return session.sessionType === 'AgentBackup' && task.sessionType === 'AgentManagement' &&
+    task.type === 'Backup' && validId(task.sessionId)
+}
 export type LogRecord = z.infer<typeof logSchema>
 export type InvestigationJob = z.infer<typeof investigationJobSchema>
 export type HistoryRange = '7d' | '30d' | '90d'
