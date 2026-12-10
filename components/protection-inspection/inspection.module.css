@@ -48,7 +48,7 @@
 .legend > span, .legend i, .signal, .event header > span { display: inline-flex; align-items: center; justify-content: center; gap: .28rem }
 .legend i { width: .95rem; height: .95rem; font-style: normal; border-radius: .2rem }
 .legend i svg, .tile svg, .event header svg { width: .78rem; height: .78rem; stroke-width: 2.7 }
-.scroller { --name-width: clamp(11rem, 16vw, 14rem); --days-total-width: 5.75rem; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--name-width) 0; scroll-padding-block: 3.9rem .5rem; scrollbar-color: var(--border) transparent; isolation: isolate }
+.scroller { --name-width: clamp(11rem, 16vw, 14rem); --days-total-width: 5.75rem; position: relative; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: var(--name-width) 0; scroll-padding-block: 3.9rem .5rem; scrollbar-color: var(--border) transparent; isolation: isolate }
 .scroller[data-scrollable=false] { overflow: visible }
 .matrix { --day-inset: 3px; --row-line: color-mix(in srgb, var(--border) 65%, transparent); --table-surface: var(--inspection-surface, var(--background)); table-layout: fixed; width: 100%; min-width: calc(var(--name-width) + var(--days-total-width) + var(--day-count) * 1.875rem); border-collapse: separate; border-spacing: 0; background: var(--table-surface); font-size: .75rem; font-variant-numeric: tabular-nums }
 .nameColumn { width: var(--name-width) }
