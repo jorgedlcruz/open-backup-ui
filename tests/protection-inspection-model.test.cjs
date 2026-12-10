@@ -92,13 +92,38 @@ test('session status selects rows across the window, preserves all outcomes and 
   assert.equal(report.total,2)
   assert.equal(report.rows[0].cells.find(c=>c.date==='2026-01-02').count,2)
   const hidden = hide => selectInspection(data,{job:'j1',hide}).rows.map(r=>r.id)
-  assert.deepEqual(hidden(['empty','successOnly']), ['c-mixed','e-warning','f-unknown','g-partial-success','h-no-job'])
+  assert.deepEqual(hidden(['empty','successOnly']), ['c-mixed','e-warning'])
   assert.ok(hidden('successOnly').includes('a-empty'))
   assert.ok(hidden('empty').includes('b-success'))
   assert.deepEqual(selectInspection(data,{job:'j1',status:'success',hide:'successOnly'}).rows.map(r=>r.id),['c-mixed','g-partial-success'])
   const jobs = { ...data, mode:'jobs', rows:data.rows.map(row=>({...row,type:'Backup'})) }
   assert.deepEqual(selectInspection(jobs,{job:['c-mixed','e-warning'],status:'failed'}).rows.map(r=>r.id), ['c-mixed'])
   assert.equal(selectInspection(snapshot,{status:'failed',hide:'empty'}).total,snapshot.rows.length)
+})
+
+test('hiding rows without classified sessions respects partial history, Other outcomes and combined filters', () => {
+  const rows = [
+    ['absent', [], true], ['incomplete', [], false], ['unclassified', ['other'], false],
+    ['success', ['success'], false], ['mixed-success', ['success','other'], true],
+    ['warning', ['warning','other'], false], ['failed', ['failed'], true], ['running', ['running'], false],
+  ].map(([id, statuses, complete]) => ({
+    id, name:id, type:'VM', jobs:[job], complete,
+    events:statuses.map((status, index) => event(id+index, asOf, job.id, {status})),
+  }))
+  for (const mode of ['tasks','jobs']) {
+    const data = {...snapshot, mode, rows}
+    const visible = filters => selectInspection(data, filters).rows.map(row => row.id)
+    assert.deepEqual(visible({hide:'empty'}), ['failed','mixed-success','running','success','warning'])
+    assert.deepEqual(visible({hide:['successOnly','empty']}), ['failed','running','warning'])
+    assert.deepEqual(visible({status:'other'}), ['mixed-success','unclassified','warning'])
+    assert.deepEqual(visible({hide:'empty',status:'other'}), ['mixed-success','warning'])
+    const page = selectInspection(data,{hide:['successOnly','empty'],rowId:'warning'})
+    assert.equal(page.rows[0].complete,false)
+    assert.deepEqual(page.rows[0].events.map(event=>event.status),['warning','other'])
+    const day = selectInspection(data,{hide:'empty',rowId:'warning',evidenceDay:'2026-01-01'})
+    assert.equal(day.total,1)
+    assert.deepEqual(day.rows[0].events,[])
+  }
 })
 
 test('filters use the workload name, object type and exact job and restrict events to that job', () => {

@@ -138,6 +138,7 @@ export function selectInspection(snapshot: InspectionSnapshot, filters: Inspecti
     return selected
   }
   const statuses = selectionSet(filters.status), hide = selectionSet(filters.hide)
+  const hideEmpty = hide.has('empty'), hideSuccessOnly = hide.has('successOnly')
   let matches = candidates
   const filterSessions = snapshot.mode !== 'points' && (statuses.size > 0 || hide.size > 0)
   if (filterSessions) {
@@ -145,9 +146,11 @@ export function selectInspection(snapshot: InspectionSnapshot, filters: Inspecti
     const windowDates = filters.evidenceDay ? new Set(days) : allowedDates
     matches = candidates.map(row => scopeRow(row, windowDates)).filter(({ events, complete }) => {
       if (statuses.size && !events.some(event => statuses.has(event.status))) return false
-      if (!complete) return true
-      if (!events.length) return !hide.has('empty')
-      return !hide.has('successOnly') || events.some(event => event.status !== 'success')
+      if (hideEmpty) {
+        return events.some(({ status }) => status === 'warning' || status === 'failed' || status === 'running' ||
+          (status === 'success' && !hideSuccessOnly))
+      }
+      return !hideSuccessOnly || !complete || !events.length || events.some(event => event.status !== 'success')
     })
   }
   const rows = matches.sort(byName).slice(offset, offset + limit).map(row => {

@@ -2,11 +2,11 @@
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: .7rem 1rem;
-  margin: .5rem 0 1.1rem;
+  align-items: center;
+  gap: .5rem;
 }
-.field { display: grid; gap: .3rem; min-width: 0 }
+.field { position: relative; display: inline-flex; align-items: center; min-width: 0 }
+.field svg { position: absolute; inset-inline-start: .55rem; pointer-events: none; color: var(--muted-foreground) }
 .field > span, .footer label { font-size: .75rem; color: var(--muted-foreground); font-weight: 500 }
 .field select, .footer select, .switch {
   background: var(--card);
@@ -16,58 +16,68 @@
   min-height: 2.25rem;
 }
 .field select, .footer select { padding: .35rem .6rem; max-width: 14rem; font-size: .8125rem }
+.field select { padding-inline-start: 1.85rem }
 .field option, .footer option { background: var(--background); color: var(--foreground) }
 .field select:focus-visible, .footer select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
-.switch { display: inline-flex; padding: 2px; align-self: end }
+.switch { display: inline-flex; padding: 2px }
 .switch button { font-size: .8rem; padding: .3rem .65rem; border-radius: .38rem; border: 1px solid transparent; color: var(--muted-foreground); cursor: pointer }
 .switch button[aria-pressed=true] { background: color-mix(in srgb, var(--ops-accent) 13%, transparent); border-color: color-mix(in srgb, var(--ops-accent) 55%, transparent); color: var(--foreground) }
 .detailLink, .event a { color: var(--ops-accent); font-size: .8rem }
-.card { --name-width: clamp(12rem, 21vw, 18rem); --grid-gutter: clamp(.65rem, 1.4vw, 1.2rem); min-width: 0; border: 1px solid var(--border); border-radius: var(--ops-panel-radius, .8rem); box-shadow: var(--ops-panel-shadow); background: var(--card) }
+.card { --name-width: clamp(12rem, 19vw, 16rem); --grid-gutter: clamp(.65rem, 1.4vw, 1.2rem); min-width: 0; border: 1px solid var(--border); border-radius: var(--ops-panel-radius, .8rem); box-shadow: var(--ops-panel-shadow); background: var(--card) }
 .cardHead, .footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; padding: .95rem 1.15rem }
 .cardHead h2 { font-size: 1rem; font-weight: 650; display: flex; gap: .55rem; align-items: center; margin: 0 }
+.cardHead { padding: .95rem var(--grid-gutter) .3rem; gap: .65rem 1rem }
+.cardHead small { display: block; margin-top: .15rem; font-variant-numeric: tabular-nums }
+.resultCount { color: var(--muted-foreground); font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums }
+.card { --filter-toolbar-padding: .65rem var(--grid-gutter) .85rem }
 .card aside label:has(> input[type=search]) { flex-direction: row }
-.cardHead h2 svg, .name > svg { color: var(--ops-accent); flex: 0 0 auto }
+.cardHead h2 svg { color: var(--ops-accent); flex: 0 0 auto }
 .cardHead small, .name small, .footer { font-size: .75rem; color: var(--muted-foreground) }
-.legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; padding: .8rem var(--grid-gutter); font-size: .75rem; color: var(--muted-foreground) }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem .95rem; padding: .75rem var(--grid-gutter); font-size: .73rem; color: var(--muted-foreground) }
 .legend > span, .legend i, .tile, .event header > span { display: inline-flex; align-items: center; justify-content: center; gap: .28rem }
-.legend i { width: 1.15rem; height: 1.05rem; font-style: normal; border-radius: .22rem }
+.legend i { width: .95rem; height: .95rem; font-style: normal; border-radius: .2rem }
 .legend i svg, .tile svg, .event header svg { width: .78rem; height: .78rem; stroke-width: 2.7 }
 .scroller { min-width: 0; max-height: 72vh; margin-inline: var(--grid-gutter); overflow: auto; overscroll-behavior-x: contain; scroll-padding-inline: calc(var(--name-width) + .4rem) .5rem; scroll-padding-block: 3.9rem .5rem; scrollbar-color: var(--border) transparent; isolation: isolate; border: 1px solid var(--border); border-radius: .6rem }
-.matrix { --day-inset: .1875rem; table-layout: fixed; width: 100%; min-width: calc(var(--name-width) + var(--day-count) * 2.875rem); border-collapse: separate; border-spacing: 0; font-size: .75rem; font-variant-numeric: tabular-nums }
+.matrix { --day-inset: .1875rem; --row-line: color-mix(in srgb, var(--border) 55%, transparent); table-layout: fixed; width: 100%; min-width: calc(var(--name-width) + var(--day-count) * 2.625rem); border-collapse: separate; border-spacing: 0; font-size: .75rem; font-variant-numeric: tabular-nums }
 .nameColumn { width: var(--name-width) }
 .dayColumn { width: calc((100% - var(--name-width)) / var(--day-count)) }
 .matrix thead { position: sticky; top: 0; z-index: 3 }
-.matrix thead th { color: var(--muted-foreground); font-weight: 500; background: var(--background); line-height: 1.15; padding: .33rem 0; text-align: center; border-bottom: 1px solid var(--border) }
-.matrix thead small { display: block; font-size: .63rem; margin-bottom: .18rem }
-.matrix thead .month { text-align: left; padding-inline: .55rem; height: 1.5rem; border-inline-end: 1px solid var(--border); font-weight: 600 }
+.matrix thead th { color: var(--foreground); font-weight: 550; background: var(--background); line-height: 1.15; padding: .3rem 0 .45rem; text-align: center; border-bottom: 1px solid var(--border) }
+.matrix thead small { display: block; color: var(--muted-foreground); font-weight: 400; font-size: .63rem; margin-bottom: .15rem }
+.matrix thead th[data-weekend=true] { color: var(--muted-foreground); font-weight: 400 }
+.matrix thead th[aria-current=date] { color: var(--ops-accent); box-shadow: inset 0 -2px var(--ops-accent) }
+.matrix thead .month { color: var(--muted-foreground); text-align: left; padding: .4rem .55rem .15rem; height: 1.3rem; border-inline-end: 1px solid var(--border); border-bottom: 0; font-weight: 550 }
 .month span { display: block; position: sticky; width: max-content; max-width: 100%; left: calc(var(--name-width) + .4rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.matrix .identity { position: sticky; left: 0; z-index: 2; background: var(--background); text-align: left; border-inline-end: 1px solid var(--border); padding: .48rem .85rem; color: var(--foreground) }
+.matrix .identity { position: sticky; left: 0; z-index: 2; background: var(--background); text-align: left; border-inline-end: 1px solid var(--border); padding: .44rem .8rem; color: var(--foreground) }
 .matrix thead .identity { z-index: 4; font-weight: 650 }
-.matrix tbody th, .matrix td { border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent) }
+.matrix tbody th, .matrix td { border-bottom: 1px solid var(--row-line); height: 2.85rem }
 .matrix tbody tr:last-child > * { border-bottom: 0 }
-.matrix tbody tr:is(:hover, :focus-within) td { background: color-mix(in srgb, var(--foreground) 4%, transparent) }
+.matrix tbody tr:is(:hover, :focus-within) td { background: color-mix(in srgb, var(--ops-accent) 5%, transparent) }
+.matrix tbody tr:is(:hover, :focus-within) > th { background: color-mix(in srgb, var(--ops-accent) 6%, var(--background)) }
 .matrix td { padding: .28rem var(--day-inset); vertical-align: middle; text-align: center }
 /* Draw the week boundary in the gutter without consuming space in Monday's cell. */
 .matrix [data-week=true] { position: relative }
-.matrix [data-week=true]::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 1px; background: var(--border); pointer-events: none }
+.matrix [data-week=true]::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 1px; background: var(--row-line); pointer-events: none }
 .name { display: flex; align-items: center; gap: .6rem }
+.rowIcon { width: 1.7rem; height: 1.7rem; display: grid; place-items: center; flex: none; border-radius: .38rem; color: var(--ops-accent); background: color-mix(in srgb, var(--ops-accent) 9%, transparent) }
 .name > div { min-width: 0; width: 100% }
 .name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start }
-.name a, .name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: .8125rem; font-weight: 600; line-height: 1.32 }
+.name a, .name strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; font-weight: 575; line-height: 1.32 }
 .name a:hover, .event a:hover, .detailLink:hover { text-decoration: underline }
 .name small { font-size: .675rem; font-weight: 400; margin-top: .12rem }
-.tile { display: flex; height: 1.75rem; width: 100%; min-width: 0; gap: .12rem; padding: 0 .05rem; border-radius: .3rem; cursor: pointer; font-size: .7rem; line-height: 1; white-space: nowrap }
+.tile { display: flex; height: 1.75rem; width: 100%; min-width: 0; gap: .12rem; padding: 0 .05rem; border-radius: .23rem; cursor: pointer; font-size: .68rem; line-height: 1; white-space: nowrap }
 .tile svg { flex-shrink: 0 }
 .tile b { font-weight: 700 }
-.tile:hover { filter: brightness(1.12) }
+.tile:hover, .tile[aria-expanded=true] { outline: 1px solid currentColor; outline-offset: 1px }
 .tile:focus-visible, .switch button:focus-visible, .name a:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; position: relative; z-index: 1 }
-.stateMark { --tone: var(--muted-foreground); background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent) }
+.stateMark { --tone: var(--muted-foreground); background: color-mix(in srgb, var(--tone) 14%, transparent); color: var(--tone); border: 1px solid transparent }
 .stateMark:is([data-state=retained], [data-state=success]) { --tone: var(--ops-success, var(--ops-chart-success)) }
 .stateMark[data-state=failed] { --tone: var(--ops-danger, var(--ops-chart-danger)) }
 .stateMark[data-state=warning] { --tone: var(--ops-warning, var(--ops-chart-warning)) }
 .stateMark[data-state=running] { --tone: var(--ops-active, var(--ops-accent)) }
-.stateMark[data-state=empty] { background: color-mix(in srgb, var(--muted-foreground) 5%, transparent); border-color: color-mix(in srgb, var(--muted-foreground) 14%, transparent) }
-.stateMark[data-state=unknown] { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--muted-foreground) 13%, transparent) 3px 4px); border-style: dashed }
+.stateMark:is([data-state=warning], [data-state=failed]) { background: color-mix(in srgb, var(--tone) 25%, transparent) }
+.stateMark:is([data-state=empty], [data-state=other], [data-state=unknown]) { background: transparent; font-weight: 500 }
+.tile[data-state=unknown] { background: color-mix(in srgb, var(--muted-foreground) 5%, transparent) }
 .footer { justify-content: flex-end; gap: .5rem }
 .footer > span { margin-inline-end: auto; font-variant-numeric: tabular-nums }
 .footer label { display: flex; align-items: center; gap: .4rem }
@@ -100,8 +110,9 @@
 .partial svg { color: var(--ops-warning, var(--ops-chart-warning)); flex-shrink: 0 }
 .emptyDay { display: grid; justify-items: center; text-align: center; gap: .4rem; padding: 2rem .75rem; color: var(--muted-foreground); font-size: .8rem }
 .emptyDay strong { color: var(--foreground); font-size: .9rem }
-.event { min-width: 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card) }
-.event header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .45rem; padding-bottom: .6rem; border-bottom: 1px solid var(--border); font-size: .87rem; font-weight: 600 }
+.event { min-width: 0; padding: .15rem 0 .85rem; border-bottom: 1px solid var(--border) }
+.event:last-child { border-bottom: 0 }
+.event header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .45rem; font-size: .87rem; font-weight: 600 }
 .event time { font-variant-numeric: tabular-nums }
 .event time svg { color: var(--muted-foreground); stroke-width: 2 }
 .event header > span { border-radius: .35rem; padding: .17rem .42rem; font-size: .72rem }
@@ -121,7 +132,12 @@
   .switch { width: 100% }
   .switch button { flex: 1 }
   .toolbar { gap: .5rem }
-  .name > svg { display: none }
+  .cardHead .toolbar { width: 100% }
+  .rowIcon { display: none }
   .matrix .identity { padding-inline: .55rem }
   .legend { column-gap: .65rem }
+}
+@media (forced-colors: active) {
+  .tile { border-color: ButtonText }
+  .tile:focus-visible, .tile[aria-expanded=true] { outline-color: Highlight }
 }

@@ -45,7 +45,7 @@ function updateQuery(changes: QueryChanges, replace = false) {
 }
 
 export function ProtectionInspection({ view }: { view: Lens }) {
-  const { t, formatDate, formatNumber } = useI18n()
+  const { t, locale, formatDate, formatNumber } = useI18n()
   const query = useSearchParams()
   const jobs = view === 'job-inspection'
   const mode: InspectionMode = jobs ? 'jobs' : query.get('mode') === 'tasks' ? 'tasks' : 'points'
@@ -181,7 +181,9 @@ export function ProtectionInspection({ view }: { view: Lens }) {
       }
     }
   }
-  const rangeLabel = (date: string) => formatDate(date, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  const rangeFormatter = useMemo(() => new Intl.DateTimeFormat(locale, {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
+  }), [locale])
   const title = jobs ? t('Job Inspection') : t('Protection Inspection')
   const section = jobs ? t('Job sessions') : mode === 'points' ? t('Restore points') : t('Workload sessions')
   return <main className={ops.console}>
@@ -198,21 +200,28 @@ export function ProtectionInspection({ view }: { view: Lens }) {
         ? t('Oldest source observation {date}', { date: formatDate(page.evidenceFrom, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC' }) : undefined}>
         {t('Updated {date}', { date: formatDate(page.asOf, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) })} UTC</small>}</div>
     </header>
-    <div className={styles.toolbar}>
-      {!jobs && <div className={styles.switch} role="group" aria-label={t('Evidence type')}>
-        <button aria-pressed={mode === 'points'} onClick={() => change({ mode: null })}>{t('Restore points')}</button>
-        <button aria-pressed={mode === 'tasks'} onClick={() => change({ mode: 'tasks' })}>{t('Workload sessions')}</button>
-      </div>}
-      <label className={styles.field}><span>{t('Time window')}</span><select value={days} onChange={e => change({ days: e.target.value })}>
-        {inspectionWindows.map(value => <option key={value} value={value}>{t('{count} days', { count: value })}</option>)}</select></label>
-    </div>
     <section className={styles.card} aria-label={section} aria-busy={!page && !error}>
-      <div className={styles.cardHead}><div><h2><CalendarDays size={17} aria-hidden />{section}</h2>
-        {page && page.dates.length > 0 && <small>{rangeLabel(page.dates[0])} – {rangeLabel(page.dates[page.dates.length - 1])} · UTC</small>}
-      </div><DropdownMenu><DropdownMenuTrigger asChild>
+      <div className={styles.cardHead}>
+        <div><h2>{jobs ? t('Jobs') : t('Workloads')}{page && <span className={styles.resultCount}>{formatNumber(page.total)}</span>}</h2>
+          {page && page.dates.length > 0 && <small>{rangeFormatter.formatRange(new Date(page.dates[0]), new Date(page.dates[page.dates.length - 1]))} · UTC</small>}
+        </div>
+        <div className={styles.toolbar}>
+          {!jobs && <div className={styles.switch} role="group" aria-label={t('Evidence type')}>
+            <button type="button" aria-pressed={mode === 'points'} onClick={() => change({ mode: null })}>{t('Restore points')}</button>
+            <button type="button" aria-pressed={mode === 'tasks'} onClick={() => change({ mode: 'tasks' })}>{t('Workload sessions')}</button>
+          </div>}
+          <label className={styles.field}>
+            <CalendarDays size={15} aria-hidden /><span className="sr-only">{t('Time window')}</span>
+            <select value={days} onChange={e => change({ days: e.target.value })}>
+              {inspectionWindows.map(value => <option key={value} value={value}>{t('{count} days', { count: value })}</option>)}
+            </select>
+          </label>
+          <DropdownMenu><DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" disabled={!page || !page.total || exporting || editing}><Download size={14} />{exporting ? t('Exporting…') : t('Export')}<ChevronDown size={13} /></Button>
       </DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => void exportRows('csv')}>{t('Export CSV')}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void exportRows('json')}>{t('Export JSON')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div>
+        <DropdownMenuItem onSelect={() => void exportRows('json')}>{t('Export JSON')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+        </div>
+      </div>
       <FilterWorkspace label="Grid filters" activeCount={activeCount}
         search={<label className={ops.search}><Search size={15} aria-hidden />
           <input type="search" style={{ flex: 1 }} aria-label={nameLabel} value={draft} placeholder={nameLabel} onChange={e => searchFor(e.target.value)} maxLength={160} />
@@ -226,7 +235,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
               { value: 'other', label: t('Other') },
             ]} />
             <FilterFacet title="Hide rows" selected={excludedRows} onChange={hide => change({ hide })} defaultOpen options={[
-              { value: 'empty', label: t('No sessions') }, { value: 'successOnly', label: t('Successful sessions only') },
+              { value: 'empty', label: t('No sessions or only Unknown/Other') }, { value: 'successOnly', label: t('Successful sessions only') },
             ]} />
           </>}
           <FilterFacet title="Job" options={jobOptions} selected={selectedJobs} onChange={job => change({ job })} defaultOpen singleLine />

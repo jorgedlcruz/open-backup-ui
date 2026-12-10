@@ -4,7 +4,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { ArrowUpRight, CalendarDays, Check, ChevronRight, Circle, Clock3, Layers3, Monitor, TriangleAlert, X } from 'lucide-react'
+import { ArrowUpRight, Box, CalendarDays, Check, Circle, Clock3, ChevronRight, Database, Folder, Layers3, Monitor, Network, Server, Shield, TriangleAlert, X } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -21,6 +21,10 @@ const stateNames: Record<State, string> = {
 }
 const shortTime: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', timeZone: 'UTC', hourCycle: 'h23' }
 const fullDate: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }
+const workloadIcons = new Map([
+  ['VM', Box], ['Directory', Folder], ['Amazon EFS', Folder], ['Amazon VPC', Network], ['Amazon RDS', Database], ['Amazon DynamoDB', Database],
+  ['Windows agent computer', Server], ['Linux agent computer', Server], ['Microsoft Entra ID tenant', Shield],
+])
 
 function stateName(state: State, mode: InspectionMode) {
   return state === 'empty' && mode === 'points' ? 'No retained points' : stateNames[state]
@@ -131,14 +135,15 @@ type GridProps = {
   preview: (selection: Selection, button: HTMLButtonElement) => void
   dismiss: () => void
   hintId: string
+  selected: Selection | null
 }
-const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: GridProps) {
+const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId, selected }: GridProps) {
   const { t, formatDate, formatNumber } = useI18n()
   const scroller = useRef<HTMLDivElement>(null)
   const dates = useMemo(() => page.dates.map(date => ({
     date, title: formatDate(date, fullDate), month: formatDate(date, { month: 'short', year: 'numeric', timeZone: 'UTC' }),
-    weekday: formatDate(date, { weekday: 'short', timeZone: 'UTC' }), day: formatDate(date, { day: 'numeric', timeZone: 'UTC' }),
-    weekStart: new Date(date).getUTCDay() === 1
+    weekday: formatDate(date, { weekday: page.dates.length <= 7 ? 'short' : 'narrow', timeZone: 'UTC' }),
+    day: formatDate(date, { day: 'numeric', timeZone: 'UTC' }), weekdayIndex: new Date(date).getUTCDay()
   })), [page.dates, formatDate])
   const months = useMemo(() => {
     const groups: { key: string; title: string; span: number }[] = []
@@ -179,35 +184,47 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
       return { row, date, events, complete, state: inspectionCell(events, complete).state, unassigned: unresolvedByCell.get(row.id + '/' + date) }
     }) }
   }), [page.rows, dates, unresolvedByCell])
+  const legend = useMemo(() => {
+    const present = new Set(rows.flatMap(({ cells }) => cells.map(cell => cell.state)))
+    const ordered: State[] = page.mode === 'points' ? ['retained', 'empty', 'unknown'] : ['success', 'warning', 'failed', 'running', 'other', 'empty', 'unknown']
+    return ordered.filter(state => present.has(state))
+  }, [page.mode, rows])
+  const today = new Date().toISOString().slice(0, 10)
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [dates])
-  return <div className={styles.scroller} ref={scroller} onScroll={dismiss}>
+  return <><div className={styles.legend}>{legend.map(state => <span key={state}>
+    <i className={styles.stateMark} data-state={state} aria-hidden><StateMark state={state} /></i>{t(stateName(state, page.mode))}</span>)}</div>
+    <div className={styles.scroller} ref={scroller} onScroll={dismiss}>
     <table className={styles.matrix} aria-label={page.mode === 'jobs' ? t('Job sessions') : page.mode === 'points' ? t('Restore points') : t('Workload sessions')}
       style={{ '--day-count': dates.length } as CSSProperties}>
       <colgroup><col className={styles.nameColumn} /><col span={dates.length} className={styles.dayColumn} /></colgroup>
       <thead><tr><th rowSpan={2} scope="col" className={styles.identity}>{page.mode === 'jobs' ? t('Job name') : t('Workload name')}</th>
-        {months.map(month => <th key={month.key} colSpan={month.span} className={styles.month} title={month.title}><span>{month.title}</span></th>)}</tr>
-        <tr>{dates.map(item => <th key={item.date} title={item.title} scope="col" aria-label={item.title} data-week={item.weekStart}>
-          {dates.length <= 7 && <small>{item.weekday}</small>}{item.day}
+        {months.map(month => <th key={month.key} colSpan={month.span} scope="colgroup" className={styles.month} title={month.title}><span>{month.title}</span></th>)}</tr>
+        <tr>{dates.map(item => <th key={item.date} title={item.title} scope="col" aria-label={item.title} aria-current={item.date === today ? 'date' : undefined}
+          data-week={item.weekdayIndex === 1} data-weekend={item.weekdayIndex === 0 || item.weekdayIndex === 6}>
+          <small>{item.weekday}</small>{item.day}
         </th>)}</tr></thead>
-      <tbody>{rows.map(({ row, cells }, ri) => <tr key={row.id}><th scope="row" className={styles.identity}>
-        <div className={styles.name}>{page.mode === 'jobs' ? <Layers3 size={15} /> : <Monitor size={15} />}
+      <tbody>{rows.map(({ row, cells }, ri) => {
+        const Icon = page.mode === 'jobs' ? Layers3 : workloadIcons.get(row.type) ?? Monitor
+        return <tr key={row.id}><th scope="row" className={styles.identity}>
+        <div className={styles.name}><span className={styles.rowIcon}><Icon size={15} aria-hidden /></span>
           <div>{row.href ? <Link href={row.href} title={row.name}>{row.name}</Link> : <strong title={row.name}>{row.name}</strong>}
-            <small title={row.objectRef || inspectionTypeLabel(t, row.type)}>{row.objectRef && <>{row.objectRef} · </>}{inspectionTypeLabel(t, row.type)}</small></div></div></th>
+            <small title={[inspectionTypeLabel(t, row.type), row.objectRef].filter(Boolean).join(' · ')}>{inspectionTypeLabel(t, row.type)}{row.objectRef && <> · {row.objectRef}</>}</small></div></div></th>
         {cells.map((cell, ci) => {
           const count = cell.events.length
           const label = [row.name, row.objectRef, dates[ci].title, count ? countText(page.mode, count, t) : '', t(stateName(cell.state, page.mode)), cell.unassigned && t('Unconfirmed workload matches')].filter(Boolean).join(' · ')
-          return <td key={cell.date} data-week={dates[ci].weekStart}><button
+          return <td key={cell.date} data-week={dates[ci].weekdayIndex === 1}><button
             className={`${styles.tile} ${styles.stateMark}`} type="button" data-state={cell.state} data-row={ri} data-col={ci}
             tabIndex={ci === dates.length - 1 ? 0 : -1} aria-label={label} aria-describedby={hintId} aria-haspopup="dialog"
+            aria-expanded={selected?.row.id === row.id && selected.date === cell.date}
             onKeyDown={moveFocus} onFocus={e => preview(cell, e.currentTarget)} onBlur={dismiss}
             onPointerEnter={e => { if (e.pointerType !== 'touch') preview(cell, e.currentTarget) }} onPointerLeave={dismiss}
             onClick={e => inspect(cell, e.currentTarget)}>
             <StateMark state={cell.state} />{count > 1 && <b>{count > 99 ? '99+' : formatNumber(count)}</b>}
           </button></td>
-        })}</tr>)}</tbody>
-    </table></div>
+        })}</tr>})}</tbody>
+    </table></div></>
 })
 
 export function InspectionMatrix({ page }: { page: InspectionPage }) {
@@ -218,7 +235,7 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
   const [selected, setSelected] = useState<Selection | null>(null)
   const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState<{ selection: Selection; x: number; y: number; above: boolean } | null>(null)
-  // Keep the table stable when the pointer moves across up to 4,500 cells.
+  // Keep the table stable while the pointer moves between cells.
   const handlers = useMemo(() => ({
     inspect(cell: Selection, button: HTMLButtonElement) {
       trigger.current = button
@@ -244,17 +261,14 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
       window.removeEventListener('keydown', escape)
     }
   }, [handlers])
-  const states: State[] = page.mode === 'points' ? ['retained', 'empty', 'unknown'] : ['success', 'warning', 'failed', 'running', 'other', 'empty', 'unknown']
   const cell = hovered?.selection
   const outcomes = cell && page.mode !== 'points' && cell.events.length > 1 ? inspectionOutcomeCounts(cell.events) : {}
   const breakdown = (['failed', 'warning', 'running', 'other', 'success'] as const).flatMap(status => {
     const count = outcomes[status]
     return count ? [`${t(stateNames[status])} ${formatNumber(count)}`] : []
   })
-  return <><div className={styles.legend}>{states.map(state => <span key={state}>
-    <i className={styles.stateMark} data-state={state}><StateMark state={state} /></i>{t(stateName(state, page.mode))}</span>)}</div>
-    <p className="sr-only" id={hintId}>{t('Use the arrow keys to move between days and rows. Press Enter for details.')}</p>
-    <Grid page={page} hintId={hintId} {...handlers} />
+  return <><p className="sr-only" id={hintId}>{t('Use the arrow keys to move between days and rows. Press Enter for details.')}</p>
+    <Grid page={page} hintId={hintId} selected={open ? selected : null} {...handlers} />
     {hovered && cell && !open && createPortal(<div className={styles.tooltip} aria-hidden style={{
       left: hovered.x, top: hovered.y, transform: hovered.above ? 'translateY(-100%)' : undefined
     }}><strong>{cell.row.name}</strong><small>{formatDate(cell.date, fullDate)} UTC · {cell.events.length ? countText(page.mode, cell.events.length, t) : t(stateName(cell.state, page.mode))}</small>
