@@ -25,6 +25,7 @@
 .card { --name-width: clamp(12rem, 21vw, 18rem); --grid-gutter: clamp(.65rem, 1.4vw, 1.2rem); min-width: 0; border: 1px solid var(--border); border-radius: var(--ops-panel-radius, .8rem); box-shadow: var(--ops-panel-shadow); background: var(--card) }
 .cardHead, .footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; padding: .95rem 1.15rem }
 .cardHead h2 { font-size: 1rem; font-weight: 650; display: flex; gap: .55rem; align-items: center; margin: 0 }
+.card aside label:has(> input[type=search]) { flex-direction: row }
 .cardHead h2 svg, .name > svg { color: var(--ops-accent); flex: 0 0 auto }
 .cardHead small, .name small, .footer { font-size: .75rem; color: var(--muted-foreground) }
 .legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; padding: .8rem var(--grid-gutter); font-size: .75rem; color: var(--muted-foreground) }
