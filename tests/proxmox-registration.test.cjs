@@ -19,7 +19,7 @@ function fixture() {
     if (op==='register') return {sessionId:uuid(3)}
   }}
   const run=(action,scope='tester',now=1000)=>runProxmoxRegistration({...action,sourceKey:target.sourceKey},scope,service,async id=>id===uuid(2)?{}:undefined,now)
-  return {calls,node,nodes,ssh,run}
+  return {calls,node,nodes,ssh,run,service}
 }
 test('Proxmox registration submits only reviewed nodes and listed storage; concurrent final submissions have one native write',async()=>{
   const {calls,run}=fixture()
@@ -159,32 +159,70 @@ test('discovery distinguishes confirmed missing sudo from a generic plug-in erro
   await assert.rejects(service.post('nodes',{},{rootWithSudo:true}),e=>e.status===403 && !/sudo|private/.test(e.message))
   assert.deepEqual(requests,[{},{},{},{}])
 })
-test('Proxmox options keep saved Linux password accounts selectable and expose a sudo hint only for the exact root account',async()=>{
-  const {VbrRecoveryError}=require('../lib/recovery/error.ts')
-  const rows=[
-    {username:'root',elevateToRoot:true,useSu:false}, {username:'root',elevateToRoot:false},
-    {username:'Root',elevateToRoot:true}, {username:'root',elevateToRoot:true,useSu:true},
-    {username:'tester',authenticationType:'PrivateKey'},
-  ].map((values,index)=>({id:uuid(index+11),type:'Linux',authenticationType:'Password',password:'private-fixture',...values}))
+function registrationRoute(rows,service={},cache={}) {
   const imports={
     'next/server':{NextResponse:Response}, zod:require('zod'),
     '@/lib/inventory-catalog/proxmox-registration':{runProxmoxRegistration,proxmoxRequest},
+    '@/lib/inventory-catalog/cache':cache,
     '@/lib/inventory-catalog/registration':require('../lib/inventory-catalog/registration.ts'),
     '@/lib/operations/load':{readOperationsCollection:async(read,path,schema)=>({data:rows.map(row=>schema.parse(row))})},
-    '@/lib/recovery/error':{VbrRecoveryError},'@/lib/server/kiosk-http':{},'@/lib/server/request-origin':{},
+    '@/lib/recovery/error':require('../lib/recovery/error.ts'),
+    '@/lib/server/kiosk-http':{readBody:req=>req.json()},
+    '@/lib/server/request-origin':require('../lib/server/request-origin.ts'),
     '@/lib/vbr/view-requirements':{supportsVbrRevision:()=>true},
     '@/lib/server/vbr-read':{withVbrRead:async(req,fn)=>Response.json(await fn(null,'vbr',null,{
-      cacheKey:'scope',sourceKey:'one',explorerPrincipalKey:'operator',getRevision:async()=>'1.3-rev3',getExplorer:()=>({getProxmoxService:()=>({})})}))},
+      cacheKey:'scope',sourceKey:'one',explorerPrincipalKey:'operator',getRevision:async()=>'1.3-rev3',getExplorer:()=>({getProxmoxService:()=>service})}))},
   }
   const file=require('node:path').join(__dirname,'../app/api/vbr/inventory-catalog/register/proxmox/route.ts')
   const module={exports:{}}
   const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
   require('node:vm').runInNewContext(code,{exports:module.exports,require:key=>imports[key]})
-  const result=await module.exports.GET(new Request('http://localhost/api/vbr/inventory-catalog/register/proxmox'))
+  return module.exports
+}
+const routeUrl='http://localhost/api/vbr/inventory-catalog/register/proxmox'
+test('Proxmox options keep saved Linux password accounts selectable and expose a sudo hint only for the exact root account',async()=>{
+  const rows=[
+    {username:'root',elevateToRoot:true,useSu:false}, {username:'root',elevateToRoot:false},
+    {username:'Root',elevateToRoot:true}, {username:'root',elevateToRoot:true,useSu:true},
+    {username:'tester',authenticationType:'PrivateKey'},
+  ].map((values,index)=>({id:uuid(index+11),type:'Linux',authenticationType:'Password',password:'private-fixture',...values}))
+  const result=await registrationRoute(rows).GET(new Request(routeUrl))
   assert.equal(result.status,200)
   const {credentials}=await result.json()
   assert.equal(credentials.length,4)
   assert.equal(credentials[0].rootWithSudo,true)
   assert.ok(credentials.slice(1).every(c=>!Object.hasOwn(c,'rootWithSudo')))
   assert.ok(!JSON.stringify(credentials).match(/elevateToRoot|useSu|private-fixture/))
+})
+test('the registration route invalidates only the submitting inventory scope once VBR accepts the cluster',async t=>{
+  const {InventoryCatalogCache,catalogScope}=require('../lib/inventory-catalog/cache.ts')
+  const cache=new InventoryCatalogCache(()=>1000)
+  const invalidations=t.mock.method(cache,'registrationAccepted')
+  const {service,calls}=fixture()
+  const route=registrationRoute([{id:target.credentialsId,type:'Linux',authenticationType:'Password'}],service,{inventoryCatalogCache:cache,catalogScope})
+  const post=input=>route.POST(new Request(routeUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceKey:'one',...input})}))
+  const current=catalogScope('scope','operator','1.3-rev3')
+  const other=catalogScope('scope','different-operator','1.3-rev3')
+  const read=(scope,types)=>cache.read(scope,async()=>types,async types=>({complete:true,types}),new AbortController().signal,false)
+  await Promise.all([read(current,[]),read(other,[])])
+
+  const ssh=await post({...target,sourceKey:'one'})
+  assert.equal(ssh.status,200)
+  const key=await ssh.json()
+  const discover=await post({action:'discover',reviewId:key.reviewId})
+  assert.equal(discover.status,200)
+  const {reviewId}=await discover.json()
+  const invalid=await post({action:'register',reviewId,storageByNode:{node1:'not-reviewed'}})
+  assert.equal(invalid.status,400)
+  assert.equal(invalidations.mock.callCount(),0)
+
+  const accepted=await post({action:'register',reviewId})
+  assert.equal(accepted.status,202)
+  assert.deepEqual(await accepted.json(),{sessionId:uuid(3)})
+  assert.equal((await post({action:'register',reviewId})).status,409)
+  assert.equal(calls.filter(({op})=>op==='register').length,1)
+  assert.equal(invalidations.mock.callCount(),1)
+  assert.equal(invalidations.mock.calls[0].arguments[0],current)
+  assert.deepEqual((await read(current,['ProxmoxNode'])).types,['ProxmoxNode'])
+  assert.deepEqual((await read(other,['ProxmoxNode'])).types,[])
 })

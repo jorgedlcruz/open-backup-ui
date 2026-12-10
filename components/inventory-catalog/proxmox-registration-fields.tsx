@@ -2,6 +2,7 @@
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useId, type ReactNode } from 'react'
 import type { Option } from '@/lib/inventory-catalog/registration'
+import { normalizeProxmoxAddress } from '@/lib/inventory-catalog/proxmox-enrollment'
 import builder from '@/components/job-builder/builder.module.css'
 import styles from './registration.module.css'
 
@@ -12,23 +13,6 @@ export type ProxmoxConnectionFields = {
   description: string
 }
 export type ProxmoxCredentialOption = Option & { rootWithSudo?: boolean }
-
-// Preserve an explicitly pasted :443. URL.port erases the HTTPS default.
-export function normalizeProxmoxAddress(value: string): { host: string; port?: number } | null {
-  const raw = value.trim().replace(/^https:\/\//i, '').replace(/\/$/, '')
-  if (!raw || /[\s/@\\?#%]/.test(raw)) return null
-  const match = /^([a-z0-9.-]+)(?::(\d{1,5}))?$/i.exec(raw)
-  if (!match) return null
-  const host = match[1]
-  const port = match[2] ? Number(match[2]) : undefined
-  if (port !== undefined && (port < 1 || port > 65535)) return null
-  try {
-    const parsed = new URL('https://' + host)
-    if (host.toLowerCase() !== parsed.hostname || host.length > 253 ||
-      !host.replace(/\.$/, '').split('.').every(label => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label))) return null
-    return { host: parsed.hostname, port }
-  } catch { return null }
-}
 
 export function ProxmoxSourceFields({ values, accounts, credentialAction, disabled, onChange }: {
   values: ProxmoxConnectionFields

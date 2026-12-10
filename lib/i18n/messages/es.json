@@ -6261,5 +6261,7 @@
   "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "Esta cuenta root guardada usa sudo. El nodo de entrada debe tener sudo instalado. También puedes añadir credenciales para conectarte directamente como root.",
   "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "El nodo Proxmox indica que sudo no está disponible. Usa credenciales SSH de acceso directo como root o configura sudo para la cuenta seleccionada.",
   "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR no ha podido detectar el clúster. Estas credenciales SSH de root usan sudo. Si sudo no está disponible en el nodo de entrada, selecciona credenciales de acceso directo como root con la elevación de privilegios desactivada.",
-  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR no ha podido detectar el clúster. Consulta el registro del servicio del complemento Proxmox VE en el servidor de backup."
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR no ha podido detectar el clúster. Consulta el registro del servicio del complemento Proxmox VE en el servidor de backup.",
+  "Waiting for VBR to list {host} in managed servers.": "Esperando a que VBR muestre {host} en los servidores administrados.",
+  "VBR has not listed {host} yet. Check the registration session or refresh this view.": "VBR aún no muestra {host}. Consulta la sesión de registro o actualiza esta vista."
 }

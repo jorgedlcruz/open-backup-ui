@@ -6261,5 +6261,7 @@
   "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.",
   "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.",
   "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.",
-  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server."
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.",
+  "Waiting for VBR to list {host} in managed servers.": "Waiting for VBR to list {host} in managed servers.",
+  "VBR has not listed {host} yet. Check the registration session or refresh this view.": "VBR has not listed {host} yet. Check the registration session or refresh this view."
 }

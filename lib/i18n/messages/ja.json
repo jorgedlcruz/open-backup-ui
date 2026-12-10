@@ -6261,5 +6261,7 @@
   "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "この保存済みの root アカウントは sudo を使用します。接続先の最初のノードには sudo が必要です。root で直接接続するための認証情報を追加することもできます。",
   "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "Proxmox ノードで sudo を使用できません。root で直接接続する SSH 認証情報を使用するか、選択したアカウントで sudo を設定してください。",
   "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR はクラスターを検出できませんでした。この root の SSH 認証情報は sudo を使用します。接続先の最初のノードで sudo を使用できない場合は、権限昇格を無効にした root 直接接続用の認証情報を選択してください。",
-  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR はクラスターを検出できませんでした。バックアップサーバーで Proxmox VE プラグインサービスのログを確認してください。"
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR はクラスターを検出できませんでした。バックアップサーバーで Proxmox VE プラグインサービスのログを確認してください。",
+  "Waiting for VBR to list {host} in managed servers.": "VBR の管理対象サーバー一覧に {host} が表示されるのを待っています。",
+  "VBR has not listed {host} yet. Check the registration session or refresh this view.": "VBR の一覧に {host} はまだ表示されていません。登録セッションを確認するか、この画面を更新してください。"
 }

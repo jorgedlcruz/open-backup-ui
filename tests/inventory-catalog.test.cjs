@@ -7,11 +7,62 @@ const {catalogCards,inventoryTypes,destinations}=require('../lib/inventory-catal
 const {pluginCards}=require('../lib/inventory-catalog/extension-catalog.ts')
 const {availableRegistrationKinds,registrationKinds,registrationFields,registrationPayload,validateRegistration}=require('../lib/inventory-catalog/registration.ts')
 const {managedServerTypes,pluginSetupHref}=require('../lib/inventory-catalog/platforms.ts')
+const {InventoryCatalogCache,catalogScope}=require('../lib/inventory-catalog/cache.ts')
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const configured=Object.fromEntries(inventoryTypes.map(k=>[k,false]))
 const snapshot={sourceName:'Test',objectsComplete:true,data:[],backups:{data:[]},latest:{}}
 const obj=(n,p,points,b)=>({id:id(n),name:'Shared name',platformName:p,type:'VM',backupId:id(b),restorePointsCount:points})
 const row=(type,when,jobId,result='Success')=>({id:id(jobId),type,name:'Backup '+jobId,lastRun:when,lastResult:result})
+test('an accepted or external registration updates the tile without expiring the entire inventory on each visit',async()=>{
+  let now=0,summaryReads=0,catalogBuilds=0
+  let types=['ViHost']
+  const cache=new InventoryCatalogCache(()=>now),signal=new AbortController().signal
+  const readTypes=async()=>{summaryReads++;return types}
+  const load=async observed=>({complete:true,configured:observed?.includes('ProxmoxNode')??null,build:++catalogBuilds})
+  const scope=catalogScope('source','operator','1.3-rev3')
+  const read=()=>cache.read(scope,readTypes,load,signal,false)
+  const before=await read()
+  assert.equal(before.configured,false)
+  cache.registrationAccepted(scope)
+  assert.equal(await read(),before) // VBR has accepted the write but still reports only VMware.
+  assert.equal(summaryReads,2)
+  types=['ProxmoxNode','ViHost']
+  now+=5001
+  const configured=await read()
+  assert.equal(configured.configured,true)
+  types=['ViHost','ProxmoxNode','ViHost']
+  now+=5001
+  assert.equal(await read(),configured)
+  assert.equal(await read(),configured)
+  assert.equal(summaryReads,4)
+  assert.equal(catalogBuilds,2)
+  assert.equal((await cache.read(catalogScope('source','viewer','1.3-rev3'),undefined,load,signal,false)).configured,null)
+  types=['ViHost']
+  assert.equal((await cache.read(scope,readTypes,load,signal,true)).configured,false)
+})
+
+test('a summary read started before registration cannot overwrite newer inventory',async()=>{
+  const cache=new InventoryCatalogCache(),signal=new AbortController().signal
+  let finish
+  const load=async types=>({complete:true,types})
+  const old=cache.read('source',()=>new Promise(resolve=>{finish=resolve}),load,signal,false)
+  cache.registrationAccepted('source')
+  const read=()=>cache.read('source',async()=>['ProxmoxNode'],load,signal,false)
+  const current=await read()
+  finish([])
+  assert.deepEqual((await old).types,[])
+  assert.deepEqual(current.types,['ProxmoxNode'])
+  assert.equal(await read(),current)
+})
+
+test('an unavailable summary keeps registrations unknown and an expired session still requires sign-in',async()=>{
+  const {VbrRecoveryError}=require('../lib/recovery/error.ts')
+  const cache=new InventoryCatalogCache(),signal=new AbortController().signal
+  const load=async types=>({complete:types!==null,types})
+  const read=code=>cache.read('scope',async()=>{throw new VbrRecoveryError('upstream',code)},load,signal,true)
+  assert.equal((await read(403)).types,null)
+  await assert.rejects(read(401),error=>error.status===401)
+})
 test('catalog counts unique workloads with points and associates the date and result with the same latest job',()=>{
   const input={...snapshot,data:[obj(1,'VMware',2,10),obj(1,'VMware',4,11),obj(2,'VMware',0,12),obj(3,'HyperV',null,13)],
     backups:{data:[{id:id(10),jobId:id(20)}]}}

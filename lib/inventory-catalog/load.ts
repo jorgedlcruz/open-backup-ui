@@ -1,6 +1,6 @@
 // Open Backup UI v1.5.0
 import { readCloudRuns } from './cloud-runs'
-import { pluginCards,readExtensions,readRegisteredServerTypes,type PluginAccess } from './extension-catalog'
+import { pluginCards,readExtensions,type PluginAccess } from './extension-catalog'
 import { z } from 'zod'
 import { readVbrPulseInventory } from '../overview/inventory-cache'
 import { backupSchema } from '../protected-data/model'
@@ -23,21 +23,20 @@ async function optional<T>(load:Promise<T>):Promise<T|null> {
     return null
   }
 }
-export async function loadCatalog(raw:VbrReader, sourceName:string, scope:string, revision:VbrRevision, signal:AbortSignal, refresh:boolean, web?:PluginAccess):Promise<CatalogResult> {
+export async function loadCatalog(raw:VbrReader, sourceName:string, scope:string, revision:VbrRevision, signal:AbortSignal, refresh:boolean, summary:string[]|null, web?:PluginAccess):Promise<CatalogResult> {
   const read=(path:string)=>raw(path,revision)
   const asOf=Date.now()
   const configured=async(path:string)=>{
     const page=await optional(read(path+'?skip=0&limit=1').then(value=>z.object({data:z.array(id)}).parse(value)))
     return page ? page.data.length>0 : null
   }
-  const [base,states,servers,groups,unstructured,entra,forests,extensions,summary,cloudRuns]=await Promise.all([
+  const [base,states,servers,groups,unstructured,entra,forests,extensions,cloudRuns]=await Promise.all([
     readVbrPulseInventory(raw,sourceName,scope,signal,refresh),
     optional(readOperationsCollection(read,'/api/v1/jobs/states',jobSchema,5000,undefined,true)),
     optional(readOperationsCollection(read,'/api/v1/backupInfrastructure/managedServers',id.extend({type:z.string()}),5000,undefined,true)),
     optional(readOperationsCollection(read,'/api/v1/agents/protectionGroups',id.extend({type:z.string()}))).then(r=>r?.data.some(g=>!['ManuallyAdded','Unmanaged'].includes(g.type)) || (r?.complete?false:null)),configured('/api/v1/inventory/unstructuredDataServers'),configured('/api/v1/inventory/entraId/tenants'),
     revision==='1.3-rev3' ? optional(readOperationsCollection(read,'/api/v1/inventory/activeDirectory/forests/states',forest,5000,undefined,true)) : null,
     revision==='1.3-rev3' ? readExtensions(web) : [],
-    revision==='1.3-rev3' && web ? optional(readRegisteredServerTypes(web.send)) : null,
     revision!=='1.3-rev3' ? new Map() : web ? optional(readCloudRuns(web.send,asOf)) : null,
   ])
   // Pulse's lightweight object scan omits backup metadata on a cold cache. Link backup-copy jobs by their actual backup IDs.

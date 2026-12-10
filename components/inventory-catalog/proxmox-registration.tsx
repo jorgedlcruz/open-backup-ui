@@ -13,11 +13,11 @@ import { Loading, Notice, useEvidence } from '@/components/investigation/shared'
 import builder from '@/components/job-builder/builder.module.css'
 import { InventoryWizard, InventoryStepPanel, InventoryWizardActions } from './inventory-wizard'
 import { InventoryCredentialForm } from './vmware-credential-form'
-import { normalizeProxmoxAddress, ProxmoxSourceFields, type ProxmoxConnectionFields, type ProxmoxCredentialOption } from './proxmox-registration-fields'
+import { ProxmoxSourceFields, type ProxmoxConnectionFields, type ProxmoxCredentialOption } from './proxmox-registration-fields'
+import { normalizeProxmoxAddress, proxmoxInventoryHref } from '@/lib/inventory-catalog/proxmox-enrollment'
 import styles from './registration.module.css'
 
 const endpoint = '/api/vbr/inventory-catalog/register/proxmox'
-const inventory = '/vbr/infrastructure/managed-servers?platform=proxmox'
 type Options = { sourceKey: string; sourceName: string; credentials: ProxmoxCredentialOption[] }
 type KeyReview = { reviewId: string; ssh: { trusted: boolean; fingerprint: string; keyType: string | null; keySize: number | null } }
 type ClusterNode = { name: string; host: string; trusted: boolean; thumbprint: string | null; issue?: 'unavailable' | 'experimental' }
@@ -109,7 +109,7 @@ function ClusterForm({ options }: { options: Options }) {
   const [loadingStorage, setLoadingStorage] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [session, setSession] = useState('')
+  const [session, setSession] = useState<{ id: string; inventoryHref: string } | null>(null)
   const [uncertain, setUncertain] = useState(false)
   const pending = useRef(false)
   const formId = useId()
@@ -183,7 +183,7 @@ function ClusterForm({ options }: { options: Options }) {
         const result = await request<{ sessionId: string }>({ action: 'register', sourceKey, reviewId: cluster.reviewId, storageByNode: storage,
           ...(hasNodeWarnings && warningsAccepted ? { acceptNodeWarnings: true } : {}) })
         if (!result.sessionId) throw new Error()
-        setSession(result.sessionId)
+        setSession({ id: result.sessionId, inventoryHref: proxmoxInventoryHref(values.address, cluster.nodes, sourceKey, Date.now()) })
       }
     } catch (cause) {
       const uncertainWrite = !!cluster && (!(cause instanceof ApplicationRequestError) || cause.kind === 'network' ||
@@ -209,9 +209,9 @@ function ClusterForm({ options }: { options: Options }) {
     summaryRows={summary}>
     {session ? <InventoryStepPanel title={t('Registration submitted')} icon={<CircleCheck size={19}/>}
       description={t('VBR accepted the Proxmox VE cluster registration.')}>
-      <dl className={styles.review}><div><dt>{t('Session ID')}</dt><dd>{session}</dd></div></dl>
+      <dl className={styles.review}><div><dt>{t('Session ID')}</dt><dd>{session.id}</dd></div></dl>
       <div className={builder.actions + ' ' + styles.resultActions}>
-        <Button asChild><Link href={inventory}>{t('View inventory')}<ArrowRight size={15}/></Link></Button>
+        <Button asChild><Link href={session.inventoryHref}>{t('View inventory')}<ArrowRight size={15}/></Link></Button>
         <Button asChild variant="outline"><Link href="/vbr/sessions">{t('View sessions')}</Link></Button>
       </div>
     </InventoryStepPanel> : <div className={styles.blocks}>

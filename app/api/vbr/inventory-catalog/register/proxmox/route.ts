@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { proxmoxRequest, runProxmoxRegistration } from '@/lib/inventory-catalog/proxmox-registration'
+import { catalogScope, inventoryCatalogCache } from '@/lib/inventory-catalog/cache'
 import { vmwareCredentialLabel } from '@/lib/inventory-catalog/registration'
 import { readOperationsCollection } from '@/lib/operations/load'
 import { VbrRecoveryError } from '@/lib/recovery/error'
@@ -35,6 +36,7 @@ async function handle(req:NextRequest,input?:z.infer<typeof proxmoxRequest>) {
       }
       const body=input ? await runProxmoxRegistration(input,ctx.cacheKey,service,async id=>(await credentials()).find(option=>option.id===id)) :
         {sourceKey:ctx.sourceKey,sourceName,credentials:await credentials()}
+      if (input?.action==='register') inventoryCatalogCache.registrationAccepted(catalogScope(ctx.cacheKey,ctx.explorerPrincipalKey,revision))
       return {body,status:input?.action==='register'?202:200}
     } catch (error) {
       if (!(error instanceof VbrRecoveryError)) throw error

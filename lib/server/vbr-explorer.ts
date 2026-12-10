@@ -24,6 +24,9 @@ function jsonRequest(url:URL,method:string,headers:Record<string,string>,body:st
   })
 }
 type Source = Pick<VBRSource,'id'|'platform'|'protocol'|'host'|'username'|'password'|'authMethod'>
+export function supportsExplorer(source:Source|null|undefined): source is Source & {password:string} {
+  return !!source && source.platform==='vbr' && source.protocol==='https' && source.authMethod!=='application' && !!source.username && !!source.password
+}
 export function explorerPrincipal(source:Source) {
   return createHash('sha256').update(JSON.stringify([source.id,source.host,source.username.toLowerCase()])).digest('hex')
 }
@@ -34,7 +37,7 @@ function webOrigin(source:Source) {
   return url
 }
 export function explorerConnection(source: Source | undefined, signal:AbortSignal) {
-  if (!source || source.authMethod === 'application' || source.platform !== 'vbr' || source.protocol !== 'https' || !source.username || !source.password) {
+  if (!supportsExplorer(source)) {
     throw new VbrRecoveryError('Application recovery requires an HTTPS VBR source with saved credentials for the connected account.',403)
   }
   const origin = webOrigin(source), principalKey = explorerPrincipal(source)

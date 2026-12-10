@@ -6261,5 +6261,7 @@
   "This saved root account uses sudo. The entry node must have sudo installed. You can also add credentials for a direct root connection.": "这个已保存的 root 账户使用 sudo。入口节点必须安装 sudo。您也可以添加凭据，以 root 身份直接连接。",
   "The Proxmox node reported that sudo is unavailable. Use a direct root SSH credential or configure sudo for the selected account.": "Proxmox 节点报告 sudo 不可用。请使用以 root 身份直接连接的 SSH 凭据，或为所选账户配置 sudo。",
   "VBR could not discover the cluster. This root SSH credential uses sudo. If sudo is unavailable on the entry node, select a direct root credential with elevation disabled.": "VBR 无法发现集群。这组 root SSH 凭据使用 sudo。如果入口节点上无法使用 sudo，请选择已关闭提权的 root 直连凭据。",
-  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR 无法发现集群。请检查备份服务器上的 Proxmox VE 插件服务日志。"
+  "VBR could not discover the cluster. Check the Proxmox VE plug-in service log on the backup server.": "VBR 无法发现集群。请检查备份服务器上的 Proxmox VE 插件服务日志。",
+  "Waiting for VBR to list {host} in managed servers.": "正在等待 VBR 在受管服务器列表中显示 {host}。",
+  "VBR has not listed {host} yet. Check the registration session or refresh this view.": "VBR 尚未列出 {host}。请检查注册会话或刷新此视图。"
 }

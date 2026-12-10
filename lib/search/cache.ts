@@ -9,6 +9,10 @@ export class SearchCache<T extends { complete: boolean } = SearchIndex> {
   constructor(private clock = Date.now, private limit = 8, private ttl: number | (() => number) = 5 * 60 * 1000,
     private cacheable: (value: T) => boolean = () => true) {}
 
+  invalidate(key: string) {
+    this.entries.delete(key)
+  }
+
   peek(key: string): T | undefined {
     const entry = this.entries.get(key)
     if (!entry?.value) return

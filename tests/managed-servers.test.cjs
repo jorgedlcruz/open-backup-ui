@@ -6,6 +6,7 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
 const { test } = require('node:test'), assert = require('node:assert/strict');
 const { buildServers, hostUpdate, serverIssues, needsServerAttention, matchesServer, serverPage, serverSchema, repositoryRolesSchema, componentPorts, defaultServerFilters: defaults } = require('../lib/managed-servers/model.ts');
 const { loadServerInventory } = require('../lib/managed-servers/load.ts');
+const {proxmoxInventoryHref, readProxmoxEnrollment, waitingForProxmoxEnrollment, enrollmentWindow} = require('../lib/inventory-catalog/proxmox-enrollment.ts');
 const { TopologyRequestError } = require('../lib/topology/load.ts');
 const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const host = uid(1), proxy = uid(2), repo = uid(3);
@@ -14,6 +15,40 @@ const server = (id = host, extra = {}) => ({ id, name: 'host.example', type: 'Wi
 const inventory = extra => ({ sourceName: 'Source', fetchedAt: '2026-10-20T12:00:00Z', apiRevision: '1.3-rev2', warnings: [],
   servers: evidence([server()]), proxies: evidence([]), proxyStates: evidence([]), repositories: evidence([]), repositoryStates: evidence([]), mounts: evidence([]), ...extra });
 const row = extra => buildServers(inventory(extra))[0];
+
+test('an accepted Proxmox entry node waits for its own managed-server row in its original source', () => {
+  const now = 1_800_000_000_000;
+  const nodes = [{host:'192.0.2.14',name:'pve-east'}, {host:'192.0.2.15',name:'pve-west'}];
+  const url = new URL(proxmoxInventoryHref('https://192.0.2.14:8006/', nodes, 'source-a', now), 'https://example.test');
+  const expected = readProxmoxEnrollment(url.searchParams, now + 1000);
+  assert.deepEqual(expected, {host:'192.0.2.14',aliases:['pve-east'],source:'source-a',submitted:now});
+  const result = (type, name) => ({type, name});
+  const check = (records, sourceKey = 'source-a') => waitingForProxmoxEnrollment(expected, {sourceKey, servers:evidence(records)});
+  assert.equal(check([result('LinuxHost','192.0.2.14'), result('ProxmoxNode','pve-west')]), true);
+  assert.equal(check([result('ProxmoxNode','PVE-EAST.EXAMPLE.TEST.')]), false);
+  assert.equal(check([result('ProxmoxCluster','192.0.2.14')]), false);
+  assert.equal(check([], 'source-b'), false);
+  assert.equal(waitingForProxmoxEnrollment(expected, {servers:evidence([])}), false);
+  assert.equal(waitingForProxmoxEnrollment(expected, {sourceKey:'source-a',servers:evidence([],{available:false})}), false);
+  assert.equal(readProxmoxEnrollment(url.searchParams, now + enrollmentWindow), null);
+  assert.equal(readProxmoxEnrollment(url.searchParams, now - 1), null);
+  assert.equal(readProxmoxEnrollment(new URLSearchParams('platform=proxmox'), now), null);
+});
+
+test('Proxmox enrollment does not accept unrelated or ambiguous DNS matches', () => {
+  const now = Date.now();
+  const params = (entry, nodes) => new URL(proxmoxInventoryHref(entry, nodes, 'source-a', now), 'https://example.test').searchParams;
+  const unmatched = params('cluster.example.test', [{name:'pve-a',host:'192.0.2.1'}, {name:'pve-b',host:'192.0.2.2'}]);
+  assert.deepEqual(unmatched.getAll('alias'), []);
+  const expected = readProxmoxEnrollment(params('PVE-A.EAST.TEST.', [{name:'pve-a',host:'192.0.2.1'}]), now);
+  const check = (entry, names) => waitingForProxmoxEnrollment(entry, {sourceKey:'source-a',servers:evidence(names.map(name => ({type:'ProxmoxNode',name})))});
+  assert.equal(check(expected, ['pve-a.west.test']), true);
+  assert.equal(check(expected, ['pve-a']), false);
+  assert.equal(check(expected, ['192.0.2.1']), false);
+  const short = readProxmoxEnrollment(params('pve-a', []), now);
+  assert.equal(check(short, ['pve-a.east.test','pve-a.west.test']), true);
+  assert.equal(check(short, ['pve-a.east.test']), false);
+});
 
 test('host availability and update NotAvailable have separate meanings', () => {
   const r = row();
