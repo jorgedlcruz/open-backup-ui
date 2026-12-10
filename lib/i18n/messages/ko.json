@@ -1,4 +1,6 @@
 {
+  "Days with sessions": "세션이 있는 일수",
+  "Days with restore points": "복원 지점이 있는 일수",
   "No sessions or only Unknown/Other": "세션이 없거나 ‘알 수 없음’ 또는 ‘기타’만 있음",
   "Sample data": "예시 데이터",
   "Session outcomes": "세션 결과",

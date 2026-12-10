@@ -1,4 +1,6 @@
 {
+  "Days with sessions": "有会话的天数",
+  "Days with restore points": "有还原点的天数",
   "No sessions or only Unknown/Other": "无会话，或只有“未知”或“其他”",
   "Sample data": "示例数据",
   "Session outcomes": "会话结果",

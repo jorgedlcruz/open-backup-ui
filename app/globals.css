@@ -15,6 +15,7 @@ body {
 }
 
 .app-content { display: flex; flex-direction: column; flex: 1; min-width: 0; width: 100%; }
+.app-content:has(> [data-inspection-report]) { background: var(--background); }
 [data-theme-content-layout="centered"] .app-content { max-width: 1440px; margin-inline: auto; }
 
 

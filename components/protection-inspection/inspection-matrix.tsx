@@ -1,7 +1,7 @@
 'use client'
 // Open Backup UI v1.5.0
 
-import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { ArrowUpRight, Box, CalendarDays, Check, Circle, Clock3, ChevronRight, Database, Folder, Layers3, Monitor, Network, Server, Shield, TriangleAlert, X } from 'lucide-react'
@@ -118,7 +118,7 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
     case 'ArrowUp': row--; break
     case 'ArrowDown': row++; break
     case 'Home': col = 0; break
-    case 'End': col = table.tBodies[0].rows[row].cells.length - 2; break
+    case 'End': col = table.tBodies[0].rows[row].querySelectorAll('button[data-col]').length - 1; break
     default: return
   }
   event.preventDefault()
@@ -131,13 +131,14 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
 
 type GridProps = {
   page: InspectionPage
+  summary?: ReactNode
   inspect: (selection: Selection, button: HTMLButtonElement) => void
   preview: (selection: Selection, button: HTMLButtonElement) => void
   dismiss: () => void
   hintId: string
   selected: Selection | null
 }
-const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId, selected }: GridProps) {
+const Grid = memo(function Grid({ page, summary, inspect, preview, dismiss, hintId, selected }: GridProps) {
   const { t, formatDate, formatNumber } = useI18n()
   const scroller = useRef<HTMLDivElement>(null)
   const dates = useMemo(() => page.dates.map(date => ({
@@ -178,11 +179,12 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId, selec
       group.push(event)
       byDay.set(date, group)
     }
-    return { row, cells: dates.map(({ date }): Selection => {
+    const cells = dates.map(({ date }): Selection => {
       const events = byDay.get(date) ?? []
       const complete = inspectionDayComplete(row, date)
       return { row, date, events, complete, state: inspectionCell(events, complete).state, unassigned: unresolvedByCell.get(row.id + '/' + date) }
-    }) }
+    })
+    return { row, cells, observedDays: cells.filter(cell => cell.events.length > 0).length, partial: cells.some(cell => !cell.complete) }
   }), [page.rows, dates, unresolvedByCell])
   const legend = useMemo(() => {
     const present = new Set(rows.flatMap(({ cells }) => cells.map(cell => cell.state)))
@@ -190,44 +192,63 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId, selec
     return ordered.filter(state => present.has(state))
   }, [page.mode, rows])
   const today = new Date().toISOString().slice(0, 10)
+  const totalLabel = t(page.mode === 'points' ? 'Days with restore points' : 'Days with sessions')
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
+    const element = scroller.current
+    if (!element) return
+    const measure = () => {
+      const needsScroll = element.scrollWidth > element.clientWidth + 1
+      const wasScrollable = element.dataset.scrollable === 'true'
+      element.dataset.scrollable = String(needsScroll)
+      if (needsScroll && !wasScrollable) element.scrollLeft = element.scrollWidth
+    }
+    delete element.dataset.scrollable
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [dates])
-  return <><div className={styles.legend}>{legend.map(state => <span key={state}>
-    <i className={styles.stateMark} data-state={state} aria-hidden><StateMark state={state} /></i>{t(stateName(state, page.mode))}</span>)}</div>
+  return <><div className={styles.reportInfo}>{summary}<div className={styles.legend}>{legend.map(state => <span key={state}>
+    <i className={styles.stateMark} data-state={state} aria-hidden><StateMark state={state} /></i>{t(stateName(state, page.mode))}</span>)}</div></div>
     <div className={styles.scroller} ref={scroller} onScroll={dismiss}>
-    <table className={styles.matrix} aria-label={page.mode === 'jobs' ? t('Job sessions') : page.mode === 'points' ? t('Restore points') : t('Workload sessions')}
+    <table className={styles.matrix} data-short={dates.length <= 7} aria-label={page.mode === 'jobs' ? t('Job sessions') : page.mode === 'points' ? t('Restore points') : t('Workload sessions')}
       style={{ '--day-count': dates.length } as CSSProperties}>
-      <colgroup><col className={styles.nameColumn} /><col span={dates.length} className={styles.dayColumn} /></colgroup>
+      <colgroup><col className={styles.nameColumn} /><col span={dates.length} className={styles.dayColumn} /><col className={styles.totalColumn} /></colgroup>
       <thead><tr><th rowSpan={2} scope="col" className={styles.identity}>{page.mode === 'jobs' ? t('Job name') : t('Workload name')}</th>
-        {months.map(month => <th key={month.key} colSpan={month.span} scope="colgroup" className={styles.month} title={month.title}><span>{month.title}</span></th>)}</tr>
+        {months.map(month => <th key={month.key} colSpan={month.span} scope="colgroup" className={styles.month} title={month.title}><span>{month.title}</span></th>)}
+        <th rowSpan={2} scope="col" className={styles.dayTotal}>{totalLabel}</th></tr>
         <tr>{dates.map(item => <th key={item.date} title={item.title} scope="col" aria-label={item.title} aria-current={item.date === today ? 'date' : undefined}
           data-week={item.weekdayIndex === 1} data-weekend={item.weekdayIndex === 0 || item.weekdayIndex === 6}>
           <small>{item.weekday}</small>{item.day}
         </th>)}</tr></thead>
-      <tbody>{rows.map(({ row, cells }, ri) => {
+      <tbody>{rows.map(({ row, cells, observedDays, partial }, ri) => {
         const Icon = page.mode === 'jobs' ? Layers3 : workloadIcons.get(row.type) ?? Monitor
+        const unknownTotal = !observedDays && partial
+        const totalTitle = [totalLabel, unknownTotal ? t('Unknown') : formatNumber(observedDays), partial && t('Some records may be missing.')].filter(Boolean).join(' · ')
         return <tr key={row.id}><th scope="row" className={styles.identity}>
-        <div className={styles.name}><span className={styles.rowIcon}><Icon size={15} aria-hidden /></span>
-          <div>{row.href ? <Link href={row.href} title={row.name}>{row.name}</Link> : <strong title={row.name}>{row.name}</strong>}
-            <small title={[inspectionTypeLabel(t, row.type), row.objectRef].filter(Boolean).join(' · ')}>{inspectionTypeLabel(t, row.type)}{row.objectRef && <> · {row.objectRef}</>}</small></div></div></th>
+        <div className={styles.name}><div>{row.href ? <Link href={row.href} title={row.name}>{row.name}</Link> : <strong title={row.name}>{row.name}</strong>}
+            <small title={[inspectionTypeLabel(t, row.type), row.objectRef].filter(Boolean).join(' · ')}><Icon size={12} aria-hidden />{inspectionTypeLabel(t, row.type)}{row.objectRef && <> · {row.objectRef}</>}</small></div></div></th>
         {cells.map((cell, ci) => {
           const count = cell.events.length
           const label = [row.name, row.objectRef, dates[ci].title, count ? countText(page.mode, count, t) : '', t(stateName(cell.state, page.mode)), cell.unassigned && t('Unconfirmed workload matches')].filter(Boolean).join(' · ')
           return <td key={cell.date} data-week={dates[ci].weekdayIndex === 1}><button
-            className={`${styles.tile} ${styles.stateMark}`} type="button" data-state={cell.state} data-row={ri} data-col={ci}
+            className={styles.tile} type="button" data-state={cell.state} data-row={ri} data-col={ci}
             tabIndex={ci === dates.length - 1 ? 0 : -1} aria-label={label} aria-describedby={hintId} aria-haspopup="dialog"
             aria-expanded={selected?.row.id === row.id && selected.date === cell.date}
             onKeyDown={moveFocus} onFocus={e => preview(cell, e.currentTarget)} onBlur={dismiss}
             onPointerEnter={e => { if (e.pointerType !== 'touch') preview(cell, e.currentTarget) }} onPointerLeave={dismiss}
             onClick={e => inspect(cell, e.currentTarget)}>
-            <StateMark state={cell.state} />{count > 1 && <b>{count > 99 ? '99+' : formatNumber(count)}</b>}
+            <span className={styles.signal+' '+styles.stateMark} data-state={cell.state} aria-hidden>
+              <StateMark state={cell.state} />{count > 1 && <b>{count > 99 ? '99+' : formatNumber(count)}</b>}
+            </span>
           </button></td>
-        })}</tr>})}</tbody>
+        })}<td className={styles.dayTotal} title={totalTitle}>
+          <span aria-hidden>{unknownTotal ? '—' : formatNumber(observedDays)}</span><span className="sr-only">{totalTitle}</span>
+        </td></tr>})}</tbody>
     </table></div></>
 })
 
-export function InspectionMatrix({ page }: { page: InspectionPage }) {
+export function InspectionMatrix({ page, summary }: { page: InspectionPage; summary?: ReactNode }) {
   const { t, formatDate, formatNumber } = useI18n()
   const hintId = useId()
   const trigger = useRef<HTMLButtonElement | null>(null)
@@ -268,7 +289,7 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
     return count ? [`${t(stateNames[status])} ${formatNumber(count)}`] : []
   })
   return <><p className="sr-only" id={hintId}>{t('Use the arrow keys to move between days and rows. Press Enter for details.')}</p>
-    <Grid page={page} hintId={hintId} selected={open ? selected : null} {...handlers} />
+    <Grid page={page} summary={summary} hintId={hintId} selected={open ? selected : null} {...handlers} />
     {hovered && cell && !open && createPortal(<div className={styles.tooltip} aria-hidden style={{
       left: hovered.x, top: hovered.y, transform: hovered.above ? 'translateY(-100%)' : undefined
     }}><strong>{cell.row.name}</strong><small>{formatDate(cell.date, fullDate)} UTC · {cell.events.length ? countText(page.mode, cell.events.length, t) : t(stateName(cell.state, page.mode))}</small>

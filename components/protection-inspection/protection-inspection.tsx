@@ -2,13 +2,11 @@
 // Open Backup UI v1.5.0
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { LensSwitcher } from '@/components/lens/lens-switcher'
 import { inspectionLensPreview } from '@/lib/lens/previews'
-import { FilterFacet } from '@/components/operations/filter-facet'
-import { FilterFields } from '@/components/operations/filter-fields'
-import { FilterWorkspace } from '@/components/operations/filter-workspace'
+import { InspectionFilter } from './inspection-filter'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { DataLoading } from '@/components/ui/data-loading'
@@ -186,74 +184,84 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   }), [locale])
   const title = jobs ? t('Job Inspection') : t('Protection Inspection')
   const section = jobs ? t('Job sessions') : mode === 'points' ? t('Restore points') : t('Workload sessions')
-  return <main className={ops.console}>
-    <header className={ops.header}><div><h1>{title}</h1><p>{jobs
-      ? t('Inspect daily runs and open the exact job session.')
-      : t('Inspect retained restore points and individual workload sessions by day.')}</p></div>
-      <div className={ops.headerActions}><div className={ops.headerControls}>
+  const summary = page && <div className={styles.summary}>
+    <h2>{jobs ? t('Jobs') : t('Workloads')} <strong>{formatNumber(page.total)}</strong></h2>
+    {page.dates.length > 0 && <span>{rangeFormatter.formatRange(new Date(page.dates[0]), new Date(page.dates[page.dates.length - 1]))} · UTC</span>}
+  </div>
+  return <main className={`${ops.console} ${styles.reportPage}`} data-inspection-report>
+    <header className={styles.reportHeader}>
+      <div><h1>{title}</h1>
+        {page && <small className={ops.source} title={page.evidenceFrom && page.evidenceFrom !== page.asOf
+          ? t('Oldest source observation {date}', { date: formatDate(page.evidenceFrom, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC' }) : undefined}>
+          {t('Updated {date}', { date: formatDate(page.asOf, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) })} UTC
+        </small>}
+      </div>
+      <div className={styles.pageActions}>
         <LensSwitcher view={view} snapshot={null} inspection={inspection} loading={!page && !error} stale={!!error} />
         <Button variant="outline" size="sm" disabled={!page && !error} onClick={() => {
           forceRequest.current = request
           setRevision(value => value + 1)
         }}><RefreshCw size={14} className={!page && !error ? 'animate-spin' : ''} />{t('Refresh')}</Button>
-      </div>{page && <small className={ops.source} title={page.evidenceFrom && page.evidenceFrom !== page.asOf
-        ? t('Oldest source observation {date}', { date: formatDate(page.evidenceFrom, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC' }) : undefined}>
-        {t('Updated {date}', { date: formatDate(page.asOf, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) })} UTC</small>}</div>
-    </header>
-    <section className={styles.card} aria-label={section} aria-busy={!page && !error}>
-      <div className={styles.cardHead}>
-        <div><h2>{jobs ? t('Jobs') : t('Workloads')}{page && <span className={styles.resultCount}>{formatNumber(page.total)}</span>}</h2>
-          {page && page.dates.length > 0 && <small>{rangeFormatter.formatRange(new Date(page.dates[0]), new Date(page.dates[page.dates.length - 1]))} · UTC</small>}
-        </div>
-        <div className={styles.toolbar}>
-          {!jobs && <div className={styles.switch} role="group" aria-label={t('Evidence type')}>
-            <button type="button" aria-pressed={mode === 'points'} onClick={() => change({ mode: null })}>{t('Restore points')}</button>
-            <button type="button" aria-pressed={mode === 'tasks'} onClick={() => change({ mode: 'tasks' })}>{t('Workload sessions')}</button>
-          </div>}
-          <label className={styles.field}>
-            <CalendarDays size={15} aria-hidden /><span className="sr-only">{t('Time window')}</span>
-            <select value={days} onChange={e => change({ days: e.target.value })}>
-              {inspectionWindows.map(value => <option key={value} value={value}>{t('{count} days', { count: value })}</option>)}
-            </select>
-          </label>
-          <DropdownMenu><DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" disabled={!page || !page.total || exporting || editing}><Download size={14} />{exporting ? t('Exporting…') : t('Export')}<ChevronDown size={13} /></Button>
-      </DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => void exportRows('csv')}>{t('Export CSV')}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void exportRows('json')}>{t('Export JSON')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-        </div>
+        <DropdownMenu><DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm" disabled={!page || !page.total || exporting || editing}>
+            <Download size={14} />{exporting ? t('Exporting…') : t('Export')}
+          </Button>
+        </DropdownMenuTrigger><DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => void exportRows('csv')}>{t('Export CSV')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void exportRows('json')}>{t('Export JSON')}</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu>
       </div>
-      <FilterWorkspace label="Grid filters" activeCount={activeCount}
-        search={<label className={ops.search}><Search size={15} aria-hidden />
-          <input type="search" style={{ flex: 1 }} aria-label={nameLabel} value={draft} placeholder={nameLabel} onChange={e => searchFor(e.target.value)} maxLength={160} />
-        </label>}
-        onClear={() => change({ q: null, job: null, type: null, status: null, hide: null })}
-        filters={<FilterFields>
-          {sessionMode && <>
-            <FilterFacet title="Session outcomes" selected={selectedStatuses} onChange={status => change({ status })} defaultOpen options={[
-              { value: 'failed', label: t('Failed') }, { value: 'warning', label: t('Warning') },
-              { value: 'success', label: t('Succeeded') }, { value: 'running', label: t('Running') },
-              { value: 'other', label: t('Other') },
-            ]} />
-            <FilterFacet title="Hide rows" selected={excludedRows} onChange={hide => change({ hide })} defaultOpen options={[
-              { value: 'empty', label: t('No sessions or only Unknown/Other') }, { value: 'successOnly', label: t('Successful sessions only') },
-            ]} />
-          </>}
-          <FilterFacet title="Job" options={jobOptions} selected={selectedJobs} onChange={job => change({ job })} defaultOpen singleLine />
-          <FilterFacet title={jobs ? 'Job type' : 'Object type'} options={typeOptions} selected={selectedTypes} onChange={type => change({ type })} defaultOpen />
-        </FilterFields>}>
-        {exportError && <p role="alert" className={styles.error}>{t(exportError)}</p>}
-        {error ? <p role="alert" className={styles.error}>{t(error)}</p> : !page ? <div className={styles.loading}><DataLoading compact /></div>
-          : page.rows.length ? <InspectionMatrix key={key} page={page} /> : <p className={styles.empty}>
-            {page.inventoryComplete ? t('No matching records') : t('No matching records in the available data.')}
-          </p>}
-        <div className={styles.footer}><span aria-live="polite">{page && (page.total ? t('{start}–{end} of {count}', {
+    </header>
+    <div className={styles.reportToolbar} role="group" aria-label={t('Grid filters')}>
+      {!jobs && <label className={styles.inlineSelect}>
+        <span aria-hidden>{t('View')}</span>
+        <select aria-label={t('Evidence type')} value={mode} onChange={e => change({ mode: e.target.value === 'points' ? null : 'tasks' })}>
+          <option value="points">{t('Restore points')}</option><option value="tasks">{t('Workload sessions')}</option>
+        </select>
+        <ChevronDown size={13} aria-hidden />
+      </label>}
+      <InspectionFilter title={t('Job')} options={jobOptions} selected={selectedJobs} onChange={job => change({ job })} searchable />
+      <InspectionFilter title={jobs ? t('Job type') : t('Object type')} options={typeOptions}
+        selected={selectedTypes} onChange={type => change({ type })} searchable />
+      <label className={styles.inlineSelect}>
+        <span>{t('Time window')}</span>
+        <select value={days} onChange={e => change({ days: e.target.value })}>
+          {inspectionWindows.map(value => <option key={value} value={value}>{t('{count} days', { count: value })}</option>)}
+        </select><ChevronDown size={13} aria-hidden />
+      </label>
+      {sessionMode && <>
+        <InspectionFilter title={t('Session outcomes')} selected={selectedStatuses} onChange={status => change({ status })} options={[
+          { value: 'failed', label: t('Failed') }, { value: 'warning', label: t('Warning') },
+          { value: 'success', label: t('Succeeded') }, { value: 'running', label: t('Running') },
+          { value: 'other', label: t('Other') },
+        ]} />
+        <InspectionFilter title={t('Hide rows')} selected={excludedRows} onChange={hide => change({ hide })} emptyLabel={t('None')} options={[
+          { value: 'empty', label: t('No sessions or only Unknown/Other') }, { value: 'successOnly', label: t('Successful sessions only') },
+        ]} />
+      </>}
+      <label className={styles.reportSearch}><Search size={15} aria-hidden />
+        <input type="search" aria-label={nameLabel} value={draft} placeholder={jobs ? t('Search jobs') : t('Search workloads')}
+          onChange={e => searchFor(e.target.value)} maxLength={160} />
+      </label>
+      {activeCount > 0 && <button className={styles.clear} type="button"
+        onClick={() => change({ q: null, job: null, type: null, status: null, hide: null })}>{t('Clear all')}</button>}
+    </div>
+    <section className={styles.report} aria-label={section} aria-busy={!page && !error}>
+      {exportError && <p role="alert" className={styles.error}>{t(exportError)}</p>}
+      {error ? <p role="alert" className={styles.error}>{t(error)}</p> : !page ? <div className={styles.loading}><DataLoading compact /></div>
+        : page.rows.length ? <InspectionMatrix key={key} page={page} summary={summary} /> : <>{summary}<p className={styles.empty}>
+          {page.inventoryComplete ? t('No matching records') : t('No matching records in the available data.')}
+        </p></>}
+      {page && page.total > 25 && <div className={styles.footer}>
+        <span aria-live="polite">{t('{start}–{end} of {count}', {
           start: formatNumber(page.offset + 1), end: formatNumber(page.offset + page.rows.length), count: formatNumber(page.total)
-        }) : formatNumber(0))}</span>
-          <label>{t('Rows per page')}<select value={limit} onChange={e => change({ rows: e.target.value })}><option>25</option><option>50</option></select></label>
-          <Button size="icon" variant="outline" aria-label={t('Previous page')} disabled={editing || !page || !offset} onClick={() => updateQuery({ offset: String(Math.max(0, offset - limit)) })}><ChevronLeft size={16} /></Button>
-          <Button size="icon" variant="outline" aria-label={t('Next page')} disabled={editing || page?.nextOffset == null} onClick={() => updateQuery({ offset: String(page?.nextOffset) })}><ChevronRight size={16} /></Button>
-        </div>
-      </FilterWorkspace>
+        })}</span>
+        <label>{t('Rows per page')}<select value={limit} onChange={e => change({ rows: e.target.value })}><option>25</option><option>50</option></select></label>
+        {page.total > limit && <>
+          <Button size="icon" variant="outline" aria-label={t('Previous page')} disabled={editing || !offset} onClick={() => updateQuery({ offset: String(Math.max(0, offset - limit)) })}><ChevronLeft size={16} /></Button>
+          <Button size="icon" variant="outline" aria-label={t('Next page')} disabled={editing || page.nextOffset == null} onClick={() => updateQuery({ offset: String(page.nextOffset) })}><ChevronRight size={16} /></Button>
+        </>}
+      </div>}
     </section>
   </main>
 }

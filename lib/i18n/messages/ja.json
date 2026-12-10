@@ -1,4 +1,6 @@
 {
+  "Days with sessions": "セッションがあった日数",
+  "Days with restore points": "復元ポイントがある日数",
   "No sessions or only Unknown/Other": "セッションなし、または「不明」「その他」のみ",
   "Sample data": "サンプルデータ",
   "Session outcomes": "セッションの結果",
