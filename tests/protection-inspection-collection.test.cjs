@@ -6,7 +6,7 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText, file)
 const { collectInspection } = require('../lib/protection-inspection/collect.ts')
-const { selectInspection } = require('../lib/protection-inspection/model.ts')
+const { inspectionDayComplete, selectInspection } = require('../lib/protection-inspection/model.ts')
 const { readInspection } = require('../lib/protection-inspection/cache.ts')
 const { parseInspectionQuery } = require('../lib/protection-inspection/query.ts')
 const { TopologyRequestError } = require('../lib/topology/load.ts')
@@ -189,6 +189,51 @@ test('ambiguous names stay unknown; explicit restore-point membership resolves a
   assert.equal(inventoryComplete, false)
   assert.deepEqual(rows.map(r => r.events.map(e => e.taskId)), [[id(27)],[]])
   assert.ok(rows.every(row => !row.complete))
+})
+test('expired points do not hide real tasks when job and name identify one native VM', async () => {
+  const member = { ...obj, name:'web', objectId:'vm-123' }
+  const oldSnapshot = { ...member, id:id(15), objectId:'165', backupId:id(40) }
+  const otherJobMember = { ...member, id:id(16), objectId:'vm-998', backupId:id(41) }
+  const inventoryOnly = { ...oldSnapshot, id:id(17), name:'inventory-only' }
+  const missingParent = { ...member, id:id(18), name:'missing-parent', backupId:id(45) }
+  const objects = [member, oldSnapshot, otherJobMember, inventoryOnly, missingParent]
+  const { read } = source({
+    '/api/v1/backupObjects':objects, '/api/v1/backups':[
+      {id:obj.backupId,jobId:id(1)}, {id:id(40),jobType:'StorageSnapshot'}, {id:id(41),jobId:id(42)},
+    ],
+    '/api/v1/taskSessions':[{...task,name:'web'}, {...task,id:id(77),name:'a deleted VM'},
+      {...task,id:id(78),backupObjectId:id(99),name:'not in inventory',creationTime:'2026-02-28T05:00:00Z'}],
+    ...Object.fromEntries(objects.map(o=>['/api/v1/backupObjects/'+o.id+'/restorePoints',[]])),
+  })
+  const snapshot = await collectInspection(read,'tasks',30,options('duplicate-scoped-job'))
+  const [matched,storage,other,unrelated,orphaned] = snapshot.rows
+  assert.deepEqual(matched.events.map(e=>[e.id,e.status,e.sessionId]), [[task.id,'failed',run.id]])
+  assert.equal(matched.objectRef,'vm-123')
+  assert.equal(storage.objectRef,'165')
+  assert.deepEqual([storage,other,unrelated].map(row=>[row.events.length,row.complete]), [[0,true],[0,true],[0,true]])
+  assert.equal(unrelated.objectRef,undefined)
+  assert.deepEqual(orphaned.incompleteDates,['2026-03-01'])
+  assert.equal(inspectionDayComplete(matched,'2026-02-28'),true)
+  assert.equal(inspectionDayComplete(matched,'2026-03-01'),false)
+})
+test('two same-name members of one job keep a native task unassigned and scope uncertainty to its UTC date', async () => {
+  const sibling = { ...obj, id:id(10), objectId:'vm-456' }
+  const { read } = source({
+    '/api/v1/backupObjects':[{...obj,objectId:'207'},sibling],
+    ['/api/v1/backupObjects/' + obj.id + '/restorePoints']:[],
+    ['/api/v1/backupObjects/' + sibling.id + '/restorePoints']:[],
+    '/api/v1/taskSessions':[{ ...task, result:{result:'Success'} }],
+  })
+  const snapshot = await collectInspection(read,'tasks',30,options('ambiguous-task-detail'))
+  assert.deepEqual(snapshot.rows.map(r=>r.events),[[],[]])
+  assert.deepEqual(snapshot.rows.map(r=>r.incompleteDates),[['2026-03-01'],['2026-03-01']])
+  assert.deepEqual(snapshot.rows.map(r=>r.objectRef),['207','vm-456'])
+  const [unassigned] = snapshot.unassignedTasks
+  assert.equal(snapshot.unassignedTasks.length,1)
+  assert.deepEqual(unassigned.candidateIds,[obj.id,sibling.id].sort())
+  assert.equal(unassigned.event.status,'success')
+  assert.equal(unassigned.event.href,'/vbr/sessions/'+run.id+'?task='+task.id)
+  assert.equal(unassigned.event.jobId,run.jobId)
 })
 test('job history includes jobs without runs and excluded infrastructure sessions never appear',async()=>{
   const {read,calls} = source({

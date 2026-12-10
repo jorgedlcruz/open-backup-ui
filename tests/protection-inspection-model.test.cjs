@@ -6,7 +6,7 @@ const ts = require('typescript')
 require.extensions['.ts'] = (mod, name) => mod._compile(ts.transpileModule(fs.readFileSync(name, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText, name)
-const { inspectionDates, selectInspection, inspectionCell } = require('../lib/protection-inspection/model.ts')
+const { inspectionDates, selectInspection, inspectionCell, inspectionDayComplete, markInspectionDayIncomplete } = require('../lib/protection-inspection/model.ts')
 const { inspectionJobOptions } = require('../lib/protection-inspection/labels.ts')
 const { collectInspectionPages, inspectionReport, inspectionCsv } = require('../lib/protection-inspection/export.ts')
 
@@ -91,9 +91,31 @@ test('mixed outcomes retain all records and surface the most severe result; unkn
   assert.deepEqual(inspectionCell([], false), {count:0, state:'unknown'})
 })
 
+test('a dated gap affects only its UTC day across filtering, exports and MCP evidence', () => {
+  const { inspectionMcpEvidence, inspectionMcpSummary } = require('../lib/protection-inspection/mcp.ts')
+  const row = { ...snapshot.rows[0], events: [] }
+  markInspectionDayIncomplete(row, '2026-01-01T23:55:00Z')
+  markInspectionDayIncomplete(row, '2026-01-01T23:59:00Z')
+  const data = { ...snapshot, mode: 'tasks', rows: [row] }
+  const page = selectInspection(data, {})
+  assert.deepEqual(inspectionMcpSummary(page).rows[0].incompleteDates, ['2026-01-01'])
+  const cells = inspectionReport(page, {}, page.rows).rows[0].cells
+  assert.deepEqual(cells.slice(-2).map(cell => [cell.state, cell.complete]), [['unknown', false], ['empty', true]])
+  for (const [date, expected] of [['2026-01-01','unknown'], ['2026-01-02','empty']]) {
+    const dayPage = selectInspection(data, { evidenceDay: date, rowId: row.id })
+    assert.equal(inspectionMcpEvidence(dayPage, 0, 10).state, expected)
+    assert.equal(dayPage.rows[0].complete, expected === 'empty')
+  }
+  assert.deepEqual(row.incompleteDates, ['2026-01-01'])
+  markInspectionDayIncomplete(row)
+  markInspectionDayIncomplete(row, '2026-01-02')
+  assert.equal(inspectionDayComplete(row, '2025-12-31'), false)
+  assert.equal(row.incompleteDates, undefined)
+})
+
 test('exports gather every matching page from the same observation, including earlier pages', async () => {
   const pageAt = offset => selectInspection(snapshot, {}, offset, 1)
-  const rows = await collectInspectionPages(pageAt(1), async offset => pageAt(offset))
+  const {rows} = await collectInspectionPages(pageAt(1), async offset => pageAt(offset))
   const report = inspectionReport(pageAt(1), {}, rows)
   assert.equal(report.total, 2)
   const cell = report.rows[0].cells.find(cell => cell.date === '2026-01-01')
@@ -102,6 +124,29 @@ test('exports gather every matching page from the same observation, including ea
   assert.equal(report.rows[1].cells[0].state, 'unknown')
   await assert.rejects(() => collectInspectionPages(pageAt(0), async offset => ({...pageAt(offset), asOf:'2026-01-03'})), /changed/)
   await assert.rejects(() => collectInspectionPages(pageAt(0), async offset => ({...pageAt(offset), rows:[]})), /Incomplete/)
+})
+
+test('unassigned tasks are scoped to candidate rows, dates and jobs, and exported once across pages', async () => {
+  const { inspectionMcpEvidence } = require('../lib/protection-inspection/mcp.ts')
+  const at = '2026-01-01T05:00:00.000Z'
+  const task = {id:'task42', taskId:'task42', sessionId:'s42', jobId:'j1', at, status:'success', href:'/vbr/sessions/s42?task=task42'}
+  const rows = snapshot.rows.map(row => ({ ...row, events: [], complete:false, incompleteDates:[at.slice(0,10)] }))
+  const data = { ...snapshot, mode:'tasks', rows, unassignedTasks:[{event:task, candidateIds:['vm1','vm2']}] }
+  const pageAt = offset => selectInspection(data, {}, offset, 1)
+  assert.deepEqual(pageAt(1).unassignedTasks[0].candidateIds, ['vm2'])
+  assert.equal(selectInspection(data, { job:'j2' }).unassignedTasks, undefined)
+  assert.equal(selectInspection(data, { evidenceDay:'2026-01-02' }).unassignedTasks, undefined)
+  const day = selectInspection(data, {rowId:'vm1', evidenceDay:'2026-01-01'})
+  const evidence = inspectionMcpEvidence(day, 0, 10)
+  assert.equal(evidence.state, 'unknown')
+  assert.equal(evidence.total, 0)
+  assert.deepEqual(evidence.unconfirmedMatches.tasks.map(item => item.taskId), ['task42'])
+  const all = await collectInspectionPages(pageAt(1), async offset => pageAt(offset))
+  const report = inspectionReport({...day, unassignedTasks:all.unassignedTasks}, {}, all.rows)
+  assert.equal(report.unconfirmedTasks.length, 1)
+  assert.deepEqual(report.unconfirmedTasks[0].candidateIds, ['vm1','vm2'])
+  assert.equal(report.rows[0].cells[0].count, 0)
+  assert.equal(inspectionCsv(report).split('\r\n').filter(line => line.includes('Unconfirmed workload match')).length, 1)
 })
 
 test('CSV preserves separate point IDs, empty cells, numeric zero, and quotes spreadsheet formulas safely', () => {

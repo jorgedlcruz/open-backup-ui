@@ -22,8 +22,11 @@ export type InspectionRow = {
   name: string
   type: string
   href?: string
+  objectRef?: string
   jobs: InspectionJob[]
   complete: boolean
+  /** When only particular UTC days are incomplete. Omitted for an unbounded gap. */
+  incompleteDates?: string[]
   events: InspectionEvent[]
 }
 export type InspectionSnapshot = {
@@ -34,6 +37,8 @@ export type InspectionSnapshot = {
   inventoryComplete: boolean
   warnings: string[]
   rows: InspectionRow[]
+  /** Real object tasks with several possible owners. Excluded from confirmed event counts. */
+  unassignedTasks?: { event: InspectionEvent; candidateIds: string[] }[]
 }
 export type InspectionFilters = { search?: string; job?: string | string[]; type?: string | string[]; evidenceDay?: string; rowId?: string }
 export type InspectionPage = InspectionSnapshot & {
@@ -48,6 +53,25 @@ export function inspectionDates(asOf: string, days: InspectionDays): string[] {
   const last = new Date(asOf)
   last.setUTCHours(0, 0, 0, 0)
   return Array.from({ length: days }, (_, i) => new Date(last.getTime() - (days - i - 1) * 86_400_000).toISOString().slice(0, 10))
+}
+
+type DayCoverage = Pick<InspectionRow, 'complete' | 'incompleteDates'>
+
+export function inspectionDayComplete(row: DayCoverage, date: string) {
+  return row.complete || (row.incompleteDates !== undefined && !row.incompleteDates.includes(date))
+}
+
+/** Mark a known UTC day on a collector-owned row. A missing timestamp affects the whole window. */
+export function markInspectionDayIncomplete(row: DayCoverage, at?: string) {
+  if (!row.complete && !row.incompleteDates) return
+  row.complete = false
+  if (!at) {
+    delete row.incompleteDates
+    return
+  }
+  const day = at.slice(0, 10)
+  const dates = row.incompleteDates ??= []
+  if (!dates.includes(day)) dates.push(day)
 }
 
 const cellSeverity: InspectionStatus[] = ['failed', 'warning', 'running', 'other', 'success', 'retained']
@@ -85,9 +109,25 @@ export function selectInspection(snapshot: InspectionSnapshot, filters: Inspecti
     const inWindow = row.events.filter(event => allowedDates.has(event.at.slice(0, 10)))
     const events = (filterEventsByJob ? inWindow.filter(event => event.jobId && selectedJobs.has(event.jobId)) : inWindow)
       .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
-    return { ...row, events, complete: row.complete && !(filterEventsByJob && inWindow.some(event => !event.jobId)) }
+    const selected = { ...row, events }
+    if (row.incompleteDates) {
+      selected.incompleteDates = row.incompleteDates.filter(date => allowedDates.has(date))
+      selected.complete = selected.incompleteDates.length === 0
+      if (selected.complete) delete selected.incompleteDates
+    }
+    if (filterEventsByJob) {
+      for (const event of inWindow) if (!event.jobId) markInspectionDayIncomplete(selected, event.at)
+    }
+    return selected
   })
   const next = offset + rows.length
-  return { ...snapshot, rows, total: matches.length, offset, nextOffset: next < matches.length ? next : null,
+  const pageIds = new Set(rows.map(row => row.id))
+  const unassignedTasks = snapshot.unassignedTasks?.flatMap(({ event, candidateIds }) => {
+    if (!allowedDates.has(event.at.slice(0, 10)) || (filterEventsByJob && (!event.jobId || !selectedJobs.has(event.jobId)))) return []
+    const visible = candidateIds.filter(id => pageIds.has(id))
+    return visible.length ? [{ event, candidateIds: visible }] : []
+  })
+  return { ...snapshot, rows, unassignedTasks: unassignedTasks?.length ? unassignedTasks : undefined,
+    total: matches.length, offset, nextOffset: next < matches.length ? next : null,
     facets: { jobs: [...jobs.values()].sort(byName), types: [...types].sort(collator.compare) }, dates }
 }

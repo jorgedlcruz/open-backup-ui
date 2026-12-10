@@ -8,13 +8,13 @@ import { ArrowUpRight, CalendarDays, Check, ChevronRight, Circle, Clock3, Layers
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { inspectionCell, type InspectionEvent, type InspectionMode, type InspectionPage, type InspectionRow } from '@/lib/protection-inspection/model'
+import { inspectionCell, inspectionDayComplete, type InspectionEvent, type InspectionMode, type InspectionPage, type InspectionRow } from '@/lib/protection-inspection/model'
 import { formatBytes } from '@/lib/utils'
 import { inspectionTypeLabel } from '@/lib/protection-inspection/labels'
 import styles from './inspection.module.css'
 
 type State = ReturnType<typeof inspectionCell>['state']
-type Selection = { row: InspectionRow; date: string; events: InspectionEvent[]; state: State }
+type Selection = { row: InspectionRow; date: string; events: InspectionEvent[]; unassigned?: InspectionEvent[]; state: State; complete: boolean }
 const stateNames: Record<State, string> = {
   retained: 'Restore point', success: 'Succeeded', warning: 'Warning', failed: 'Failed',
   running: 'Running', other: 'Other', empty: 'No sessions', unknown: 'Unknown'
@@ -80,18 +80,27 @@ function EventRecord({ event, mode }: { event: InspectionEvent; mode: Inspection
 function Detail({ selected, mode }: { selected: Selection; mode: InspectionMode }) {
   const { t, formatDate } = useI18n()
   const [visibleCount, setVisibleCount] = useState(25)
-  const { row, date, events, state } = selected
+  const [visibleUnassigned, setVisibleUnassigned] = useState(5)
+  const { row, date, events, state, unassigned } = selected
+  const groupTitle = useId()
   return <><SheetHeader className={styles.detailHeader}>
     <div className={styles.dateLabel}><CalendarDays size={15} aria-hidden /><time dateTime={date}>{formatDate(date, fullDate)} · UTC</time></div>
     <SheetTitle tabIndex={-1}>{row.name}</SheetTitle>
-    <SheetDescription>{inspectionTypeLabel(t, row.type)}{state !== 'unknown' && <> · {countText(mode, events.length, t)}</>}</SheetDescription>
+    <SheetDescription>{inspectionTypeLabel(t, row.type)}{row.objectRef && <> · {row.objectRef}</>}{state !== 'unknown' && <> · {countText(mode, events.length, t)}</>}</SheetDescription>
     {row.href && <Link href={row.href} className={styles.detailLink}>{mode === 'jobs' ? t('View job') : t('View protected object')}<ArrowUpRight size={14} aria-hidden /></Link>}
   </SheetHeader><div className={styles.detailBody}>
-    {!row.complete && events.length > 0 && <p className={styles.partial}><TriangleAlert size={15} aria-hidden />{t('Some records may be missing.')}</p>}
-    {!events.length && <div className={styles.emptyDay}><CalendarDays aria-hidden size={23} /><strong>{t(stateName(state, mode))}</strong>
+    {!selected.complete && events.length > 0 && !unassigned && <p className={styles.partial}><TriangleAlert size={15} aria-hidden />{t('Some records may be missing.')}</p>}
+    {!events.length && !unassigned && <div className={styles.emptyDay}><CalendarDays aria-hidden size={23} /><strong>{t(stateName(state, mode))}</strong>
       {state === 'unknown' && <p>{t('VBR did not return complete evidence for this day.')}</p>}</div>}
+    {unassigned && events.length > 0 && <h3 className={styles.evidenceHeading}>{t('Confirmed workload sessions')}</h3>}
     {events.slice(0, visibleCount).map(event => <EventRecord key={event.id} event={event} mode={mode} />)}
     {events.length > visibleCount && <Button variant="outline" size="sm" onClick={() => setVisibleCount(count => count + 25)}>{t('Show more')}</Button>}
+    {unassigned && <section aria-labelledby={groupTitle} className={styles.unassigned}>
+      <h3 id={groupTitle} className={styles.evidenceHeading}>{t('Unconfirmed workload matches')}</h3>
+      <p>{t('VBR recorded these tasks, but the session evidence does not identify a single protected object.')}</p>
+      {unassigned.slice(0, visibleUnassigned).map(event => <EventRecord key={event.id} event={event} mode="tasks" />)}
+      {unassigned.length > visibleUnassigned && <Button variant="outline" size="sm" onClick={() => setVisibleUnassigned(count => count + 25)}>{t('Show more')}</Button>}
+    </section>}
   </div></>
 }
 
@@ -141,6 +150,21 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
     }
     return groups
   }, [dates])
+  const unresolvedByCell = useMemo(() => {
+    const byCell = new Map<string, InspectionEvent[]>()
+    if (page.mode !== 'tasks') return byCell
+    for (const { event, candidateIds } of page.unassignedTasks ?? []) {
+      if (!event.href) continue
+      const date = event.at.slice(0, 10)
+      for (const id of candidateIds) {
+        const key = id + '/' + date
+        const entries = byCell.get(key)
+        if (entries) entries.push(event)
+        else byCell.set(key, [event])
+      }
+    }
+    return byCell
+  }, [page.mode, page.unassignedTasks])
   const rows = useMemo(() => page.rows.map(row => {
     const byDay = new Map<string, InspectionEvent[]>()
     for (const event of row.events) {
@@ -151,9 +175,10 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
     }
     return { row, cells: dates.map(({ date }): Selection => {
       const events = byDay.get(date) ?? []
-      return { row, date, events, state: inspectionCell(events, row.complete).state }
+      const complete = inspectionDayComplete(row, date)
+      return { row, date, events, complete, state: inspectionCell(events, complete).state, unassigned: unresolvedByCell.get(row.id + '/' + date) }
     }) }
-  }), [page.rows, dates])
+  }), [page.rows, dates, unresolvedByCell])
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [dates])
@@ -169,10 +194,10 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
       <tbody>{rows.map(({ row, cells }, ri) => <tr key={row.id}><th scope="row" className={styles.identity}>
         <div className={styles.name}>{page.mode === 'jobs' ? <Layers3 size={15} /> : <Monitor size={15} />}
           <div>{row.href ? <Link href={row.href} title={row.name}>{row.name}</Link> : <strong title={row.name}>{row.name}</strong>}
-            <small title={inspectionTypeLabel(t, row.type)}>{inspectionTypeLabel(t, row.type)}</small></div></div></th>
+            <small title={row.objectRef || inspectionTypeLabel(t, row.type)}>{row.objectRef && <>{row.objectRef} · </>}{inspectionTypeLabel(t, row.type)}</small></div></div></th>
         {cells.map((cell, ci) => {
           const count = cell.events.length
-          const label = [row.name, dates[ci].title, count ? countText(page.mode, count, t) : '', t(stateName(cell.state, page.mode))].filter(Boolean).join(' · ')
+          const label = [row.name, row.objectRef, dates[ci].title, count ? countText(page.mode, count, t) : '', t(stateName(cell.state, page.mode)), cell.unassigned && t('Unconfirmed workload matches')].filter(Boolean).join(' · ')
           return <td key={cell.date} data-week={dates[ci].weekStart}><button
             className={`${styles.tile} ${styles.stateMark}`} type="button" data-state={cell.state} data-row={ri} data-col={ci}
             tabIndex={ci === dates.length - 1 ? 0 : -1} aria-label={label} aria-describedby={hintId} aria-haspopup="dialog"
@@ -231,7 +256,7 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
       {cell.events.slice(0, 3).map(event => <div key={event.id}><time>{formatDate(event.at, shortTime)}</time><span>{event.jobName || (event.kind ? inspectionTypeLabel(t, event.kind) : t(stateNames[event.status]))}</span>
         {event.sizeBytes != null && <b>{formatBytes(event.sizeBytes, 1)}</b>}</div>)}
       {cell.events.length > 3 && <small>{t('Open to see all records')}</small>}
-      {!cell.row.complete && cell.events.length > 0 && <small>{t('Some records may be missing.')}</small>}
+      {cell.unassigned ? <small>{t('Unconfirmed workload matches')}</small> : !cell.complete && cell.events.length > 0 && <small>{t('Some records may be missing.')}</small>}
     </div>, document.body)}
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent ref={sheet} className={styles.sheet} onOpenAutoFocus={e => {

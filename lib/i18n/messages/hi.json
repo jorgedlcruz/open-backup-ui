@@ -1,4 +1,7 @@
 {
+  "Confirmed workload sessions": "वर्कलोड के पुष्ट सत्र",
+  "Unconfirmed workload matches": "वर्कलोड के अपुष्ट मिलान",
+  "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR ने ये कार्य दर्ज किए हैं, लेकिन सत्र के रिकॉर्ड से यह तय नहीं होता कि ये किस संरक्षित ऑब्जेक्ट से जुड़े हैं।",
   "Italy radio": "Italy रेडियो",
   "Play Italy radio": "Italy रेडियो चलाएँ",
   "Stop Italy radio": "Italy रेडियो बंद करें",

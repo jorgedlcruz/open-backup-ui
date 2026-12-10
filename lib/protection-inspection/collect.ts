@@ -13,7 +13,7 @@ import { SearchCache } from '../search/cache'
 import { cacheRefreshMs } from '../server/cache-settings'
 import type { VbrReader, VbrRevision } from '../server/vbr-read'
 import { TopologyRequestError } from '../topology/load'
-import type { InspectionDays, InspectionEvent, InspectionJob, InspectionMode, InspectionRow, InspectionSnapshot } from './model'
+import { markInspectionDayIncomplete, type InspectionDays, type InspectionEvent, type InspectionJob, type InspectionMode, type InspectionRow, type InspectionSnapshot } from './model'
 import { readInspectionHistory } from './history'
 import { readPolicyNames, type PolicyNameContext } from './policy-names'
 
@@ -198,6 +198,7 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     return key ? { id: key, name: jobNames.get(key) ?? 'Unknown job' } : undefined
   }
   const rows = new Map<string, InspectionRow>()
+  const unassignedTasks = new Map<string, { event: InspectionEvent; candidateIds: string[] }>()
   let inventoryComplete = mode === 'jobs' ? jobs.complete && runs.complete : objects.complete
   if (mode === 'jobs') {
     const createJob = (job: InspectionJob, type?: string | null): InspectionRow => ({
@@ -228,6 +229,8 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
   } else {
     const byPoint = new Map<string, Set<string>>()
     const byName = new Map<string, Set<string>>()
+    const refsByObject = new Map<string, Set<string>>()
+    const uncertainMemberships = new Set<string>()
     const copyJobs = new Map<string, InspectionJob>()
     function index(index: Map<string, Set<string>>, key: string, id: string) {
       let ids = index.get(key)
@@ -243,11 +246,20 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         rows.set(id, row)
       }
       if (object.name) index(byName, object.name, id)
+      if (object.objectId) index(refsByObject, id, object.objectId)
       const backup = backupInfo.get(object.backupId || '')
       const declared = jobRef(object.jobId)
+      if (!declared && !uid(backup?.jobId) && backup?.jobType !== 'StorageSnapshot') uncertainMemberships.add(id)
       if (declared && object.backupId) copyJobs.set(backupKey(object), declared)
       includeJob(row, declared)
       includeJob(row, jobRef(backup?.jobId))
+    }
+    for (const ids of byName.values()) {
+      if (ids.size < 2) continue
+      for (const id of ids) {
+        const refs = refsByObject.get(id)
+        if (refs?.size === 1) rows.get(id)!.objectRef = [...refs][0]
+      }
     }
     for (const [id, points] of pointsByObject) {
       const row = rows.get(id)!
@@ -267,8 +279,7 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     }
     if (mode === 'tasks') {
       let ambiguous = 0, unlinked = 0, unclassified = 0
-      let unknownOwner = false
-      const uncertainJobs = new Set<string>()
+      const uncertainDatesByJob = new Map<string | undefined, Set<string | undefined>>()
       for (const task of tasks.data) {
         const sessionId = uid(task.sessionId), parent = runInfo.get(sessionId || '')
         const sessionType = task.sessionType || parent?.sessionType
@@ -276,38 +287,54 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
         const at = dateInWindow(task.creationTime, period)
         if (!at && Number.isFinite(Date.parse(task.creationTime || ''))) continue
         const job = jobRef(parent?.jobId) || jobRef(task.jobId)
+        const event: InspectionEvent | undefined = at && uid(task.id) ? {
+          id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobId: job?.id, jobName: job && jobNames.get(job.id),
+          href: sessionId ? `/vbr/sessions/${sessionId}?task=${task.id}` : undefined, kind: task.type || undefined,
+          sizeBytes: size(task.progress?.processedSize), sizeKind: 'processed',
+        } : undefined
         const direct = uid(task.backupObjectId)
         const exactPoint = byPoint.get(uid(task.restorePointId) ?? '')
-        const names = byName.get(task.name || '')
-        // Names by themselves do not establish identity. A unique workload in a
-        // known job can identify a failed task that never produced a point.
-        const owners = direct ? (rows.has(direct) ? [direct] : []) : exactPoint ? [...exactPoint] :
-          job && objects.complete && names?.size === 1 ? [...names].filter(id => rows.get(id)!.jobs.some(owner => owner.id === job.id)) : []
-        if (!sessionType || !task.type || owners.length !== 1 || (direct && exactPoint && !exactPoint.has(direct))) {
+        const names = [...(byName.get(task.name || '') ?? [])]
+        const jobMatches = job ? names.filter(id => rows.get(id)!.jobs.some(owner => owner.id === job.id)) : []
+        // VBR can list a same-name VM from a storage snapshot and a different
+        // VM in the actual backup job. Only a verified job membership can win,
+        // and a copy with missing parent metadata keeps the match ambiguous.
+        const namedCandidates = job ? names.filter(id => jobMatches.includes(id) || uncertainMemberships.has(id) ||
+          (!jobMatches.length && !rows.get(id)!.jobs.length)) : names
+        const conflict = !!direct && !!exactPoint && !exactPoint.has(direct)
+        const candidates = direct ? [direct, ...(conflict ? exactPoint! : [])].filter(id => rows.has(id)) :
+          exactPoint ? [...exactPoint] : namedCandidates
+        const canAttribute = !conflict && candidates.length === 1 && (direct || exactPoint || (objects.complete && jobMatches.length === 1))
+        if (!sessionType || !task.type || !canAttribute) {
           if (!sessionType || !task.type) unclassified++
-          else if (owners.length > 1 || (direct && exactPoint && !exactPoint.has(direct)) || (!direct && !exactPoint && (names?.size || 0) > 1)) ambiguous++
+          else if (conflict || candidates.length > 1) ambiguous++
           else unlinked++
-          const candidates = new Set([...(names || []), ...owners, ...(exactPoint || [])])
-          for (const candidate of candidates) rows.get(candidate)!.complete = false
-          // A renamed/deleted task subject may be absent from today's inventory.
-          // Without an authoritative ID its absence cannot establish an empty day.
-          if (!candidates.size && !direct) {
-            if (job) uncertainJobs.add(job.id)
-            else unknownOwner = true
+          for (const candidate of candidates) markInspectionDayIncomplete(rows.get(candidate)!, at)
+          if (event && sessionId && sessionType && task.type && candidates.length) {
+            unassignedTasks.set(event.id, { event, candidateIds: [...new Set(candidates)].sort() })
+          }
+          // A renamed or deleted task subject can be absent from current inventory.
+          // Scope this gap to its parent job and UTC day when either is known.
+          if (!candidates.length && !direct && (job || !task.name)) {
+            const dates = uncertainDatesByJob.get(job?.id) ?? new Set()
+            dates.add(at?.slice(0, 10))
+            uncertainDatesByJob.set(job?.id, dates)
           }
           continue
         }
-        const row = rows.get(owners[0])!
-        if (!at || !uid(task.id)) { row.complete = false; continue }
+        const row = rows.get(candidates[0])!
+        if (!event) { markInspectionDayIncomplete(row, at); continue }
         includeJob(row, job)
-        row.events.push({ id: task.id, at, status: recordOutcome(task), taskId: task.id, sessionId, jobId: job?.id, jobName: job && jobNames.get(job.id),
-          href: sessionId ? `/vbr/sessions/${sessionId}?task=${task.id}` : undefined, kind: task.type || undefined,
-          sizeBytes: size(task.progress?.processedSize), sizeKind: 'processed' })
+        row.events.push(event)
       }
       if (ambiguous || unlinked || unclassified) {
         inventoryComplete = false
         for (const row of rows.values()) {
-          if (unknownOwner || row.jobs.some(job => uncertainJobs.has(job.id)) || (uncertainJobs.size && !row.jobs.length)) row.complete = false
+          const scopes = !row.jobs.length && uncertainMemberships.has(row.id) ? uncertainDatesByJob.keys() :
+            [undefined, ...row.jobs.map(job => job.id)]
+          for (const scope of scopes) {
+            for (const day of uncertainDatesByJob.get(scope) ?? []) markInspectionDayIncomplete(row, day)
+          }
         }
         if (ambiguous) warnings.add(`${ambiguous} object sessions have multiple or conflicting workload matches.`)
         if (unlinked) warnings.add(`${unlinked} object sessions have no verified link to a workload in the returned Protected Data inventory.`)
@@ -316,5 +343,6 @@ export async function collectInspection(raw: VbrReader, mode: InspectionMode, da
     }
   }
   return { mode, days, asOf: now.toISOString(), evidenceFrom: new Date(oldestObservation).toISOString(),
-    inventoryComplete, warnings: [...warnings], rows: [...rows.values()] }
+    inventoryComplete, warnings: [...warnings], rows: [...rows.values()],
+    ...(unassignedTasks.size ? { unassignedTasks: [...unassignedTasks.values()] } : {}) }
 }

@@ -1,4 +1,7 @@
 {
+  "Confirmed workload sessions": "워크로드와의 연결이 확인된 세션",
+  "Unconfirmed workload matches": "워크로드와의 연결이 확인되지 않은 작업",
+  "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR에 이 작업들이 기록되었지만 세션 정보만으로는 어느 보호 대상 개체에 해당하는지 확인할 수 없습니다.",
   "Italy radio": "Italy 라디오",
   "Play Italy radio": "Italy 라디오 켜기",
   "Stop Italy radio": "Italy 라디오 끄기",

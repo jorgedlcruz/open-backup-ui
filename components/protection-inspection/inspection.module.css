@@ -91,6 +91,9 @@
 .detailLink { margin-top: .3rem }
 .detailBody { display: flex; flex-direction: column; align-items: stretch; gap: .75rem; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 1rem var(--detail-gutter) max(1.25rem, env(safe-area-inset-bottom)); scrollbar-color: var(--border) transparent }
 .detailBody > * { flex-shrink: 0 }
+.evidenceHeading { margin: 0; font-size: .9rem; font-weight: 650 }
+.unassigned { display: grid; gap: .6rem; border-inline-start: 2px solid var(--ops-warning, var(--ops-chart-warning)); padding-inline-start: .75rem }
+.unassigned > p { font-size: .8rem; color: var(--muted-foreground); margin: 0 }
 .partial { font-size: .8rem; color: var(--muted-foreground); margin: 0 }
 .partial svg { color: var(--ops-warning, var(--ops-chart-warning)); flex-shrink: 0 }
 .emptyDay { display: grid; justify-items: center; text-align: center; gap: .4rem; padding: 2rem .75rem; color: var(--muted-foreground); font-size: .8rem }

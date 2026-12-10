@@ -321,14 +321,14 @@ function addVbrAssessments(tools:Tool[]) {
 function addInspectionTools(tools:Tool[]) {
   const common = {mode:inspectionMode, days:inspectionDays, jobId:filterText(256).optional()}
   tools.push(define('inspect_protection',
-    'Daily VBR Protection Inspection and Job Inspection grid for 7, 30 or 90 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. Rows list observed days only. An omitted day means no observed evidence when complete, or unknown when incomplete. Use nextOffset for more rows.',
+    'Daily VBR Protection Inspection and Job Inspection grid for 7, 30 or 90 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. Rows list observed days only. An omitted day has no observed records. When a row is incomplete, missing evidence is possible on incompleteDates, or throughout the window if those dates are unavailable. Use nextOffset for more rows.',
     z.strictObject({...common, search:filterText(128).optional(), type:filterText(128).optional(), offset, limit}),
     async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
       format:'summary', mode:args.mode, days:args.days, offset:args.offset, limit:args.limit,
       ...(args.search && {search:args.search}), ...(args.jobId && {job:args.jobId}), ...(args.type && {type:args.type}),
     }))))
   tools.push(define('get_inspection_evidence',
-    'Read the evidence behind one inspection cell. Pass its exact row ID, UTC date, mode, window and optional job filter from inspect_protection. Returns observed times, job names, exact session and task IDs, source-reported sizes and drill-down links when available. Use nextOffset for additional events on that date.',
+    'Read the evidence behind one inspection cell. Pass its exact row ID, UTC date, mode, window and optional job filter from inspect_protection. Returns observed times, job names, exact session and task IDs, sizes and drill-down links. unconfirmedMatches lists native tasks whose workload identity is ambiguous, outside the confirmed totals. Use the respective nextOffset to page either list.',
     z.strictObject({...common, rowId:filterText(256), date:z.iso.date(), offset, limit:limit.default(10)}),
     async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
       format:'evidence', mode:args.mode, days:args.days, offset:0, limit:1, rowId:args.rowId, evidenceDay:args.date,

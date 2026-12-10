@@ -1,4 +1,7 @@
 {
+  "Confirmed workload sessions": "ワークロードとの対応を確認済みのセッション",
+  "Unconfirmed workload matches": "ワークロードとの対応が未確認のタスク",
+  "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR はこれらのタスクを記録しましたが、セッションの情報からは対象の保護オブジェクトを特定できません。",
   "Italy radio": "Italy のラジオ",
   "Play Italy radio": "Italy のラジオを再生",
   "Stop Italy radio": "Italy のラジオを停止",

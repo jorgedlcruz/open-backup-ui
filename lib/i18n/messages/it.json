@@ -1,4 +1,7 @@
 {
+  "Confirmed workload sessions": "Sessioni confermate del carico di lavoro",
+  "Unconfirmed workload matches": "Corrispondenze non confermate per il carico di lavoro",
+  "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR ha registrato queste attività, ma i dati della sessione non consentono di identificare con certezza l’oggetto protetto a cui si riferiscono.",
   "Italy radio": "Radio di Italy",
   "Play Italy radio": "Accendi la radio di Italy",
   "Stop Italy radio": "Spegni la radio di Italy",
