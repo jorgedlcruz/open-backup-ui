@@ -80,6 +80,7 @@ export function enumLabel(t: Translator, value: string): string {
     case 'Backup': return t('Backup')
     case 'VSphereBackup': return t('VMware backup')
     case 'HyperVBackup': return t('Hyper-V backup')
+    case 'ProxmoxBackupJob': return t('{provider} backup', { provider: 'Proxmox VE' })
     case 'VSphereReplica': case 'VSphereReplication': return t('VMware replication')
     case 'HyperVReplication': return t('Hyper-V replication')
     case 'FileBackup': return t('File backup')

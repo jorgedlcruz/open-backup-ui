@@ -2,6 +2,7 @@
 // Veeam Backup & Replication API Client
 // This client now uses Next.js API routes to avoid CORS issues
 import { applicationRequest, ApplicationRequestError } from './application-request';
+import { readJobStartReceipt, startFailure, type JobStartReceipt } from './job-start';
 import { notifyJobSourceChanged } from '../job-builder/source-change';
 
 import {
@@ -248,12 +249,13 @@ export class VeeamApiClient {
     }
   }
 
-  private async request<T>(endpoint: string, options?: RequestInit & { apiPrefix?: string }): Promise<T> {
+  private async request<T>(endpoint: string, options?: RequestInit & { apiPrefix?: string }, onDispatch?: () => void): Promise<T> {
     const token = await this.authenticate();
 
     const prefix = options?.apiPrefix ?? '/api/veeam';
     const url = applicationApiUrl(`${prefix}${endpoint}`);
 
+    onDispatch?.();
     const response = await fetch(url, {
       ...options,
       redirect: 'error',
@@ -419,15 +421,16 @@ export class VeeamApiClient {
     }
   }
 
-  async startJob(id: string, payload?: Record<string, unknown>): Promise<void> {
+  async startJob(id: string, payload?: Record<string, unknown>): Promise<JobStartReceipt> {
+    let posted = false;
     try {
-      await this.request(`/jobs/${id}`, {
+      const receipt = await this.request(`/jobs/${encodeURIComponent(id)}`, {
         method: 'POST',
         body: JSON.stringify({ action: 'start', requestPayload: payload }),
-      });
+      }, () => { posted = true });
+      return readJobStartReceipt(receipt);
     } catch (error) {
-      console.error(`Error starting job ${id}:`, error);
-      throw error;
+      throw startFailure(error, posted);
     }
   }
 

@@ -8,6 +8,7 @@ import { PlayCircle, StopCircle, RefreshCw, PowerOff, Power, ChevronLeft } from 
 import Link from "next/link"
 import { veeamApi } from "@/lib/api/veeam-client"
 import { toast } from "sonner"
+import { useJobStart } from '@/components/use-job-start'
 
 interface JobDetailsHeaderProps {
     job: VeeamBackupJob
@@ -15,14 +16,15 @@ interface JobDetailsHeaderProps {
 }
 
 export function JobDetailsHeader({ job, onRefresh }: JobDetailsHeaderProps) {
+    const { start, starting } = useJobStart()
 
     const handleAction = async (action: 'start' | 'stop' | 'retry' | 'disable' | 'enable') => {
         try {
             switch (action) {
                 case 'start':
-                    await veeamApi.startJob(job.id);
-                    toast.success('Job started successfully');
-                    break;
+                    const result = await start(job);
+                    if (result === 'accepted' || result === 'unconfirmed') onRefresh?.();
+                    return;
                 case 'stop':
                     await veeamApi.stopJob(job.id);
                     toast.success('Job stopped successfully');
@@ -69,7 +71,7 @@ export function JobDetailsHeader({ job, onRefresh }: JobDetailsHeaderProps) {
             </div>
 
             <div className="flex items-center space-x-2">
-                <Button size="sm" onClick={() => handleAction('start')}>
+                <Button size="sm" disabled={starting.has(job.id)} onClick={() => handleAction('start')}>
                     <PlayCircle className="mr-2 h-4 w-4" /> Start
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => handleAction('stop')}>

@@ -1,4 +1,9 @@
 {
+  "A start request is already in progress. Check Sessions before trying again.": "Запрос на запуск уже выполняется. Перед повторной попыткой проверьте сеансы.",
+  "VBR could not confirm the start request. Check Sessions before trying again.": "VBR не удалось подтвердить запрос на запуск. Перед повторной попыткой проверьте сеансы.",
+  "VBR could not verify its API version. The start request was not sent.": "Не удалось проверить версию API VBR. Запрос на запуск не отправлен.",
+  "This account cannot start this job.": "Эта учётная запись не может запустить это задание.",
+  "VBR rejected the start request.": "VBR отклонил запрос на запуск.",
   "VBR requires application processing to succeed and truncates SQL Server transaction logs.": "VBR требует успешной обработки приложений и усекает журналы транзакций SQL Server.",
   "Universal Hypervisor API retention": "Хранение для Universal Hypervisor API",
   "Choose reusable settings for VMware, Hyper-V and Universal Hypervisor API jobs.": "Выберите многократно используемые настройки заданий VMware, Hyper-V и Universal Hypervisor API.",

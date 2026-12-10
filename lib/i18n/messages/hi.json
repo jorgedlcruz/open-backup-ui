@@ -1,4 +1,9 @@
 {
+  "A start request is already in progress. Check Sessions before trying again.": "प्रारंभ अनुरोध पहले से जारी है। फिर से प्रयास करने से पहले सत्र देखें।",
+  "VBR could not confirm the start request. Check Sessions before trying again.": "VBR प्रारंभ अनुरोध की पुष्टि नहीं कर सका। फिर से प्रयास करने से पहले सत्र देखें।",
+  "VBR could not verify its API version. The start request was not sent.": "VBR अपने API संस्करण की पुष्टि नहीं कर सका। प्रारंभ अनुरोध नहीं भेजा गया।",
+  "This account cannot start this job.": "इस खाते को यह जॉब प्रारंभ करने की अनुमति नहीं है।",
+  "VBR rejected the start request.": "VBR ने प्रारंभ अनुरोध अस्वीकार कर दिया।",
   "VBR requires application processing to succeed and truncates SQL Server transaction logs.": "VBR के लिए एप्लिकेशन प्रोसेसिंग का सफल होना ज़रूरी है और यह SQL Server के ट्रांज़ैक्शन लॉग को छोटा करता है।",
   "Universal Hypervisor API retention": "Universal Hypervisor API अवधारण",
   "Choose reusable settings for VMware, Hyper-V and Universal Hypervisor API jobs.": "VMware, Hyper-V और Universal Hypervisor API जॉब के लिए पुनः उपयोग योग्य सेटिंग चुनें।",

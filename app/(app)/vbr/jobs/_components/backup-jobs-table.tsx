@@ -2,6 +2,7 @@
 // Open Backup UI v1.5.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
+import { useJobStart } from '@/components/use-job-start'
 import { builderDiagnostic } from '@/components/job-builder/diagnostics'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
 import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
@@ -68,6 +69,7 @@ function NativeJobLinks({types}:{types:NativeJobType[]}){
 
 export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh }: BackupJobsTableProps) {
   const { t, formatNumber, formatDate } = useI18n()
+  const { start, starting } = useJobStart()
   const [sorting, setSorting] = React.useState<SortingState>([{id:'lastRun',desc:true}])
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -198,9 +200,9 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                 const startPayload = job.type === 'BackupCopy'
                   ? { performActiveFull: false, startChainedJobs: false, syncRestorePoints: "Latest" }
                   : undefined;
-                await veeamApi.startJob(job.id, startPayload);
-                toast.success(t('Job started successfully'));
-                break;
+                const result = await start(job, startPayload);
+                if (result === 'accepted' || result === 'unconfirmed') onRefresh?.();
+                return;
               case 'stop':
                 await veeamApi.stopJob(job.id);
                 toast.success(t('Job stopped successfully'));
@@ -244,7 +246,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
               <DropdownMenuItem asChild><Link href={`/vbr/jobs/${job.id}`}>{t("Investigate job")}</Link></DropdownMenuItem>
               {rev3&&supportedJob(job.type)&&<DropdownMenuItem asChild><Link href={`/vbr/jobs/native?type=${job.type}&id=${encodeURIComponent(job.id)}`}>{t('Edit job')}</Link></DropdownMenuItem>}
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => handleAction('start')}>{t("Start")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={starting.has(job.id)} onClick={() => handleAction('start')}>{t("Start")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleAction('stop')}>{t("Stop")}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleAction('retry')}>{t("Retry")}</DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -255,7 +257,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
         )
       },
     },
-  ], [onRefresh,t,formatDate,formatNumber,rev3]);
+  ], [onRefresh,t,formatDate,formatNumber,rev3,start,starting]);
 
   const table = useReactTable({
     data,

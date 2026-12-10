@@ -17,6 +17,7 @@ test('Spanish presentation translates job and inventory enums without changing m
   const before = JSON.stringify(row)
   assert.equal(enumLabel(t, row.status), 'Detenido')
   assert.equal(enumLabel(t, row.type), messages['File backup'])
+  assert.equal(enumLabel(t, 'ProxmoxBackupJob'), t('{provider} backup', { provider: 'Proxmox VE' }))
   assert.notEqual(enumLabel(t, row.type), row.type)
   assert.equal(enumLabel(t, 'PoweredOff'), messages.Stopped)
   assert.equal(enumLabel(t, 'VirtualMachine'), messages['Virtual machine'])

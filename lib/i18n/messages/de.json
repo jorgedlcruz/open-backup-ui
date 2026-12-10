@@ -1,4 +1,9 @@
 {
+  "A start request is already in progress. Check Sessions before trying again.": "Eine Startanforderung wird bereits verarbeitet. Prüfen Sie die Sitzungen, bevor Sie es erneut versuchen.",
+  "VBR could not confirm the start request. Check Sessions before trying again.": "VBR konnte den Start nicht bestätigen. Prüfen Sie die Sitzungen, bevor Sie es erneut versuchen.",
+  "VBR could not verify its API version. The start request was not sent.": "VBR konnte seine API-Version nicht bestätigen. Die Startanforderung wurde nicht gesendet.",
+  "This account cannot start this job.": "Dieses Konto kann diesen Job nicht starten.",
+  "VBR rejected the start request.": "VBR hat die Startanforderung abgelehnt.",
   "VBR requires application processing to succeed and truncates SQL Server transaction logs.": "VBR setzt eine erfolgreiche Anwendungsverarbeitung voraus und kürzt die Transaktionsprotokolle von SQL Server.",
   "Universal Hypervisor API retention": "Aufbewahrung für Universal Hypervisor API",
   "Choose reusable settings for VMware, Hyper-V and Universal Hypervisor API jobs.": "Wiederverwendbare Einstellungen für VMware-, Hyper-V- und Universal-Hypervisor-API-Jobs auswählen.",

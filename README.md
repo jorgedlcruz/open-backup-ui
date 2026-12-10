@@ -113,6 +113,8 @@ Verify the SSH host key, then discover the cluster. Review each node's certifica
 
 **Create a Proxmox VE backup job.** With a registered Proxmox source and a saved VBR web-console account, open **Jobs & policies → Create a job → Backup → Virtual machine → Proxmox VE**. Select individual VMs or the entire host or cluster to include VMs added later. Choose a repository, set retention and review the schedule. The wizard starts with manual runs. To reuse retention across jobs on the same VBR server, save a **Universal Hypervisor API retention** profile with the number of days and any weekly, monthly or yearly full backups to keep.
 
+**Run a Proxmox VE job.** Choose **Start** in the job's actions menu. Open **Investigate job** to see the outcome and the log for each VM. If the start response is unconfirmed, check the session history before starting again. If the log says `No available worker was found`, check the workers assigned to the cluster in VBR and test a worker before the next run. [Veeam Proxmox worker guide](https://helpcenter.veeam.com/docs/vbr/userguide/pve_workers.html)
+
 **Reading an inspection cell.** Each column is one UTC day. In **Restore points**, a count is the number of points VBR still retains for that workload. An empty day can follow retention expiry or a day without a scheduled run. In **Workload sessions**, the cell uses the individual object's task result. In **Job Inspection**, it uses the job run result. When several runs share a day, the cell shows the most severe result. Hover for a preview or select the cell to see every observed record. A question mark means VBR supplied insufficient evidence to determine whether there were any records.
 
 ### Microsoft 365 backup

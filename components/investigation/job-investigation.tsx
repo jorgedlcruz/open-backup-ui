@@ -2,6 +2,7 @@
 // Open Backup UI v1.5.0
 
 import { Trans } from '@/components/providers/i18n-provider'
+import { useJobStart } from '@/components/use-job-start'
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterFields } from '@/components/operations/filter-fields'
 import { activeGridFilters } from '@/lib/operations/grid-filters'
@@ -26,13 +27,19 @@ type Action = 'start' | 'stop' | 'retry' | 'disable' | 'enable'
 
 function JobActions({ job, refresh }: { job: InvestigationJob; refresh: () => void }) {
   const { t, notice } = useInvestigationPresentation()
+  const { start } = useJobStart()
   const actionLabel: Record<Action, string> = { start: t('Start job'), stop: t('Stop job'), retry: t('Retry job'), disable: t('Disable job'), enable: t('Enable job') }
   const [action, setAction] = useState<Action | null>(null), [pending, setPending] = useState(false)
   async function run() {
     if (!action || pending) return
     setPending(true)
     try {
-      const methods = { start: () => veeamApi.startJob(job.id), stop: () => veeamApi.stopJob(job.id), retry: () => veeamApi.retryJob(job.id), disable: () => veeamApi.disableJob(job.id), enable: () => veeamApi.enableJob(job.id) }
+      if (action === 'start') {
+        const result = await start(job)
+        if (result === 'accepted' || result === 'unconfirmed') { setAction(null); refresh() }
+        return
+      }
+      const methods = { stop: () => veeamApi.stopJob(job.id), retry: () => veeamApi.retryJob(job.id), disable: () => veeamApi.disableJob(job.id), enable: () => veeamApi.enableJob(job.id) }
       await methods[action](); toast.success(t('{action} request accepted', { action: actionLabel[action] })); setAction(null); refresh()
     } catch (error) { toast.error(notice(error instanceof Error ? error.message : 'The job action failed.')) }
     finally { setPending(false) }

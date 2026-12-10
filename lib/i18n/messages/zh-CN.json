@@ -1,4 +1,9 @@
 {
+  "A start request is already in progress. Check Sessions before trying again.": "已有启动请求正在处理中。请先检查会话，再重试。",
+  "VBR could not confirm the start request. Check Sessions before trying again.": "VBR 未能确认启动请求。请先检查会话，再重试。",
+  "VBR could not verify its API version. The start request was not sent.": "无法验证 VBR 的 API 版本。未发送启动请求。",
+  "This account cannot start this job.": "此帐户无法启动该作业。",
+  "VBR rejected the start request.": "VBR 拒绝了启动请求。",
   "VBR requires application processing to succeed and truncates SQL Server transaction logs.": "VBR 要求应用程序处理成功，并会截断 SQL Server 事务日志。",
   "Universal Hypervisor API retention": "通用虚拟机监控程序 API 保留策略",
   "Choose reusable settings for VMware, Hyper-V and Universal Hypervisor API jobs.": "为 VMware、Hyper-V 和通用虚拟机监控程序 API 作业选择可复用设置。",
