@@ -1,4 +1,7 @@
 {
+  "Session outcomes": "Результаты сеансов",
+  "Hide rows": "Скрыть строки",
+  "Successful sessions only": "Только успешные сеансы",
   "Confirmed workload sessions": "Подтверждённые сеансы рабочей нагрузки",
   "Unconfirmed workload matches": "Неподтверждённые соответствия рабочей нагрузке",
   "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR зарегистрировал эти задачи, но данные сеанса не позволяют однозначно определить, к какому защищённому объекту они относятся.",

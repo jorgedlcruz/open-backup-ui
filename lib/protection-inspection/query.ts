@@ -1,11 +1,25 @@
 // Open Backup UI v1.5.0
-import type { InspectionDays, InspectionFilters, InspectionMode } from './model'
+import { inspectionRowExclusions, inspectionSessionStatuses, type InspectionDays, type InspectionFilters, type InspectionMode } from './model'
+
+function selections<T extends string>(params: URLSearchParams, key: string, allowed: readonly T[]) {
+  const values = params.getAll(key)
+  const valid = (value: string): value is T => allowed.some(option => option === value)
+  if (values.length > allowed.length || !values.every(valid)) return
+  return [...new Set(values)]
+}
+
+export function inspectionRowFilters(params: URLSearchParams, mode: string | null) {
+  const status = selections(params, 'status', inspectionSessionStatuses)
+  const hide = selections(params, 'hide', inspectionRowExclusions)
+  if (!status || !hide || (mode === 'points' && (status.length || hide.length))) return
+  return { ...(status.length && { status }), ...(hide.length && { hide }) }
+}
 
 export function parseInspectionQuery(params: URLSearchParams) {
-  const allowed = new Set(['mode','days','search','job','type','rowId','evidenceDay','limit','offset','refresh','format','eventOffset','eventLimit'])
+  const allowed = new Set(['mode','days','search','job','type','status','hide','rowId','evidenceDay','limit','offset','refresh','format','eventOffset','eventLimit'])
   for (const key of new Set(params.keys())) {
     if (!allowed.has(key)) return
-    if (key !== 'job' && key !== 'type' && params.getAll(key).length !== 1) return
+    if (!['job','type','status','hide'].includes(key) && params.getAll(key).length !== 1) return
   }
   const mode = params.get('mode') ?? 'points', days = params.get('days') ?? '7'
   const refresh = params.get('refresh'), format = params.get('format') ?? 'page'
@@ -21,7 +35,9 @@ export function parseInspectionQuery(params: URLSearchParams) {
   const offset = integer('offset', 0, 0, 1_000_000), limit = integer('limit', 25, 1, 50)
   const eventOffset = integer('eventOffset', 0, 0, 1_000_000), eventLimit = integer('eventLimit', 10, 1, 50)
   if (offset === undefined || limit === undefined || eventOffset === undefined || eventLimit === undefined) return
-  const filters: InspectionFilters = {}
+  const rowFilters = inspectionRowFilters(params, mode)
+  if (!rowFilters) return
+  const filters: InspectionFilters = rowFilters
   for (const field of ['search','job','type','rowId'] as const) {
     const values = [...new Set(params.getAll(field).filter(Boolean))]
     if (values.some(value => value.length > 256 || /[\u0000-\u001f\u007f]/.test(value))) return

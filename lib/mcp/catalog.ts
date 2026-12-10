@@ -6,6 +6,8 @@ import { collection, field, page, project, type PageArgs } from './data-page'
 import { outcomeRate } from '../overview/outcome-rate'
 import { assessWorkload } from '../resilience/model'
 import { capacityTrend } from '../forecast/model'
+import { inspectionRowExclusions, inspectionSessionStatuses } from '../protection-inspection/model'
+import { inspectionRowFilters } from '../protection-inspection/query'
 
 export type { McpPlatform } from './data-views'
 export type McpReadRequest = { path: string }
@@ -38,8 +40,13 @@ const backupPlatforms = ['vbr','vbm'] as const
 type BackupPlatform = typeof backupPlatforms[number]
 const allDatasets = [...datasets, ...extraDatasets]
 
-const queryPath = (path:string, values:Record<string,string|number>) =>
-  path+'?'+new URLSearchParams(Object.entries(values).map(([k,v])=>[k,String(v)])).toString()
+function queryPath(path:string, values:Record<string,string|number|string[]>) {
+  const query = new URLSearchParams()
+  for (const [key,value] of Object.entries(values)) {
+    for (const item of Array.isArray(value) ? value : [value]) query.append(key,String(item))
+  }
+  return path+'?'+query.toString()
+}
 
 // Transport checks the exact same route boundaries again immediately before issuing a read.
 // Every query shape here has a fixed set of fields, including optional alarm template IDs.
@@ -81,14 +88,17 @@ export function isMcpReadPath(platform:McpPlatform, path:string):boolean {
       const common = ['format','mode','days','offset','limit']
       if (!valid('mode',inspectionMode.options) || !valid('days',['7','30','90']) ||
           !integer('offset',1000000) || !integer('limit',50) || Number(params.get('limit'))<1) return false
+      if (!inspectionRowFilters(params,params.get('mode'))) return false
+      const singleKeys = keys.filter(key => key !== 'status' && key !== 'hide')
+      const inspectionShape = (...expected:string[]) => singleKeys.length === expected.length && expected.every(key => params.has(key))
       if (params.has('job') && !filterText(256).safeParse(params.get('job')).success) return false
       if (valid('format',['summary'])) {
         const optional = ['search','job','type'].filter(key=>params.has(key))
-        return shape(...common,...optional) && ['search','type'].every(key=>
+        return inspectionShape(...common,...optional) && ['search','type'].every(key=>
           !params.has(key) || filterText(128).safeParse(params.get(key)).success)
       }
       return valid('format',['evidence']) &&
-        shape(...common,'rowId','evidenceDay','eventOffset','eventLimit',...(params.has('job')?['job']:[])) &&
+        inspectionShape(...common,'rowId','evidenceDay','eventOffset','eventLimit',...(params.has('job')?['job']:[])) &&
         params.get('offset')==='0' && params.get('limit')==='1' &&
         filterText(256).safeParse(params.get('rowId')).success && z.iso.date().safeParse(params.get('evidenceDay')).success &&
         integer('eventOffset',1000000) && integer('eventLimit',50) && Number(params.get('eventLimit'))>0
@@ -319,20 +329,26 @@ function addVbrAssessments(tools:Tool[]) {
 }
 
 function addInspectionTools(tools:Tool[]) {
-  const common = {mode:inspectionMode, days:inspectionDays, jobId:filterText(256).optional()}
+  const status = z.enum(inspectionSessionStatuses), hide = z.enum(inspectionRowExclusions)
+  const common = {mode:inspectionMode, days:inspectionDays, jobId:filterText(256).optional(),
+    status:z.union([status,z.array(status).min(1).max(inspectionSessionStatuses.length)]).optional(),
+    hide:z.union([hide,z.array(hide).min(1).max(inspectionRowExclusions.length)]).optional()}
+  const sessionsOnly = (args:{mode:string;status?:unknown;hide?:unknown}) => args.mode !== 'points' || (!args.status && !args.hide)
   tools.push(define('inspect_protection',
-    'Daily VBR Protection Inspection and Job Inspection grid for 7, 30 or 90 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. Rows list observed days only. An omitted day has no observed records. When a row is incomplete, missing evidence is possible on incompleteDates, or throughout the window if those dates are unavailable. Use nextOffset for more rows.',
-    z.strictObject({...common, search:filterText(128).optional(), type:filterText(128).optional(), offset, limit}),
+    'Daily VBR Protection Inspection and Job Inspection grid for 7, 30 or 90 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. In tasks and jobs, status selects rows with any matching observed outcome and keeps their other runs. hide can omit confirmed empty or entirely successful rows. Rows list observed days only. Missing evidence is possible on incompleteDates, or throughout an incomplete window if those dates are unavailable. Use nextOffset for more rows.',
+    z.strictObject({...common, search:filterText(128).optional(), type:filterText(128).optional(), offset, limit}).refine(sessionsOnly),
     async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
       format:'summary', mode:args.mode, days:args.days, offset:args.offset, limit:args.limit,
       ...(args.search && {search:args.search}), ...(args.jobId && {job:args.jobId}), ...(args.type && {type:args.type}),
+      ...(args.status && {status:args.status}), ...(args.hide && {hide:args.hide}),
     }))))
   tools.push(define('get_inspection_evidence',
-    'Read the evidence behind one inspection cell. Pass its exact row ID, UTC date, mode, window and optional job filter from inspect_protection. Returns observed times, job names, exact session and task IDs, sizes and drill-down links. unconfirmedMatches lists native tasks whose workload identity is ambiguous, outside the confirmed totals. Use the respective nextOffset to page either list.',
-    z.strictObject({...common, rowId:filterText(256), date:z.iso.date(), offset, limit:limit.default(10)}),
+    'Read the evidence behind one inspection cell. Pass its exact row ID, UTC date, mode, window and optional job and row filters from inspect_protection. Returns all observed outcomes for that day and job selection with times, exact IDs, sizes and drill-down links. unconfirmedMatches lists native tasks whose workload identity is ambiguous, outside the confirmed totals. Use the respective nextOffset to page either list.',
+    z.strictObject({...common, rowId:filterText(256), date:z.iso.date(), offset, limit:limit.default(10)}).refine(sessionsOnly),
     async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
       format:'evidence', mode:args.mode, days:args.days, offset:0, limit:1, rowId:args.rowId, evidenceDay:args.date,
       eventOffset:args.offset, eventLimit:args.limit, ...(args.jobId && {job:args.jobId}),
+      ...(args.status && {status:args.status}), ...(args.hide && {hide:args.hide}),
     }))))
 }
 

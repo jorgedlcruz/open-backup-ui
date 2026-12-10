@@ -1,4 +1,7 @@
 {
+  "Session outcomes": "Resultados de las sesiones",
+  "Hide rows": "Ocultar filas",
+  "Successful sessions only": "Solo sesiones correctas",
   "Confirmed workload sessions": "Sesiones confirmadas de la carga de trabajo",
   "Unconfirmed workload matches": "Posibles coincidencias de la carga de trabajo",
   "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR registró estas tareas, pero los datos de la sesión no permiten determinar a qué objeto protegido corresponden.",

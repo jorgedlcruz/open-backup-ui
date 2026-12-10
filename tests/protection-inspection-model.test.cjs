@@ -63,6 +63,44 @@ test('UTC calendar windows include the current day across year and leap-day boun
   assert.ok(inspectionDates('2024-03-01T00:00:00.000Z', 7).includes('2024-02-29'))
 })
 
+test('session status selects rows across the window, preserves all outcomes and filters before pagination', async () => {
+  const current = '2026-01-02T00:05:00Z', previous = '2026-01-01T00:05:00Z'
+  const row = (id, events, extra={}) => ({ id, name:id, type:'VM', jobs:[job,{id:'j2',name:'Other job'}], complete:true, events, ...extra })
+  const run = (id, status, when=current, jobId='j1') => event(id, when, jobId, { status })
+  const data = { ...snapshot, mode:'tasks', rows:[
+    row('a-empty', []), row('b-success', [run('s','success')]),
+    row('c-mixed', [run('f','failed'),run('w','warning'),run('previous','success', previous)]),
+    row('d-other-job', [run('other','warning',current,'j2'),run('old','warning','2025-12-01T00:05:00Z')]),
+    row('e-warning', [run('w2','warning')]),
+    row('f-unknown', [], {complete:false}),
+    row('g-partial-success', [run('s2','success')],{complete:false,incompleteDates:['2026-01-01']}),
+    row('h-no-job', [run('no-job','warning',current,null)]),
+  ]}
+  const filters = { job:'j1', status:['failed','warning'] }
+  const pageAt = offset => selectInspection(data,filters,offset,1)
+  assert.deepEqual(pageAt(0).rows.map(r=>r.id), ['c-mixed'])
+  assert.deepEqual(pageAt(1).rows.map(r=>r.id), ['e-warning'])
+  assert.equal(pageAt(0).total,2)
+  assert.equal(pageAt(0).nextOffset,1)
+  const onlyWarnings = selectInspection(data, { ...filters, status:'warning' })
+  assert.deepEqual(onlyWarnings.rows.map(r=>r.id), ['c-mixed','e-warning'])
+  assert.deepEqual(onlyWarnings.rows[0].events.map(e=>e.status), ['failed','warning','success'])
+  const cell = selectInspection(data,{ ...filters, rowId:'c-mixed', evidenceDay:'2026-01-01' })
+  assert.deepEqual(cell.rows[0].events.map(e=>e.id), ['previous'])
+  const all = await collectInspectionPages(pageAt(1), async offset=>pageAt(offset))
+  const report = inspectionReport(pageAt(0), filters, all.rows)
+  assert.equal(report.total,2)
+  assert.equal(report.rows[0].cells.find(c=>c.date==='2026-01-02').count,2)
+  const hidden = hide => selectInspection(data,{job:'j1',hide}).rows.map(r=>r.id)
+  assert.deepEqual(hidden(['empty','successOnly']), ['c-mixed','e-warning','f-unknown','g-partial-success','h-no-job'])
+  assert.ok(hidden('successOnly').includes('a-empty'))
+  assert.ok(hidden('empty').includes('b-success'))
+  assert.deepEqual(selectInspection(data,{job:'j1',status:'success',hide:'successOnly'}).rows.map(r=>r.id),['c-mixed','g-partial-success'])
+  const jobs = { ...data, mode:'jobs', rows:data.rows.map(row=>({...row,type:'Backup'})) }
+  assert.deepEqual(selectInspection(jobs,{job:['c-mixed','e-warning'],status:'failed'}).rows.map(r=>r.id), ['c-mixed'])
+  assert.equal(selectInspection(snapshot,{status:'failed',hide:'empty'}).total,snapshot.rows.length)
+})
+
 test('filters use the workload name, object type and exact job and restrict events to that job', () => {
   const page = selectInspection(snapshot, {search:' VM 1 ', type:'VM', job:'j1'})
   assert.deepEqual(page.rows.map(row => row.id), ['vm1'])

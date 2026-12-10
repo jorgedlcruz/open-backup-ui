@@ -1,4 +1,7 @@
 {
+  "Session outcomes": "会话结果",
+  "Hide rows": "隐藏行",
+  "Successful sessions only": "仅含成功的会话",
   "Confirmed workload sessions": "已确认归属的工作负载会话",
   "Unconfirmed workload matches": "尚未确认归属的任务",
   "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR 已记录这些任务，但会话信息不足以确定它们对应的受保护对象。",

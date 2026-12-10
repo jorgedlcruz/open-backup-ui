@@ -57,6 +57,19 @@ test('inspection MCP tools are granted only to VBR, preserve exact UTC cells and
   const noData=await callMcpTool('get_inspection_evidence',{...cell,date:'2026-12-07'},ctx)
   assert.equal(noData.state,'unknown')
   assert.equal(noData.row.id,rowId)
+  const chosen = {status:['failed','warning'],hide:['empty','successOnly']}
+  const matched = await callMcpTool('inspect_protection',{mode:'tasks',jobId,...chosen},ctx)
+  assert.deepEqual(matched.rows[0].observedDays,[{date,count:2,state:'warning'}])
+  assert.deepEqual(matched.rows[0].outcomeCounts,{success:1,warning:1})
+  const query = new URL(ctx.paths.at(-1),'http://local').searchParams
+  assert.deepEqual(query.getAll('status'), chosen.status)
+  assert.deepEqual(query.getAll('hide'), chosen.hide)
+  const failed = await callMcpTool('inspect_protection',{mode:'tasks',status:'failed'},ctx)
+  assert.equal(failed.total,0)
+  const filteredEvidence = await callMcpTool('get_inspection_evidence',{...cell,...chosen,offset:1},ctx)
+  assert.equal(filteredEvidence.events[0].id,'e1')
+  for(const args of [{mode:'points',status:'warning'},{mode:'tasks',hide:'bad'},{mode:'jobs',status:[]},{mode:'jobs',status:'retained'}])
+    await assert.rejects(callMcpTool('inspect_protection',args,ctx),{code:'invalid_arguments'})
   for(const name of ['inspect_protection','get_inspection_evidence']) {
     assert.ok(!listMcpTools(['vbm','one']).some(tool=>tool.name===name))
     await assert.rejects(callMcpTool(name,{},fixture(['vbm'],()=>assert.fail())),{code:'unknown_tool'})
@@ -64,8 +77,9 @@ test('inspection MCP tools are granted only to VBR, preserve exact UTC cells and
   await assert.rejects(callMcpTool('get_inspection_evidence',{...cell,date:'2026-02-30'},ctx),{code:'invalid_arguments'})
   const path=ctx.paths[0]
   assert.equal(isMcpReadPath('vbm',path),false)
-  for (const extra of ['&refresh=true','&format=page','&sourceId=elsewhere','&eventLimit=100','&limit=1'])
+  for (const extra of ['&refresh=true','&format=page','&sourceId=elsewhere','&eventLimit=100','&limit=1','&status=bad','&hide=maybe','&status='])
     assert.equal(isMcpReadPath('vbr',path+extra),false,extra)
+  assert.equal(isMcpReadPath('vbr',path.replace('mode=tasks','mode=points')+'&hide=empty'),false)
 })
 
 test('inspection summaries keep a usable next offset when a dense 90-day page exceeds the MCP byte budget',()=>{

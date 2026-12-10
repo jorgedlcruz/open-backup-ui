@@ -17,7 +17,7 @@ import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
 import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { downloadInspection } from '@/lib/protection-inspection/export'
 import { inspectionJobOptions, inspectionTypeOptions } from '@/lib/protection-inspection/labels'
-import type { InspectionDays, InspectionFilters, InspectionMode, InspectionPage } from '@/lib/protection-inspection/model'
+import { inspectionRowExclusions, inspectionSessionStatuses, type InspectionDays, type InspectionFilters, type InspectionMode, type InspectionPage } from '@/lib/protection-inspection/model'
 import { InspectionMatrix } from './inspection-matrix'
 import ops from '@/components/operations/operations.module.css'
 import styles from './inspection.module.css'
@@ -54,17 +54,24 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const search = query.get('q') ?? ''
   const selectedJobs = [...new Set(query.getAll('job').filter(Boolean))]
   const selectedTypes = [...new Set(query.getAll('type').filter(Boolean))]
+  const sessionMode = mode !== 'points'
+  const selectedStatuses = sessionMode ? inspectionSessionStatuses.filter(status => query.getAll('status').includes(status)) : []
+  const excludedRows = sessionMode ? inspectionRowExclusions.filter(rule => query.getAll('hide').includes(rule)) : []
   const [draft, setDraft] = useState(search)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const nameLabel = jobs ? t('Job name') : t('Workload name')
   const editing = draft.trim() !== search
   const filters: InspectionFilters = { search: search || undefined,
     job: selectedJobs.length > 1 ? selectedJobs : selectedJobs[0],
-    type: selectedTypes.length > 1 ? selectedTypes : selectedTypes[0] }
+    type: selectedTypes.length > 1 ? selectedTypes : selectedTypes[0],
+    status: selectedStatuses.length ? selectedStatuses : undefined,
+    hide: excludedRows.length ? excludedRows : undefined }
   const params = new URLSearchParams({ mode, days: String(days), limit: String(limit), offset: String(offset) })
   if (search) params.set('search', search)
   for (const job of selectedJobs) params.append('job', job)
   for (const type of selectedTypes) params.append('type', type)
+  for (const status of selectedStatuses) params.append('status', status)
+  for (const rule of excludedRows) params.append('hide', rule)
   const request = params.toString()
   const [revision, setRevision] = useState(0)
   const [sourceVersion, setSourceVersion] = useState(0)
@@ -80,7 +87,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const options = facets?.source === sourceVersion && facets.mode === mode ? facets.value : undefined
   const jobOptions = inspectionJobOptions(t, options?.jobs ?? [], selectedJobs)
   const typeOptions = inspectionTypeOptions(t, [...new Set([...(options?.types ?? []), ...selectedTypes])])
-  const activeCount = activeGridFilters({ query: draft, job: selectedJobs, type: selectedTypes })
+  const activeCount = activeGridFilters({ query: draft, job: selectedJobs, type: selectedTypes, status: selectedStatuses, hide: excludedRows })
 
   useEffect(() => {
     function restoreSearch() {
@@ -203,8 +210,18 @@ export function ProtectionInspection({ view }: { view: Lens }) {
         search={<label className={ops.search}><Search size={15} aria-hidden />
           <input type="search" style={{ flex: 1 }} aria-label={nameLabel} value={draft} placeholder={nameLabel} onChange={e => searchFor(e.target.value)} maxLength={160} />
         </label>}
-        onClear={() => change({ q: null, job: null, type: null })}
+        onClear={() => change({ q: null, job: null, type: null, status: null, hide: null })}
         filters={<FilterFields>
+          {sessionMode && <>
+            <FilterFacet title="Session outcomes" selected={selectedStatuses} onChange={status => change({ status })} defaultOpen options={[
+              { value: 'failed', label: t('Failed') }, { value: 'warning', label: t('Warning') },
+              { value: 'success', label: t('Succeeded') }, { value: 'running', label: t('Running') },
+              { value: 'other', label: t('Other') },
+            ]} />
+            <FilterFacet title="Hide rows" selected={excludedRows} onChange={hide => change({ hide })} defaultOpen options={[
+              { value: 'empty', label: t('No sessions') }, { value: 'successOnly', label: t('Successful sessions only') },
+            ]} />
+          </>}
           <FilterFacet title="Job" options={jobOptions} selected={selectedJobs} onChange={job => change({ job })} defaultOpen singleLine />
           <FilterFacet title={jobs ? 'Job type' : 'Object type'} options={typeOptions} selected={selectedTypes} onChange={type => change({ type })} defaultOpen />
         </FilterFields>}>

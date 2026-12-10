@@ -1,4 +1,7 @@
 {
+  "Session outcomes": "Session outcomes",
+  "Hide rows": "Hide rows",
+  "Successful sessions only": "Successful sessions only",
   "Confirmed workload sessions": "Confirmed workload sessions",
   "Unconfirmed workload matches": "Unconfirmed workload matches",
   "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR recorded these tasks, but the session evidence does not identify a single protected object.",

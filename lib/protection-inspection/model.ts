@@ -2,7 +2,11 @@
 export type InspectionMode = 'points' | 'tasks' | 'jobs'
 export type InspectionDays = 7 | 30 | 90
 export type InspectionJob = { id: string; name: string }
-export type InspectionStatus = 'retained' | 'success' | 'warning' | 'failed' | 'running' | 'other'
+export const inspectionSessionStatuses = ['success', 'warning', 'failed', 'running', 'other'] as const
+export const inspectionRowExclusions = ['empty', 'successOnly'] as const
+export type InspectionSessionStatus = typeof inspectionSessionStatuses[number]
+export type InspectionRowExclusion = typeof inspectionRowExclusions[number]
+export type InspectionStatus = 'retained' | InspectionSessionStatus
 export type InspectionEvent = {
   id: string
   at: string
@@ -42,7 +46,10 @@ export type InspectionSnapshot = {
   /** Real object tasks with several possible owners. Excluded from confirmed event counts. */
   unassignedTasks?: { event: InspectionEvent; candidateIds: string[] }[]
 }
-export type InspectionFilters = { search?: string; job?: string | string[]; type?: string | string[]; evidenceDay?: string; rowId?: string }
+export type InspectionFilters = {
+  search?: string; job?: string | string[]; type?: string | string[]; evidenceDay?: string; rowId?: string
+  status?: InspectionSessionStatus | InspectionSessionStatus[]; hide?: InspectionRowExclusion | InspectionRowExclusion[]
+}
 export type InspectionPage = InspectionSnapshot & {
   total: number
   offset: number
@@ -77,6 +84,14 @@ export function markInspectionDayIncomplete(row: DayCoverage, at?: string) {
 }
 
 const cellSeverity: InspectionStatus[] = ['failed', 'warning', 'running', 'other', 'success', 'retained']
+export function inspectionOutcomeCounts(events: readonly InspectionEvent[]): Partial<Record<InspectionSessionStatus, number>> {
+  const counts: Partial<Record<InspectionSessionStatus, number>> = {}
+  for (const { status } of events) {
+    if (status !== 'retained') counts[status] = (counts[status] ?? 0) + 1
+  }
+  return counts
+}
+
 export function inspectionCell(events: InspectionEvent[], complete: boolean): { count: number; state: InspectionStatus | 'empty' | 'unknown' } {
   const state = events.length ? cellSeverity.find(status => events.some(event => event.status === status)) ?? 'other'
     : complete ? 'empty' : 'unknown'
@@ -99,27 +114,44 @@ export function selectInspection(snapshot: InspectionSnapshot, filters: Inspecti
   const selectedJobs = selectionSet(filters.job)
   const selectedTypes = selectionSet(filters.type)
   const filterEventsByJob = selectedJobs.size > 0 && snapshot.mode !== 'jobs'
-  const matches = snapshot.rows.filter(row => {
+  const candidates = snapshot.rows.filter(row => {
     types.add(row.type)
     for (const job of row.jobs) jobs.set(job.id, job)
     if (snapshot.mode === 'jobs') jobs.set(row.id, { id: row.id, name: row.name })
     return (!filters.rowId || row.id === filters.rowId) && (!search || row.name.toLowerCase().includes(search)) &&
       (!selectedTypes.size || selectedTypes.has(row.type)) &&
       (!selectedJobs.size || (snapshot.mode === 'jobs' ? selectedJobs.has(row.id) : row.jobs.some(job => selectedJobs.has(job.id))))
-  }).sort(byName)
-  const rows = matches.slice(offset, offset + limit).map(row => {
-    const inWindow = row.events.filter(event => allowedDates.has(event.at.slice(0, 10)))
-    const events = (filterEventsByJob ? inWindow.filter(event => event.jobId && selectedJobs.has(event.jobId)) : inWindow)
-      .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
+  })
+  function scopeRow(row: InspectionRow, scopeDates: Set<string>): InspectionRow {
+    const inWindow = row.events.filter(event => scopeDates.has(event.at.slice(0, 10)))
+    const events = filterEventsByJob ? inWindow.filter(event => event.jobId && selectedJobs.has(event.jobId)) : inWindow
     const selected = { ...row, events }
     if (row.incompleteDates) {
-      selected.incompleteDates = row.incompleteDates.filter(date => allowedDates.has(date))
+      selected.incompleteDates = row.incompleteDates.filter(date => scopeDates.has(date))
       selected.complete = selected.incompleteDates.length === 0
       if (selected.complete) delete selected.incompleteDates
     }
     if (filterEventsByJob) {
       for (const event of inWindow) if (!event.jobId) markInspectionDayIncomplete(selected, event.at)
     }
+    return selected
+  }
+  const statuses = selectionSet(filters.status), hide = selectionSet(filters.hide)
+  let matches = candidates
+  const filterSessions = snapshot.mode !== 'points' && (statuses.size > 0 || hide.size > 0)
+  if (filterSessions) {
+    // Row inclusion is decided over the selected window, even when opening one day's evidence.
+    const windowDates = filters.evidenceDay ? new Set(days) : allowedDates
+    matches = candidates.map(row => scopeRow(row, windowDates)).filter(({ events, complete }) => {
+      if (statuses.size && !events.some(event => statuses.has(event.status))) return false
+      if (!complete) return true
+      if (!events.length) return !hide.has('empty')
+      return !hide.has('successOnly') || events.some(event => event.status !== 'success')
+    })
+  }
+  const rows = matches.sort(byName).slice(offset, offset + limit).map(row => {
+    const selected = filterSessions && !filters.evidenceDay ? row : scopeRow(row, allowedDates)
+    selected.events.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
     return selected
   })
   const next = offset + rows.length

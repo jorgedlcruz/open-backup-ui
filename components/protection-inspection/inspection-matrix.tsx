@@ -1,14 +1,14 @@
 'use client'
 // Open Backup UI v1.5.0
 
-import { memo, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { ArrowUpRight, CalendarDays, Check, ChevronRight, Circle, Clock3, Layers3, Monitor, TriangleAlert, X } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { inspectionCell, inspectionDayComplete, type InspectionEvent, type InspectionMode, type InspectionPage, type InspectionRow } from '@/lib/protection-inspection/model'
+import { inspectionCell, inspectionDayComplete, inspectionOutcomeCounts, type InspectionEvent, type InspectionMode, type InspectionPage, type InspectionRow } from '@/lib/protection-inspection/model'
 import { formatBytes } from '@/lib/utils'
 import { inspectionTypeLabel } from '@/lib/protection-inspection/labels'
 import styles from './inspection.module.css'
@@ -184,8 +184,8 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
   }, [dates])
   return <div className={styles.scroller} ref={scroller} onScroll={dismiss}>
     <table className={styles.matrix} aria-label={page.mode === 'jobs' ? t('Job sessions') : page.mode === 'points' ? t('Restore points') : t('Workload sessions')}
-      style={{ minWidth: `calc(var(--name-width) + ${dates.length * 36}px + 1rem)` }}>
-      <colgroup><col className={styles.nameColumn} />{dates.map(item => <col key={item.date}/>)}</colgroup>
+      style={{ '--day-count': dates.length } as CSSProperties}>
+      <colgroup><col className={styles.nameColumn} /><col span={dates.length} className={styles.dayColumn} /></colgroup>
       <thead><tr><th rowSpan={2} scope="col" className={styles.identity}>{page.mode === 'jobs' ? t('Job name') : t('Workload name')}</th>
         {months.map(month => <th key={month.key} colSpan={month.span} className={styles.month} title={month.title}><span>{month.title}</span></th>)}</tr>
         <tr>{dates.map(item => <th key={item.date} title={item.title} scope="col" aria-label={item.title} data-week={item.weekStart}>
@@ -211,7 +211,7 @@ const Grid = memo(function Grid({ page, inspect, preview, dismiss, hintId }: Gri
 })
 
 export function InspectionMatrix({ page }: { page: InspectionPage }) {
-  const { t, formatDate } = useI18n()
+  const { t, formatDate, formatNumber } = useI18n()
   const hintId = useId()
   const trigger = useRef<HTMLButtonElement | null>(null)
   const sheet = useRef<HTMLDivElement>(null)
@@ -246,6 +246,11 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
   }, [handlers])
   const states: State[] = page.mode === 'points' ? ['retained', 'empty', 'unknown'] : ['success', 'warning', 'failed', 'running', 'other', 'empty', 'unknown']
   const cell = hovered?.selection
+  const outcomes = cell && page.mode !== 'points' && cell.events.length > 1 ? inspectionOutcomeCounts(cell.events) : {}
+  const breakdown = (['failed', 'warning', 'running', 'other', 'success'] as const).flatMap(status => {
+    const count = outcomes[status]
+    return count ? [`${t(stateNames[status])} ${formatNumber(count)}`] : []
+  })
   return <><div className={styles.legend}>{states.map(state => <span key={state}>
     <i className={styles.stateMark} data-state={state}><StateMark state={state} /></i>{t(stateName(state, page.mode))}</span>)}</div>
     <p className="sr-only" id={hintId}>{t('Use the arrow keys to move between days and rows. Press Enter for details.')}</p>
@@ -253,6 +258,7 @@ export function InspectionMatrix({ page }: { page: InspectionPage }) {
     {hovered && cell && !open && createPortal(<div className={styles.tooltip} aria-hidden style={{
       left: hovered.x, top: hovered.y, transform: hovered.above ? 'translateY(-100%)' : undefined
     }}><strong>{cell.row.name}</strong><small>{formatDate(cell.date, fullDate)} UTC · {cell.events.length ? countText(page.mode, cell.events.length, t) : t(stateName(cell.state, page.mode))}</small>
+      {breakdown.length > 1 && <small>{breakdown.join(' · ')}</small>}
       {cell.events.slice(0, 3).map(event => <div key={event.id}><time>{formatDate(event.at, shortTime)}</time><span>{event.jobName || (event.kind ? inspectionTypeLabel(t, event.kind) : t(stateNames[event.status]))}</span>
         {event.sizeBytes != null && <b>{formatBytes(event.sizeBytes, 1)}</b>}</div>)}
       {cell.events.length > 3 && <small>{t('Open to see all records')}</small>}

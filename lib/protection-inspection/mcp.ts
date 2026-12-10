@@ -1,12 +1,12 @@
 // Open Backup UI v1.5.0
 import { page as boundPage, project } from '../mcp/data-page'
-import { inspectionCell, inspectionDayComplete, type InspectionEvent, type InspectionPage, type InspectionRow } from './model'
+import { inspectionCell, inspectionDayComplete, inspectionOutcomeCounts, type InspectionEvent, type InspectionPage, type InspectionRow } from './model'
 
 function rowIdentity(row: InspectionRow) {
   return { ...project(row, 'id name type href complete objectRef'), ...(row.incompleteDates && { incompleteDates: row.incompleteDates }) }
 }
 
-function summaryRow(row: InspectionRow) {
+function summaryRow(row: InspectionRow, includeOutcomes: boolean) {
   const byDate = new Map<string, InspectionEvent[]>()
   for (const event of row.events) {
     const date = event.at.slice(0, 10)
@@ -17,6 +17,7 @@ function summaryRow(row: InspectionRow) {
   return {
     ...rowIdentity(row),
     jobCount: row.jobs.length,
+    ...(includeOutcomes && { outcomeCounts: inspectionOutcomeCounts(row.events) }),
     observedDays: [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, events]) => ({
       date, ...inspectionCell(events, inspectionDayComplete(row, date)),
     })),
@@ -34,7 +35,7 @@ function coverage(page: InspectionPage) {
 // Keep raw events and unbounded facet lists off the MCP loopback transport.
 // The UI and MCP share UTC-day status and the completeness of the underlying evidence.
 export function inspectionMcpSummary(page: InspectionPage) {
-  const rows = boundPage(page.rows, { offset: 0, limit: page.rows.length }, summaryRow)
+  const rows = boundPage(page.rows, { offset: 0, limit: page.rows.length }, row => summaryRow(row, page.mode !== 'points'))
   const nextOffset = rows.nextOffset === null ? page.nextOffset : page.offset + rows.nextOffset
   return { ...coverage(page), total: page.total, offset: page.offset, nextOffset, rows: rows.items }
 }

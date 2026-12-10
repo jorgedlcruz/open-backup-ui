@@ -1,4 +1,7 @@
 {
+  "Session outcomes": "セッションの結果",
+  "Hide rows": "行を非表示",
+  "Successful sessions only": "成功したセッションのみ",
   "Confirmed workload sessions": "ワークロードとの対応を確認済みのセッション",
   "Unconfirmed workload matches": "ワークロードとの対応が未確認のタスク",
   "VBR recorded these tasks, but the session evidence does not identify a single protected object.": "VBR はこれらのタスクを記録しましたが、セッションの情報からは対象の保護オブジェクトを特定できません。",

@@ -33,8 +33,9 @@
 .legend i { width: 1.15rem; height: 1.05rem; font-style: normal; border-radius: .22rem }
 .legend i svg, .tile svg, .event header svg { width: .78rem; height: .78rem; stroke-width: 2.7 }
 .scroller { min-width: 0; max-height: 72vh; margin-inline: var(--grid-gutter); overflow: auto; overscroll-behavior-x: contain; scroll-padding-inline: calc(var(--name-width) + .4rem) .5rem; scroll-padding-block: 3.9rem .5rem; scrollbar-color: var(--border) transparent; isolation: isolate; border: 1px solid var(--border); border-radius: .6rem }
-.matrix { table-layout: fixed; width: 100%; border-collapse: separate; border-spacing: 0; font-size: .75rem; font-variant-numeric: tabular-nums }
+.matrix { --day-inset: .1875rem; table-layout: fixed; width: 100%; min-width: calc(var(--name-width) + var(--day-count) * 2.875rem); border-collapse: separate; border-spacing: 0; font-size: .75rem; font-variant-numeric: tabular-nums }
 .nameColumn { width: var(--name-width) }
+.dayColumn { width: calc((100% - var(--name-width)) / var(--day-count)) }
 .matrix thead { position: sticky; top: 0; z-index: 3 }
 .matrix thead th { color: var(--muted-foreground); font-weight: 500; background: var(--background); line-height: 1.15; padding: .33rem 0; text-align: center; border-bottom: 1px solid var(--border) }
 .matrix thead small { display: block; font-size: .63rem; margin-bottom: .18rem }
@@ -45,17 +46,18 @@
 .matrix tbody th, .matrix td { border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent) }
 .matrix tbody tr:last-child > * { border-bottom: 0 }
 .matrix tbody tr:is(:hover, :focus-within) td { background: color-mix(in srgb, var(--foreground) 4%, transparent) }
-.matrix td { padding: .28rem .125rem; vertical-align: middle; text-align: center }
-.matrix td:nth-child(2) { padding-inline-start: .55rem }
-.matrix td:last-child { padding-inline-end: .55rem }
-.matrix [data-week=true] { border-inline-start: 1px solid var(--border) }
+.matrix td { padding: .28rem var(--day-inset); vertical-align: middle; text-align: center }
+/* Draw the week boundary in the gutter without consuming space in Monday's cell. */
+.matrix [data-week=true] { position: relative }
+.matrix [data-week=true]::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 1px; background: var(--border); pointer-events: none }
 .name { display: flex; align-items: center; gap: .6rem }
 .name > div { min-width: 0; width: 100% }
 .name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start }
 .name a, .name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: .8125rem; font-weight: 600; line-height: 1.32 }
 .name a:hover, .event a:hover, .detailLink:hover { text-decoration: underline }
 .name small { font-size: .675rem; font-weight: 400; margin-top: .12rem }
-.tile { min-height: 1.7rem; width: 100%; min-width: 0; gap: .12rem; padding: 0 .05rem; border-radius: .3rem; cursor: pointer; font-size: .7rem; line-height: 1 }
+.tile { display: flex; height: 1.75rem; width: 100%; min-width: 0; gap: .12rem; padding: 0 .05rem; border-radius: .3rem; cursor: pointer; font-size: .7rem; line-height: 1; white-space: nowrap }
+.tile svg { flex-shrink: 0 }
 .tile b { font-weight: 700 }
 .tile:hover { filter: brightness(1.12) }
 .tile:focus-visible, .switch button:focus-visible, .name a:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; position: relative; z-index: 1 }
