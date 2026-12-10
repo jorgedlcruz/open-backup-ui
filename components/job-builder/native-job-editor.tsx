@@ -6,9 +6,10 @@ import { useI18n } from '@/components/providers/i18n-provider'
 import { DataLoading } from '@/components/ui/data-loading'
 import { applicationRequest,ApplicationRequestError } from '@/lib/api/application-request'
 import { type NativeJobType,nativeJobNames } from '@/lib/job-builder/native-job-types'
-import { jobDefinition,initialField,isRecord,type NativeRecord } from '@/lib/job-builder/rev3-form'
+import { applyPluginRetention,jobDefinition,initialField,isRecord,type NativeRecord } from '@/lib/job-builder/rev3-form'
 import { NativeField } from './native-fields'
 import { PlatformOptions } from './platform-options'
+import { UniversalPolicyPicker } from './universal-policy'
 import s from './builder.module.css'
 
 type Setup={revision:string;sourceName:string;sourceKey:string;job?:NativeRecord;version?:string}
@@ -52,7 +53,9 @@ export function NativeJobEditor({type,jobId}:{type:NativeJobType;jobId?:string})
     {saved?<Link className={s.button} href={'/vbr/jobs/'+saved}>{t('View job')}</Link>:
     data&&<section className={s.panel}><div className={s.panelHead}><h2>{review?t('Review'):t('Job settings')}</h2></div>
       <div className={s.panelBody}>{review?<pre className={s.code}>{JSON.stringify(data,null,2)}</pre>:
-      <PlatformOptions platform={preferred} sourceKey={setup!.sourceKey}><NativeField name="Job settings" schema={{...definition,properties:Object.fromEntries(Object.entries(definition.properties||{}).filter(([k])=>k!=='id'&&k!=='type'))}}
+      <PlatformOptions platform={preferred} sourceKey={setup!.sourceKey}>
+        {preferred !== undefined && <UniversalPolicyPicker sourceKey={setup!.sourceKey} onChange={profile=>{setData(applyPluginRetention(data,profile));setError('')}}/>}
+        <NativeField name="Job settings" schema={{...definition,properties:Object.fromEntries(Object.entries(definition.properties||{}).filter(([k])=>k!=='id'&&k!=='type'))}}
         value={data} onChange={v=>{if(isRecord(v))setData(v);setError('')}} preferred={preferred}/></PlatformOptions>}
       {uncertain&&<Link className={s.link} href="/vbr/jobs">{t('Check Jobs & Policies before trying again.')}</Link>}
       <div className={s.saveBar}>

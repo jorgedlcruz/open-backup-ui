@@ -7,8 +7,20 @@ const {supportedJob,nativeJobNames}=require('../lib/job-builder/native-job-types
 const {requireRev3,checkNativeRequest,readNativeJob}=require('../lib/job-builder/rev3-requests')
 const {pluginObjects}=require('../lib/job-builder/platform-job-options')
 const examples=require('./fixtures/rev3-jobs.json')
-const {initialField,jobDefinition}=require('../lib/job-builder/rev3-form')
+const {applyPluginRetention,initialField,jobDefinition}=require('../lib/job-builder/rev3-form')
 const id='88888888-8888-4888-8888-888888888888'
+for(const type of ['RedHatOpenStackBackupJob','VirtuozzoBackupJob'])test('Universal Hypervisor retention fits '+type+' without replacing its storage settings',()=>{
+  const example=examples[type]
+  const job={...example,storage:{...example.storage,gfsPolicy:{isEnabled:true,weekly:{isEnabled:true,desiredTime:'Friday',keepForNumberOfWeeks:1}}}}
+  const result=applyPluginRetention(job,{retentionDays:21,gfsWeeks:4,gfsMonths:7,gfsYears:0})
+  assert.equal(validateNativeJob(type,false,result),null)
+  assert.deepEqual(result.storage.retentionPolicy,{type:'Days',quantity:21})
+  assert.deepEqual(result.storage.gfsPolicy.weekly,{isEnabled:true,keepForNumberOfWeeks:4,desiredTime:'Friday'})
+  assert.deepEqual(result.storage.gfsPolicy.monthly,{isEnabled:true,keepForNumberOfMonths:7,desiredTime:'First'})
+  assert.deepEqual(result.storage.gfsPolicy.yearly,{isEnabled:false})
+  assert.equal(job.storage.gfsPolicy.weekly.keepForNumberOfWeeks,1)
+  assert.equal(result.storage.backupRepositoryId,job.storage.backupRepositoryId)
+})
 for(const [type,example] of Object.entries(examples))test('VBR rev3 contract for '+type,()=>{
   assert.ok(supportedJob(type));assert.ok(nativeJobNames[type])
   assert.equal(initialField(jobDefinition(type,false)).type,type)

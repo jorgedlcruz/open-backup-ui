@@ -3,6 +3,9 @@
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { builderDiagnostic } from '@/components/job-builder/diagnostics'
+import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
+import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
+import { JobMenuIcon, VirtualMachineJobMenu, type JobMenuPlatforms, type JobMenuStatus } from './virtual-machine-job-menu'
 import { nativeJobNames, supportedJob, type NativeJobType } from '@/lib/job-builder/native-job-types'
 import { FilterFields,GridColumnChoice,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
@@ -69,6 +72,32 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [query,setQuery] = React.useState('');
+  const [menuOpen, setMenuOpen] = React.useState(false)
+  const [menuPlatforms, setMenuPlatforms] = React.useState<JobMenuPlatforms | null>(null)
+  const [menuStatus, setMenuStatus] = React.useState<JobMenuStatus>('loading')
+  const [menuAttempt, setMenuAttempt] = React.useState(0)
+  React.useEffect(() => observeJobSourceChanges(() => {
+    setMenuOpen(false)
+    setMenuPlatforms(null)
+    setMenuStatus('loading')
+  }), [])
+  React.useEffect(() => {
+    if (!menuOpen) return
+    const controller = new AbortController()
+    setMenuStatus('loading')
+    applicationRequest<JobMenuPlatforms>('/api/vbr/job-builder/platforms', {signal: controller.signal})
+      .then(options => {
+        if (controller.signal.aborted) return
+        setMenuPlatforms(previous => options.discoveryAvailable ? options : previous ?? options)
+        setMenuStatus(options.discoveryAvailable ? 'ready' : 'error')
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return
+        if (error instanceof ApplicationRequestError && (error.kind === 'access' || [401, 403].includes(error.status))) setMenuPlatforms(null)
+        setMenuStatus('error')
+      })
+    return () => controller.abort()
+  }, [menuOpen, menuAttempt])
   const columns = React.useMemo<ColumnDef<VeeamBackupJob>[]>(() => [
     {
       accessorKey: "name",
@@ -299,7 +328,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                   </GridColumnChoice>
                 )
               })}
-          </fieldset></GridViewMenu><DropdownMenu>
+          </fieldset></GridViewMenu><DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger asChild>
               <Button size="sm">
                 <PlusIcon className="h-4 w-4" />{t("Create a job")}</Button>
@@ -318,20 +347,8 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                         <span>{t("Virtual machine")}…</span>
                       </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
-                        <DropdownMenuSubContent>
-                          <DropdownMenuItem asChild>
-                            <Link href="/vbr/jobs/create" className="cursor-pointer w-full flex items-center">
-                              <Server className="mr-2 h-4 w-4 text-blue-500" />
-                              <span className="ml-2">VMware vSphere</span>
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link href="/vbr/jobs/create?platform=hyperv" className="cursor-pointer w-full flex items-center">
-                              <Server className="mr-2 h-4 w-4 text-blue-500" />
-                              <span className="ml-2">Microsoft Hyper-V</span>
-                            </Link>
-                          </DropdownMenuItem>
-                          {rev3&&<NativeJobLinks types={['RedHatOpenStackBackupJob','VirtuozzoBackupJob']}/>}
+                        <DropdownMenuSubContent className="min-w-56 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
+                          <VirtualMachineJobMenu options={menuPlatforms} rev3={rev3} status={menuStatus} retry={() => setMenuAttempt(value => value + 1)}/>
                         </DropdownMenuSubContent>
                       </DropdownMenuPortal>
                     </DropdownMenuSub>
@@ -368,7 +385,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
 
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>
-                        <Building className="mr-2 h-4 w-4 text-blue-500" />
+                        <JobMenuIcon options={menuPlatforms} platform="entra" fallback={Building}/>
                         <span>Microsoft Entra ID...</span>
                       </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
@@ -385,7 +402,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
 
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>
-                        <Cloud className="mr-2 h-4 w-4 text-orange-400" />
+                        <JobMenuIcon options={menuPlatforms} platform="aws" fallback={Cloud}/>
                         <span>AWS</span>
                       </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
@@ -414,7 +431,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
 
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>
-                        <Cloud className="mr-2 h-4 w-4 text-blue-600" />
+                        <JobMenuIcon options={menuPlatforms} platform="azure" fallback={Cloud}/>
                         <span>Microsoft Azure</span>
                       </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
@@ -436,8 +453,8 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuSubContent>
-                    <DropdownMenuItem disabled><Server className="mr-2 h-4 w-4 text-blue-500" /> VMware vSphere</DropdownMenuItem>
-                    <DropdownMenuItem disabled><Server className="mr-2 h-4 w-4 text-blue-500" /> Microsoft Hyper-V</DropdownMenuItem>
+                    <DropdownMenuItem disabled><JobMenuIcon options={menuPlatforms} platform="vmware"/> VMware vSphere</DropdownMenuItem>
+                    <DropdownMenuItem disabled><JobMenuIcon options={menuPlatforms} platform="hyperv"/> Microsoft Hyper-V</DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuPortal>
               </DropdownMenuSub>

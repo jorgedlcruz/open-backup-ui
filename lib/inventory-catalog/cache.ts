@@ -23,22 +23,23 @@ export class InventoryCatalogCache {
     this.registrations.invalidate(scope)
   }
 
+  async registeredTypes(scope: string, readTypes: () => Promise<string[]>, signal: AbortSignal, refresh = false) {
+    const registration = await this.registrations.read(scope, async () => {
+      try {
+        return {complete: true, types: [...new Set(await readTypes())].sort()}
+      } catch (error) {
+        if (signal.aborted || error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name) ||
+          (error instanceof TopologyRequestError || error instanceof VbrRecoveryError) && error.status === 401) throw error
+        // The public inventory and backup counts can still be shown without the native summary.
+        return {complete: false, types: null}
+      }
+    }, signal, refresh)
+    return registration.types
+  }
+
   async read(scope: string, readTypes: (() => Promise<string[]>) | undefined,
     load: (types: string[] | null) => Promise<CatalogResult>, signal: AbortSignal, refresh: boolean) {
-    let types: string[] | null = null
-    if (readTypes) {
-      const registration = await this.registrations.read(scope, async () => {
-        try {
-          return {complete: true, types: [...new Set(await readTypes())].sort()}
-        } catch (error) {
-          if (signal.aborted || error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name) ||
-            (error instanceof TopologyRequestError || error instanceof VbrRecoveryError) && error.status === 401) throw error
-          // The public inventory and backup counts can still be shown without the native summary.
-          return {complete: false, types: null}
-        }
-      }, signal, refresh)
-      types = registration.types
-    }
+    const types = readTypes ? await this.registeredTypes(scope, readTypes, signal, refresh) : null
     return this.catalogs.read(JSON.stringify([scope, types]), () => load(types), signal, refresh)
   }
 }

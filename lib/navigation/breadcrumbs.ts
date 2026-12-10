@@ -87,6 +87,7 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
     const labels:Record<string,string>={'/vbr/jobs/create':'Create Backup Job','/vbr/jobs/create-backup-copy':'Create Backup Copy Job','/vbr/jobs/create-entraid':'Create Microsoft Entra ID Job'}
     if(labels[path])return [...trail,parent('/vbr/jobs'),{label:labels[path]}]
   }
+  if(path==='/vbr/jobs/new/proxmox')return [...trail,parent('/vbr/jobs'),{label:'New Proxmox VE backup job'}]
   const route=Object.keys(navigationLabels).sort((a,b)=>b.length-a.length).find(href=>path===href || path.startsWith(href+'/'))
   if(!route)return []
   if(route==='/vbm/recovery-center' && path!==route) {

@@ -12,6 +12,11 @@ const paths = {
 export type ProxmoxService = {
   id: string
   post: (operation: keyof typeof paths, body: unknown, account?:{rootWithSudo?:boolean}) => Promise<unknown>
+  jobDefaults: () => Promise<unknown>
+  clusters: () => Promise<unknown>
+  inventory: (offset:number, limit:number) => Promise<unknown>
+  validateJobName: (name:string) => Promise<unknown>
+  createJob: (settings:unknown) => Promise<unknown>
 }
 type RequestJson = (url: URL, method: string, headers: Record<string, string>, body: string | undefined, signal: AbortSignal) =>
   Promise<{ status: number; value: unknown }>
@@ -51,14 +56,15 @@ export async function openProxmoxService(origin: URL, send: RecoverySend, webTok
       throw new VbrRecoveryError('VBR could not authorize this account for its Proxmox VE plug-in.', [401,403].includes(reply.status)?reply.status:502)
     return result.data.access_token
   }
-  return {id:instanceId, async post(operation, body, account) {
-    const url = new URL(prefix + '/api/v1/proxmox/' + paths[operation], origin)
+  async function call(path:string,method:'GET'|'POST',body?:unknown,operation?:keyof typeof paths|'createJob',account?:{rootWithSudo?:boolean}) {
+    const url = new URL(prefix + '/api/v1/' + path, origin)
     const auth = await (credential ??= getPlatformToken())
-    const write = operation === 'register'
-    const uncertain = 'VBR could not confirm registration. Check VBR inventory and sessions before trying again.'
+    const write = operation === 'register' || operation==='createJob'
+    const uncertain = operation==='createJob' ? 'VBR could not confirm job creation. Check Jobs before trying again.' :
+      'VBR could not confirm registration. Check VBR inventory and sessions before trying again.'
     let response
     try {
-      response = await json(url, 'POST', {Authorization:'Bearer '+auth, Accept:'application/json','Content-Type':'application/json'},
+      response = await json(url, method, {Authorization:'Bearer '+auth, Accept:'application/json',...(body!==undefined?{'Content-Type':'application/json'}:{})},
         JSON.stringify(body), AbortSignal.any([signal,AbortSignal.timeout(60_000)]))
     } catch {
       throw new VbrRecoveryError(write ? uncertain : 'The Proxmox VE plug-in could not be reached.', 502, write)
@@ -71,5 +77,14 @@ export async function openProxmoxService(origin: URL, send: RecoverySend, webTok
         response.status >= 400 && response.status < 500 ? response.status : 502, unknown)
     }
     return response.value
-  }}
+  }
+  return {
+    id:instanceId,
+    post:(operation,body,account)=>call('proxmox/'+paths[operation],'POST',body,operation,account),
+    jobDefaults:()=>call('jobs/defaultSettings?jobMode=Backup','GET'),
+    clusters:()=>call('clusters','GET'),
+    inventory:(offset,limit)=>call('inventory?offset='+offset+'&limit='+limit,'GET'),
+    validateJobName:name=>call('jobs/validate','POST',{name}),
+    createJob:settings=>call('jobs','POST',settings,'createJob'),
+  }
 }

@@ -2,13 +2,14 @@
 // Open Backup UI v1.5.0
 import Link from 'next/link'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, Check, Database, Server } from 'lucide-react'
+import { ArrowLeft, BriefcaseBusiness, Check, Database, Server } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import builder from '@/components/job-builder/builder.module.css'
 import styles from './inventory-wizard.module.css'
 
 type WizardProps = {
   title: string
+  parent?: 'inventory' | 'jobs'
   description?: string
   sourceName?: string
   sourceDetail?: string
@@ -24,7 +25,7 @@ type WizardProps = {
 }
 
 export function InventoryWizard({
-  title, description, sourceName, sourceDetail, cancelHref = '/vbr/inventory', cancelDisabled,
+  title, parent = 'inventory', description, sourceName, sourceDetail, cancelHref = '/vbr/inventory', cancelDisabled,
   steps, step, onStepChange, locked, summaryTitle, summaryRows, children,
 }: WizardProps) {
   const { t, formatNumber } = useI18n()
@@ -45,8 +46,9 @@ export function InventoryWizard({
     <div className={`${builder.page} ${styles.page} ${steps.length <= 3 ? styles.compact : ''}`}>
       <header className={builder.header}>
         <div>
-          <Link className={`${builder.eyebrow} ${styles.inventoryLink}`} href="/vbr/inventory">
-            <Database size={14} aria-hidden="true" />{t('Inventory')}
+          <Link className={`${builder.eyebrow} ${styles.inventoryLink}`} href={parent === 'jobs' ? '/vbr/jobs' : '/vbr/inventory'}>
+            {parent === 'jobs' ? <BriefcaseBusiness size={14} aria-hidden /> : <Database size={14} aria-hidden />}
+            {parent === 'jobs' ? t('Jobs & policies') : t('Inventory')}
           </Link>
           <h1>{title}</h1>
           {description && <p>{description}</p>}

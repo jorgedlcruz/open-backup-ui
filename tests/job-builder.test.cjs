@@ -82,6 +82,23 @@ test('policy validation rejects empty enabled days, invalid times, and secret fi
   for(const [kind,settings] of [['retention',{...defaults.retention,syntheticDays:[]}],['schedule',{...defaults.schedule,time:'25:00'}],['schedule',{...defaults.schedule,days:[]}],['guest',{...defaults.guest,password:'secret'}]])assert.equal(profileInput.safeParse({kind,name:'Policy',description:'',settings}).success,false);
   assert.equal(profileEnvelope.safeParse({schemaVersion:2,profile:{}}).success,false);
 });
+test('Universal Hypervisor retention profiles coexist with original VM profiles and round-trip through export and storage',async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'universal-profile-'));
+  try {
+    const file=path.join(dir,'profiles.json'),store=new JobProfileStore(file);
+    await store.save(scope,{kind:'retention',name:'VMware daily',description:'',settings:defaults.retention});
+    const input={kind:'universalRetention',name:'Weekly archive',description:'',settings:{retentionDays:14,gfsWeeks:4,gfsMonths:0,gfsYears:0}};
+    const imported=profileEnvelope.parse(JSON.parse(JSON.stringify({schemaVersion:1,profile:input}))).profile;
+    const saved=await store.save(scope,imported);
+    const persisted=await new JobProfileStore(file).list(scope);
+    assert.deepEqual(persisted.map(p=>p.kind),['retention','universalRetention']);
+    assert.deepEqual(persisted[1],saved);
+    for(const settings of [{...input.settings,retentionDays:0},{...input.settings,gfsWeeks:-2},{...input.settings,synthetic:true}]) {
+      assert.equal(profileInput.safeParse({...input,settings}).success,false);
+    }
+    assert.equal(profileInput.safeParse({...input,kind:'retention'}).success,false);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
 test('profiles persist per source; revisions prevent lost updates and settings remain snapshots',async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'job-profiles-')),file=path.join(dir,'nested','profiles.json');
   try {

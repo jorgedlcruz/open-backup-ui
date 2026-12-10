@@ -3,14 +3,19 @@
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { enumLabel } from '@/lib/i18n/presentation'
-import { days, profileEnvelope, type Guest, type ProfileKind, type Retention, type Schedule } from '@/lib/job-builder/model'
+import { days, profileEnvelope, type Guest, type ProfileInput, type ProfileKind, type Retention, type Schedule, type UniversalRetention } from '@/lib/job-builder/model'
 import { builderDiagnostic } from './diagnostics'
 
 /** Presentation only: policy settings and the native VBR payload retain their values. */
 export function usePolicyPresentation() {
   const { t, locale, formatNumber } = useI18n()
   const dayLabel = (day: typeof days[number], short = false) => new Intl.DateTimeFormat(locale, { weekday: short ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + days.indexOf(day))))
-  function summary(kind: ProfileKind, value: Retention | Guest | Schedule): string {
+  function summary(kind: ProfileKind, value: ProfileInput['settings']): string {
+    if (kind === 'universalRetention') {
+      const v = value as UniversalRetention
+      const quantity = t('{count} days', {count: formatNumber(v.retentionDays)})
+      return v.gfsWeeks || v.gfsMonths || v.gfsYears ? quantity + ' · GFS' : quantity
+    }
     if (kind === 'retention') {
       const v = value as Retention
       const quantity = t(v.type === 'Days' ? '{count} days' : '{count} restore points', { count: formatNumber(v.quantity) })
