@@ -26,4 +26,4 @@ export function LensPreferences({initialDefault,children}:{initialDefault:LensId
   }
   return <Context.Provider value={{defaultView,saving,error,message,save}}>{children}</Context.Provider>
 }
-export function useLensPreference(){const value=useContext(Context);if(!value)throw new Error('Lens views require their preference provider.');return value}
+export function useOptionalLensPreference(){return useContext(Context)}

@@ -1,10 +1,11 @@
 'use client'
 // Open Backup UI v1.5.0
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { LensSwitcher } from '@/components/lens/lens-switcher'
+import { inspectionLensPreview } from '@/lib/lens/previews'
 import { FilterFacet } from '@/components/operations/filter-facet'
 import { FilterFields } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
@@ -17,7 +18,8 @@ import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
 import { activeGridFilters } from '@/lib/operations/grid-filters'
 import { downloadInspection } from '@/lib/protection-inspection/export'
 import { inspectionJobOptions, inspectionTypeOptions } from '@/lib/protection-inspection/labels'
-import { inspectionRowExclusions, inspectionSessionStatuses, type InspectionDays, type InspectionFilters, type InspectionMode, type InspectionPage } from '@/lib/protection-inspection/model'
+import { inspectionRowExclusions, inspectionSessionStatuses, inspectionWindows, type InspectionFilters, type InspectionMode, type InspectionPage } from '@/lib/protection-inspection/model'
+import { parseInspectionDays } from '@/lib/protection-inspection/query'
 import { InspectionMatrix } from './inspection-matrix'
 import ops from '@/components/operations/operations.module.css'
 import styles from './inspection.module.css'
@@ -47,7 +49,8 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const query = useSearchParams()
   const jobs = view === 'job-inspection'
   const mode: InspectionMode = jobs ? 'jobs' : query.get('mode') === 'tasks' ? 'tasks' : 'points'
-  const days: InspectionDays = query.get('days') === '90' ? 90 : query.get('days') === '30' ? 30 : 7
+  const requestedDays = query.get('days')
+  const days = requestedDays === '90' ? 30 : parseInspectionDays(requestedDays) ?? 7
   const limit = query.get('rows') === '50' ? 50 : 25
   const rawOffset = Number(query.get('offset'))
   const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset / limit) * limit : 0
@@ -83,12 +86,16 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const forceRequest = useRef<string | null>(null)
   const key = [sourceVersion, revision, request].join('|')
   const page = result?.key === key ? result.page : undefined
+  const inspection = useMemo(() => page ? inspectionLensPreview(page) : null, [page])
   const error = result?.key === key ? result.error : undefined
   const options = facets?.source === sourceVersion && facets.mode === mode ? facets.value : undefined
   const jobOptions = inspectionJobOptions(t, options?.jobs ?? [], selectedJobs)
   const typeOptions = inspectionTypeOptions(t, [...new Set([...(options?.types ?? []), ...selectedTypes])])
   const activeCount = activeGridFilters({ query: draft, job: selectedJobs, type: selectedTypes, status: selectedStatuses, hide: excludedRows })
 
+  useEffect(() => {
+    if (requestedDays === '90') updateQuery({ days: '30' }, true)
+  }, [requestedDays])
   useEffect(() => {
     function restoreSearch() {
       clearTimeout(searchTimer.current)
@@ -182,7 +189,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
       ? t('Inspect daily runs and open the exact job session.')
       : t('Inspect retained restore points and individual workload sessions by day.')}</p></div>
       <div className={ops.headerActions}><div className={ops.headerControls}>
-        <LensSwitcher view={view} snapshot={null} loading={false} stale={false} />
+        <LensSwitcher view={view} snapshot={null} inspection={inspection} loading={!page && !error} stale={!!error} />
         <Button variant="outline" size="sm" disabled={!page && !error} onClick={() => {
           forceRequest.current = request
           setRevision(value => value + 1)
@@ -197,7 +204,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
         <button aria-pressed={mode === 'tasks'} onClick={() => change({ mode: 'tasks' })}>{t('Workload sessions')}</button>
       </div>}
       <label className={styles.field}><span>{t('Time window')}</span><select value={days} onChange={e => change({ days: e.target.value })}>
-        {[7, 30, 90].map(value => <option key={value} value={value}>{t('{count} days', { count: value })}</option>)}</select></label>
+        {inspectionWindows.map(value => <option key={value} value={value}>{t('{count} days', { count: value })}</option>)}</select></label>
     </div>
     <section className={styles.card} aria-label={section} aria-busy={!page && !error}>
       <div className={styles.cardHead}><div><h2><CalendarDays size={17} aria-hidden />{section}</h2>

@@ -86,10 +86,15 @@ test('preview route uses authenticated context and cannot trigger a collection e
   const exports = {}, seen = [], context = { cacheKey: 'authenticated-source' }
   const dependencies = {
     '@/lib/server/vbr-read': { withVbrRead: async (_request, callback) => { seen.push('authenticated'); return callback(() => { throw Error('Must not read VBR') }, 'Source', null, context) } },
+    '@/lib/server/lens-preview-cache': { readLensPreviews: key => { assert.equal(key, context.cacheKey); seen.push('cache peek'); return {jobs:{total:3}} } },
     '@/lib/server/capacity-collector': { startCapacityCollector: () => { throw Error('Must not start collection') } },
     '@/lib/server/forecast-cache': { readForecastPreview: actual => { assert.equal(actual, context); return { preview: null } }, readForecastSnapshot: () => { throw Error('Must not refresh') }, startForecastRefresh: () => { throw Error('Must not refresh') } },
   }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/api/vbr/forecast/route.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports, require: name => dependencies[name] })
   const result = await exports.GET({ nextUrl: new URL('http://local/api/vbr/forecast?preview=1&refresh=1') })
   assert.equal(result.preview, null); assert.deepEqual(seen, ['authenticated'])
+  assert.deepEqual(Object.keys(result.gallery), [])
+  context.sourceId='configured'
+  const configured=await exports.GET({nextUrl:new URL('http://local/api/vbr/forecast?preview=1')})
+  assert.equal(configured.gallery.jobs.total,3);assert.deepEqual(seen,['authenticated','authenticated','cache peek'])
 })

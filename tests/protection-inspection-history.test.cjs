@@ -8,14 +8,14 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
 const { readInspectionHistory } = require('../lib/protection-inspection/history')
 const { TopologyRequestError } = require('../lib/topology/load')
 const schema = z.object({ id: z.string(), creationTime: z.string() })
-const path = '/api/v1/sessions?orderColumn=CreationTime&orderAsc=false&createdAfterFilter=2026-09-01&createdBeforeFilter=2026-11-30'
+const path = '/api/v1/sessions?orderColumn=CreationTime&orderAsc=false&createdAfterFilter=2026-11-01&createdBeforeFilter=2026-11-30'
 const signal = () => new AbortController().signal
 function endpoint(count, mutate) {
   const rows = Array.from({length: count}, (_,i) => ({id:'r'+i, creationTime:new Date(Date.UTC(2026,10,29) - i*1000).toISOString()}))
   const offsets = [], state = { active:0, peak:0 }
   async function read(request) {
     const params = new URL(request, 'http://vbr.invalid').searchParams
-    assert.equal(params.get('createdAfterFilter'),'2026-09-01')
+    assert.equal(params.get('createdAfterFilter'),'2026-11-01')
     const skip = Number(params.get('skip')), limit = Number(params.get('limit'))
     offsets.push(skip)
     state.peak = Math.max(state.peak, ++state.active)
@@ -38,7 +38,7 @@ test('large session and task histories read no more than three pages concurrentl
   }
 })
 
-test('a later unavailable page in 90-day history retains verified records, while a denied read never returns cached permissions',async()=>{
+test('a later unavailable page in 30-day history retains verified records, while a denied read never returns cached permissions',async()=>{
   const source=endpoint(46,(page,skip)=>{
     if (skip===10) throw new TopologyRequestError('Unavailable',502)
     return page

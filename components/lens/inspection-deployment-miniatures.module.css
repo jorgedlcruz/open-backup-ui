@@ -1,0 +1,58 @@
+/* Open Backup UI v1.5.0 */
+.matrix {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px 2px;
+  line-height: 1.1;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.matrix th, .matrix td { padding: 0; text-align: center; }
+.matrix th:first-child { text-align: start; }
+.nameColumn { width: 36%; }
+.matrix thead { color: var(--muted-foreground); font-size: 9px; }
+.matrix thead th { font-weight: 500; }
+.total, .rowName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.total { padding-inline-end: 4px; color: var(--foreground); }
+.total b { font-size: 16px; letter-spacing: -.4px; }
+.rowName { font-weight: 500; }
+.cell {
+  --tone: var(--muted-foreground);
+  display: grid;
+  place-items: center;
+  height: 14px;
+  border-radius: 3px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 33%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+}
+.cell[data-state=retained] { --tone: var(--ops-accent); font-size: 7px; }
+.cell[data-state=success] { --tone: var(--ops-chart-success); }
+.cell[data-state=failed] { --tone: var(--ops-chart-danger); }
+.cell[data-state=warning] { --tone: var(--ops-chart-warning); }
+.cell[data-state=running] { --tone: var(--ops-chart-active); }
+.cell[data-state=empty] { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.cell[data-state=unknown] { background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb,var(--tone) 14%,transparent) 3px 4px); }
+.deployment { width: 100%; display: flex; align-items: center; gap: 12px; }
+.runCount { flex: 0 1 auto; min-width: 42px; }
+.runCount strong { display: block; font-size: 25px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.runCount small, .chartTitle, .stageName { font-size: 9px; color: var(--muted-foreground); }
+.histogram { min-width: 0; flex: 1; }
+.chartTitle { display: block; margin-bottom: 3px; }
+.columns { display: flex; gap: 4px; }
+.column { flex: 1; min-width: 0; text-align: center; }
+.plot { display: flex; align-items: flex-end; justify-content: center; height: 24px; border-bottom: 1px solid var(--border); }
+.bar { width: 55%; max-width: 24px; border-radius: 2px 2px 0 0; background: var(--ops-chart-active); }
+.bar[data-peak=true] { background: var(--ops-chart-warning); }
+.stageName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.column b { display: block; font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.empty, .matrix .empty { padding: 7px; text-align: center; color: var(--muted-foreground); font-size: 10px; }
+@media (max-width: 800px) {
+  .matrix { border-spacing: 2px 1px; }
+  .cell { height: 12px; }
+  .total b { font-size: 14px; }
+  .plot { height: 17px; }
+}

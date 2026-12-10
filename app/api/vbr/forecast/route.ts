@@ -3,11 +3,15 @@ import { NextRequest } from 'next/server'
 import { withVbrRead } from '@/lib/server/vbr-read'
 import {startCapacityCollector} from '@/lib/server/capacity-collector'
 import {readForecastPreview,readForecastSnapshot,startForecastRefresh} from '@/lib/server/forecast-cache'
+import {readLensPreviews} from '@/lib/server/lens-preview-cache'
 
 export const dynamic='force-dynamic'
 export async function GET(request:NextRequest) {
   if(request.nextUrl.searchParams.get('preview')==='1') {
-    return withVbrRead(request,async(_read,_sourceName,_inventory,context)=>readForecastPreview(context))
+    return withVbrRead(request,async(_read,_sourceName,_inventory,context)=>({
+      ...readForecastPreview(context),
+      gallery: context.sourceId ? readLensPreviews(context.cacheKey) : {},
+    }))
   }
   startCapacityCollector()
   startForecastRefresh()

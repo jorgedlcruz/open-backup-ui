@@ -6,8 +6,8 @@ import { collection, field, page, project, type PageArgs } from './data-page'
 import { outcomeRate } from '../overview/outcome-rate'
 import { assessWorkload } from '../resilience/model'
 import { capacityTrend } from '../forecast/model'
-import { inspectionRowExclusions, inspectionSessionStatuses } from '../protection-inspection/model'
-import { inspectionRowFilters } from '../protection-inspection/query'
+import { inspectionRowExclusions, inspectionSessionStatuses, inspectionWindows } from '../protection-inspection/model'
+import { parseInspectionDays, inspectionRowFilters } from '../protection-inspection/query'
 
 export type { McpPlatform } from './data-views'
 export type McpReadRequest = { path: string }
@@ -31,7 +31,7 @@ const offset = z.number().int().min(0).max(1000000).default(0)
 const limit = z.number().int().min(1).max(50).default(20)
 const paging = {offset,limit,search:z.string().max(128).optional()}
 const inspectionMode = z.enum(['points','tasks','jobs'])
-const inspectionDays = z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7)
+const inspectionDays = z.literal(inspectionWindows).default(7)
 const filterText = (max:number) => z.string().min(1).max(max).regex(/^[^\u0000-\u001f\u007f]+$/u)
 const inspectionPath = '/api/vbr/protection-inspection'
 const alarmId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
@@ -86,7 +86,7 @@ export function isMcpReadPath(platform:McpPlatform, path:string):boolean {
   if (platform==='vbr') {
     if (route===inspectionPath) {
       const common = ['format','mode','days','offset','limit']
-      if (!valid('mode',inspectionMode.options) || !valid('days',['7','30','90']) ||
+      if (!valid('mode',inspectionMode.options) || parseInspectionDays(params.get('days')) === undefined ||
           !integer('offset',1000000) || !integer('limit',50) || Number(params.get('limit'))<1) return false
       if (!inspectionRowFilters(params,params.get('mode'))) return false
       const singleKeys = keys.filter(key => key !== 'status' && key !== 'hide')
@@ -335,7 +335,7 @@ function addInspectionTools(tools:Tool[]) {
     hide:z.union([hide,z.array(hide).min(1).max(inspectionRowExclusions.length)]).optional()}
   const sessionsOnly = (args:{mode:string;status?:unknown;hide?:unknown}) => args.mode !== 'points' || (!args.status && !args.hide)
   tools.push(define('inspect_protection',
-    'Daily VBR Protection Inspection and Job Inspection grid for 7, 30 or 90 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. In tasks and jobs, status selects rows with any matching observed outcome and keeps their other runs. hide can omit confirmed empty or entirely successful rows. Rows list observed days only. Missing evidence is possible on incompleteDates, or throughout an incomplete window if those dates are unavailable. Use nextOffset for more rows.',
+    'Daily VBR Protection Inspection and Job Inspection grid for 7 or 30 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. In tasks and jobs, status selects rows with any matching observed outcome and keeps their other runs. hide can omit confirmed empty or entirely successful rows. Rows list observed days only. Missing evidence is possible on incompleteDates, or throughout an incomplete window if those dates are unavailable. Use nextOffset for more rows.',
     z.strictObject({...common, search:filterText(128).optional(), type:filterText(128).optional(), offset, limit}).refine(sessionsOnly),
     async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
       format:'summary', mode:args.mode, days:args.days, offset:args.offset, limit:args.limit,

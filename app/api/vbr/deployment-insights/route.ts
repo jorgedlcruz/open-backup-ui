@@ -4,6 +4,8 @@ import { withVbrRead } from '@/lib/server/vbr-read'
 import { readDeploymentInsights } from '@/lib/deployment-insights/cache'
 import { deploymentView } from '@/lib/deployment-insights/presentation'
 import { deploymentScope } from '@/lib/deployment-insights/scope'
+import { deploymentLensPreview } from '@/lib/lens/previews'
+import { rememberLensPreview } from '@/lib/server/lens-preview-cache'
 
 export const dynamic='force-dynamic'
 export function GET(request:NextRequest) {
@@ -13,8 +15,12 @@ export function GET(request:NextRequest) {
     const evidence=await readDeploymentInsights(ctx.cacheKey,sourceName,read,ctx.signal,{
       enrich:query.get('enrich')==='true',refresh:query.get('refresh')==='true',getRevision:ctx.getRevision,
     },ctx.vmDisks)
-    return query.get('view')==='insights'
-      ? deploymentView(evidence,ctx.sourceKey,request.headers.get('x-deployment-version'),deploymentScope(query))
-      : evidence
+    if (query.get('view') !== 'insights') return evidence
+    const scope = deploymentScope(query)
+    const reply = deploymentView(evidence, ctx.sourceKey, request.headers.get('x-deployment-version'), scope)
+    if (ctx.sourceId && reply.model && !scope.workload && !scope.job) {
+      rememberLensPreview(ctx.cacheKey, 'deployment', deploymentLensPreview(reply.model))
+    }
+    return reply
   })
 }

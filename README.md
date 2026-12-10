@@ -4,6 +4,8 @@
 
 See what is protected, investigate failures, plan storage and recover data from one interface. The **v1.5.0 development build** adds Protection Inspection and Job Inspection under Protection Lens. Select a workload and day to see its retained restore points or open the individual backup task.
 
+Open the **Lens** menu at the top right of a lens to preview the other views. The inspection cards show daily results, and Deployment Insights shows where runs encountered bottlenecks. Each card displays a snapshot time when it has observations for your VBR connection. **Sample data** marks an illustrative preview.
+
 [Changes in v1.5.0 development](CHANGELOG.md#150-unreleased) · [v1.4.0 release notes](docs/releases/v1.4.0.md) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
 
 > [!IMPORTANT]
@@ -90,7 +92,7 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | --- | --- |
 | **Protection Lens** | Review estate health, investigate the current job queue, identify capacity pressure, and choose a default Lens. |
 | **Deployment insights** | Compare planned and actual run windows. Inspect bottlenecks, observed VMware transport and proxy use. Model capacity changes for a selected VMware job. |
-| **Protection Inspection and Job Inspection** | Review 7, 30 or 90 UTC days of retained restore points, workload sessions or job runs. Filter by name, job and type, inspect a day's evidence, or export the filtered results as CSV or JSON. VBR-scoped MCP clients can read the same cached evidence. |
+| **Protection Inspection and Job Inspection** | Review 7 or 30 UTC days of retained restore points, workload sessions or job runs. Filter by name, job and type, inspect a day's evidence, or export the filtered results as CSV or JSON. VBR-scoped MCP clients can read the same cached evidence. |
 | **Capacity Forecast** | Compare retained-file history and projections; explore growth/retention scenarios; review immutability and backup hygiene. Planning data uses the configured cache interval. A separate collector records physical capacity every 15 minutes. |
 | **Jobs & Policies** | Search and filter jobs; sort last/next runs; inspect workloads, sessions, logs, and supported retry chains; retain start, stop, retry, enable, and disable actions. |
 | **Job builder** | Create VMware vSphere or Hyper-V backup jobs using live workload/storage choices, policy settings, preflight checks, and a reviewable JSON payload. Existing backup-copy and Entra ID forms remain available. |

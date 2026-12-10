@@ -2,7 +2,8 @@
 
 ## 1.5.0 (unreleased)
 
-- Added Protection Inspection and Job Inspection for daily VBR restore points, workload tasks and job runs. Both lenses support 7-, 30- and 90-day windows, cached drill-downs, CSV and JSON exports, and read-only MCP inspection tools.
+- Added Protection Inspection and Job Inspection for daily VBR restore points, workload tasks and job runs. Both lenses support 7-day and 30-day windows, cached drill-downs, CSV and JSON exports, and read-only MCP inspection tools.
+- Restored visual previews in the Lens picker, including daily workload and job grids and a Deployment Insights bottleneck chart. Cards show the observation time for environment data and label illustrative charts as sample data.
 - Fixed Microsoft 365 repository capacity reads and aligned the overdue recovery-point count with the workloads shown in Pulse and MCP.
 
 ## 1.4.0

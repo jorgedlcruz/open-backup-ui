@@ -1,5 +1,9 @@
 // Open Backup UI v1.5.0
-import { inspectionRowExclusions, inspectionSessionStatuses, type InspectionDays, type InspectionFilters, type InspectionMode } from './model'
+import { inspectionRowExclusions, inspectionSessionStatuses, inspectionWindows, type InspectionFilters, type InspectionMode } from './model'
+
+export function parseInspectionDays(value: string | null) {
+  return inspectionWindows.find(days => String(days) === value)
+}
 
 function selections<T extends string>(params: URLSearchParams, key: string, allowed: readonly T[]) {
   const values = params.getAll(key)
@@ -21,9 +25,9 @@ export function parseInspectionQuery(params: URLSearchParams) {
     if (!allowed.has(key)) return
     if (!['job','type','status','hide'].includes(key) && params.getAll(key).length !== 1) return
   }
-  const mode = params.get('mode') ?? 'points', days = params.get('days') ?? '7'
+  const mode = params.get('mode') ?? 'points', days = parseInspectionDays(params.get('days') ?? '7')
   const refresh = params.get('refresh'), format = params.get('format') ?? 'page'
-  if (!['points','tasks','jobs'].includes(mode) || !['7','30','90'].includes(days) ||
+  if (!['points','tasks','jobs'].includes(mode) || days === undefined ||
       (refresh !== null && !['true','false'].includes(refresh)) || !['page','summary','evidence'].includes(format)) return
   function integer(field: string, fallback: number, min: number, max: number) {
     const text = params.get(field)
@@ -52,5 +56,5 @@ export function parseInspectionQuery(params: URLSearchParams) {
   }
   if (format === 'evidence' && (!filters.rowId || !filters.evidenceDay)) return
   if (format !== 'evidence' && (params.has('eventOffset') || params.has('eventLimit'))) return
-  return { mode: mode as InspectionMode, days: Number(days) as InspectionDays, filters, offset, limit, eventOffset, eventLimit, format, refresh: refresh === 'true' }
+  return { mode: mode as InspectionMode, days, filters, offset, limit, eventOffset, eventLimit, format, refresh: refresh === 'true' }
 }

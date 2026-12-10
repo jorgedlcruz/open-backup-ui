@@ -1,6 +1,7 @@
 // Open Backup UI v1.5.0
 export type InspectionMode = 'points' | 'tasks' | 'jobs'
-export type InspectionDays = 7 | 30 | 90
+export const inspectionWindows = [7, 30] as const
+export type InspectionDays = typeof inspectionWindows[number]
 export type InspectionJob = { id: string; name: string }
 export const inspectionSessionStatuses = ['success', 'warning', 'failed', 'running', 'other'] as const
 export const inspectionRowExclusions = ['empty', 'successOnly'] as const

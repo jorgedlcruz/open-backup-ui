@@ -7,6 +7,7 @@ import { ArrowRight, ArrowUpRight, BriefcaseBusiness, CalendarClock, CircleGauge
 import { Button } from '@/components/ui/button'
 import { DataLoading } from '@/components/ui/data-loading'
 import { LensSwitcher } from '@/components/lens/lens-switcher'
+import { deploymentLensPreview } from '@/lib/lens/previews'
 import { useI18n } from '@/components/providers/i18n-provider'
 import type { DeploymentInsights as Model, DeploymentJobInsight, Recommendation } from '@/lib/deployment-insights/model'
 import { deploymentScope } from '@/lib/deployment-insights/scope'
@@ -41,7 +42,7 @@ export function DeploymentInsights() {
   const timeLabel = scope.days===1 ? t('24 hours') : t('{count} days',{count:formatNumber(scope.days)})
   return <div className={`${ops.console} ${styles.dashboard}`}>
     <header className={ops.header}><div><h1>{t('Deployment insights')}</h1><p>{t('Find schedule conflicts and see where backup time is spent.')}</p></div>
-      <div className={ops.headerActions}><div className={ops.headerControls}><LensSwitcher view="deployment" snapshot={null} loading={false} stale={false} />
+      <div className={ops.headerActions}><div className={ops.headerControls}><LensSwitcher view="deployment" snapshot={null} deployment={model ? deploymentLensPreview(model) : null} loading={reading} stale={!!error || sourceChanged} />
         <Button size="sm" variant="outline" disabled={reading} onClick={reload}><RefreshCw size={14} className={reading ? 'animate-spin' : ''} />{t('Refresh')}</Button></div>
         {model && <span className={ops.source}>{model.sourceName} · {t('Updated {time}', {time:formatDate(model.asOf,{dateStyle:'medium',timeStyle:'short'})})}</span>}
       </div>

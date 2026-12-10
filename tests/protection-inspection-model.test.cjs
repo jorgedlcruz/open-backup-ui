@@ -54,7 +54,7 @@ test('job option labels keep the full name searchable and distinguish duplicate 
 })
 
 test('UTC calendar windows include the current day across year and leap-day boundaries', () => {
-  for (const n of [7, 30, 90]) {
+  for (const n of [7, 30]) {
     const days = inspectionDates(asOf, n)
     assert.equal(days.length, n)
     assert.equal(days.at(-1), '2026-01-02')

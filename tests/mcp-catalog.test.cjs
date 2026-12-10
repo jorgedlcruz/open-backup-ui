@@ -68,30 +68,32 @@ test('inspection MCP tools are granted only to VBR, preserve exact UTC cells and
   assert.equal(failed.total,0)
   const filteredEvidence = await callMcpTool('get_inspection_evidence',{...cell,...chosen,offset:1},ctx)
   assert.equal(filteredEvidence.events[0].id,'e1')
-  for(const args of [{mode:'points',status:'warning'},{mode:'tasks',hide:'bad'},{mode:'jobs',status:[]},{mode:'jobs',status:'retained'}])
+  for(const args of [{mode:'points',days:90},{mode:'points',status:'warning'},{mode:'tasks',hide:'bad'},{mode:'jobs',status:[]},{mode:'jobs',status:'retained'}])
     await assert.rejects(callMcpTool('inspect_protection',args,ctx),{code:'invalid_arguments'})
   for(const name of ['inspect_protection','get_inspection_evidence']) {
     assert.ok(!listMcpTools(['vbm','one']).some(tool=>tool.name===name))
     await assert.rejects(callMcpTool(name,{},fixture(['vbm'],()=>assert.fail())),{code:'unknown_tool'})
   }
   await assert.rejects(callMcpTool('get_inspection_evidence',{...cell,date:'2026-02-30'},ctx),{code:'invalid_arguments'})
+  await assert.rejects(callMcpTool('get_inspection_evidence',{...cell,days:90},ctx),{code:'invalid_arguments'})
   const path=ctx.paths[0]
+  assert.equal(isMcpReadPath('vbr',path.replace('days=7','days=90')),false)
   assert.equal(isMcpReadPath('vbm',path),false)
   for (const extra of ['&refresh=true','&format=page','&sourceId=elsewhere','&eventLimit=100','&limit=1','&status=bad','&hide=maybe','&status='])
     assert.equal(isMcpReadPath('vbr',path+extra),false,extra)
   assert.equal(isMcpReadPath('vbr',path.replace('mode=tasks','mode=points')+'&hide=empty'),false)
 })
 
-test('inspection summaries keep a usable next offset when a dense 90-day page exceeds the MCP byte budget',()=>{
+test('inspection summaries keep a usable next offset when a dense 30-day page exceeds the MCP byte budget',()=>{
   const {inspectionMcpSummary}=require('../lib/protection-inspection/mcp')
   const {inspectionDates}=require('../lib/protection-inspection/model')
-  const asOf='2026-12-09T07:00:00Z',dates=inspectionDates(asOf,90)
-  const rows=Array.from({length:25},(_,i)=>({id:String(i),name:'VM '+i,type:'VM',complete:true,jobs:[],
+  const asOf='2026-12-09T07:00:00Z',dates=inspectionDates(asOf,30)
+  const rows=Array.from({length:50},(_,i)=>({id:String(i),name:'VM '+i,type:'VM',complete:true,jobs:[],
     events:dates.map(at=>({id:at,at:at+'T07:00:00Z',status:'retained'}))}))
-  const out=inspectionMcpSummary({mode:'points',asOf,days:90,dates,inventoryComplete:true,warnings:[],rows,total:125,offset:50,nextOffset:75})
-  assert.ok(out.rows.length>0 && out.rows.length<25)
+  const out=inspectionMcpSummary({mode:'points',asOf,days:30,dates,inventoryComplete:true,warnings:[],rows,total:125,offset:50,nextOffset:100})
+  assert.ok(out.rows.length>0 && out.rows.length<50)
   assert.equal(out.nextOffset,50+out.rows.length)
-  assert.equal(out.rows[0].observedDays.length,90)
+  assert.equal(out.rows[0].observedDays.length,30)
 })
 
 test('discovery, invocation and the transport all enforce the granted platforms and exact routes', async()=>{

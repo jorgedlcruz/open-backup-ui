@@ -2,7 +2,7 @@
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test')
 const compile=file=>ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText
 require.extensions['.ts']=(mod,file)=>mod._compile(compile(file),file)
-const navigation=require('../lib/lens/navigation.ts'),{lensPreviews}=require('../lib/lens/previews.ts')
+const navigation=require('../lib/lens/navigation.ts'),{lensPreviews,inspectionLensPreview,deploymentLensPreview}=require('../lib/lens/previews.ts')
 const collection=data=>({data,available:true,complete:true})
 const snapshot=patch=>({sourceName:'VBR',range:'24h',from:'2026-10-24T00:00:00Z',fetchedAt:'2026-10-25T00:00:00Z',warnings:[],jobs:collection([]),sessions:collection([]),repositories:collection([]),security:collection([]),...patch})
 const session=(id,result,extra={})=>({id,name:id,sessionType:'BackupJob',state:'Stopped',creationTime:'2026-10-24T12:00:00Z',result:{result},...extra})
@@ -29,7 +29,31 @@ test('mini activity charts fold the whole selected window and preserve protectio
   const end=Date.parse('2026-10-25T00:00:00Z'),from=new Date(end-days*86400000).toISOString(),sessions=Array.from({length:100},(_,i)=>session(String(i),['Success','Warning','Failed'][i%3],{creationTime:new Date(end-1-i/100*days*86400000).toISOString()}))
   sessions.push(session('restore','Success',{sessionType:'RestoreVm'}),session('active','Failed',{state:'Working'}))
   const p=lensPreviews(snapshot({range,from,sessions:collection(sessions)}));assert.ok(p.overview.activity.length<=12);assert.equal(p.overview.activity.reduce((n,b)=>n+b.Success+b.Warning+b.Failed,0),100);assert.equal(p.overview.summary.completed,100)
+  assert.equal('sessions' in p.overview.summary, false)
  }
+})
+test('inspection miniatures match daily severity and preserve unknown days in the latest seven columns', () => {
+ const dates=Array.from({length:8},(_,n)=>'2026-12-'+String(n+1).padStart(2,'0'))
+ const daily=(date,status)=>({at:date+'T12:00:00Z',status})
+ const example={name:'Workload A',complete:false,incompleteDates:[dates[4]],events:[daily(dates[0],'failed'),daily(dates[1],'success'),daily(dates[1],'warning'),daily(dates[6],'failed')]}
+ const p=inspectionLensPreview({mode:'tasks',asOf:dates[7]+'T14:00:00Z',total:40,dates,rows:[example,example,example,example],inventoryComplete:true,warnings:[]})
+ assert.equal(p.total,40);assert.equal(p.rows.length,3);assert.equal(p.partial,true);assert.deepEqual(p.dates,dates.slice(1))
+ assert.deepEqual(p.rows[0],{name:'Workload A',cells:['warning','empty','empty','unknown','empty','failed','empty']})
+})
+test('deployment miniatures preserve scoped reported bottlenecks, run totals and partial coverage', () => {
+ const model={asOf:'2026-12-08T00:00:00Z',from:'2026-12-01T00:00:00Z',totals:{jobs:2,runs:8},bottlenecks:[{stage:'Target',runs:3}],coverage:{jobsComplete:true,sessionsComplete:true,failedReads:0,limited:false,hasMore:false}}
+ const p=deploymentLensPreview(model)
+ assert.deepEqual(p,{asOf:model.asOf,from:model.from,jobs:2,runs:8,stages:model.bottlenecks,partial:false})
+ assert.equal(deploymentLensPreview({...model,coverage:{...model.coverage,sessionsComplete:false}}).partial,true)
+})
+test('cached miniatures isolate credentials, keep newer evidence and expire separately by original observation', () => {
+ const {readLensPreviews,rememberLensPreview}=require('../lib/server/lens-preview-cache.ts')
+ const scope='preview-test',asOf=new Date().toISOString()
+ const base={asOf,mode:'jobs',total:3,rows:[],dates:[],partial:false}
+ rememberLensPreview(scope,'jobs',base)
+ rememberLensPreview(scope,'jobs',{...base,asOf:'2000-01-01T00:00:00Z',total:1})
+ rememberLensPreview(scope,'protection',{...base,mode:'points',asOf:'2000-01-01T00:00:00Z'})
+ assert.deepEqual(readLensPreviews('other-preview-test'),{});assert.deepEqual(readLensPreviews(scope),{jobs:base})
 })
 test('job previews keep running retries separate from unresolved failed or warning jobs',()=>{
  const p=lensPreviews(snapshot({jobs:collection([{id:'retry',status:'Running',lastResult:'Failed'},{id:'fail',lastResult:'Failed'},{id:'warning',lastResult:'Warning'},{id:'unknown'}])}))

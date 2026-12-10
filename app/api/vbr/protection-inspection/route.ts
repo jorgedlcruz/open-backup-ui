@@ -6,6 +6,8 @@ import { readInspection } from '@/lib/protection-inspection/cache'
 import { parseInspectionQuery } from '@/lib/protection-inspection/query'
 import { selectInspection } from '@/lib/protection-inspection/model'
 import { inspectionMcpEvidence, inspectionMcpSummary } from '@/lib/protection-inspection/mcp'
+import { inspectionLensPreview } from '@/lib/lens/previews'
+import { rememberLensPreview } from '@/lib/server/lens-preview-cache'
 
 export const dynamic = 'force-dynamic'
 export function GET(request: NextRequest) {
@@ -27,6 +29,9 @@ export function GET(request: NextRequest) {
       refresh: query.refresh, rowId: query.filters.rowId,
     })
     const page = selectInspection(snapshot, query.filters, query.offset, query.limit)
+    if (context.sourceId && !query.offset && !Object.keys(query.filters).length) {
+      rememberLensPreview(context.cacheKey, query.mode === 'jobs' ? 'jobs' : 'protection', inspectionLensPreview(page))
+    }
     if (query.format === 'summary') return inspectionMcpSummary(page)
     if (query.format === 'evidence') return inspectionMcpEvidence(page, query.eventOffset, query.eventLimit)
     return page

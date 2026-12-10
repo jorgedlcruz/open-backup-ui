@@ -323,7 +323,7 @@ test('job history includes jobs without runs and excluded infrastructure session
     '/api/v1/jobs/states':[ {id:id(1),name:'Nightly'}, {id:id(20),name:'New job'} ],
     '/api/v1/sessions':[run,{...run,id:id(98),sessionType:'Infrastructure'}],
   })
-  const {rows} = await collectInspection(read,'jobs',90,options('job-runs'))
+  const {rows} = await collectInspection(read,'jobs',30,options('job-runs'))
   assert.deepEqual(rows.map(row => row.events.map(event => event.id)), [[run.id],[]])
   assert.ok(rows.every(row => row.complete))
   assert.ok(calls.every(path => !path.includes('backupObjects') && !path.includes('taskSessions')))
@@ -360,14 +360,15 @@ test('job run history is shared with object inspection for the same principal an
   await readInspection(read,'jobs',30,{...input,refresh:true})
   assert.equal(calls.filter(path => path.startsWith('/api/v1/sessions?')).length,2)
 })
-test('request accepts 7/30/90 days and bounded exact-day detail; malformed inputs are rejected',()=>{
+test('inspection requests accept only 7 or 30 days and bounded exact-day detail',()=>{
   const parse = text => parseInspectionQuery(new URLSearchParams(text))
-  for (const days of [7,30,90]) assert.equal(parse('days='+days).days,days)
+  assert.equal(parse('').days,7)
+  for (const days of [7,30]) assert.equal(parse('days='+days).days,days)
   assert.deepEqual(parse('job=a&job=b&job=a&type=VM&type=Agent').filters, {job:['a','b'], type:['VM','Agent']})
   assert.deepEqual(parse('job=a&type=File%2CShare').filters, {job:'a', type:'File,Share'})
   assert.equal(parse('job=a&job=%00'), undefined)
   assert.equal(parse('search=a&search=b'), undefined)
   assert.equal(parse('format=evidence&rowId=abc&evidenceDay=2024-02-29&eventLimit=50').eventLimit,50)
-  for (const input of ['days=8','days=7&days=90','limit=51','mode=sessions','rowId=a%00b','offset=-1','format=evidence','evidenceDay=2025-02-29','eventLimit=3'])
+  for (const input of ['days=90','days=8','days=7&days=30','limit=51','mode=sessions','rowId=a%00b','offset=-1','format=evidence','evidenceDay=2025-02-29','eventLimit=3'])
     assert.equal(parse(input),undefined,input)
 })
