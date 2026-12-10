@@ -4,6 +4,7 @@ import { request } from 'node:https'
 import type { VBRSource } from './config-store'
 import type { RecoverySend } from './vbr-recovery'
 import { VbrRecoveryError } from '../recovery/error'
+import { openProxmoxService } from './vbr-proxmox-service'
 
 // Explorer is served by the VBR web listener. Its token audience differs from the public REST API.
 const salt = randomBytes(32)
@@ -85,5 +86,6 @@ export function explorerConnection(source: Source | undefined, signal:AbortSigna
       throw new VbrRecoveryError(mutation?'The Explorer request could not be confirmed. Check Sessions before trying again.':'VBR Explorer could not be reached.',502,mutation)
     }
   }
-  return {send,principalKey,origin:origin.origin}
+  return {send,principalKey,origin:origin.origin,
+    getProxmoxService: () => openProxmoxService(origin, send, token, jsonRequest, signal)}
 }

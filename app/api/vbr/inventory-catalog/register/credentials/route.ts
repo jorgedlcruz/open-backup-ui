@@ -10,14 +10,18 @@ import { TopologyRequestError } from '@/lib/topology/load'
 
 export const dynamic = 'force-dynamic'
 const headers = { 'Cache-Control': 'private, no-store' }
-const input = z.object({
+const accountInput = z.object({
   sourceKey: z.string().min(1).max(256),
   username: z.string().trim().min(1).max(256),
   password: z.string().min(1).max(4096),
   description: z.string().trim().max(1024).optional(),
 }).strict()
+const input = z.union([accountInput, accountInput.extend({
+  platform: z.literal('proxmox'), sshPort: z.number().int().min(1).max(65535), elevate: z.boolean(),
+}).strict()])
 const createdRecord = z.object({
-  id: z.string().uuid(), type: z.literal('Standard'), username: z.string(), description: z.string().nullish(),
+  id: z.string().uuid(), type: z.enum(['Standard','Linux']), username: z.string(), description: z.string().nullish(),
+  uniqueId: z.string().max(512).nullish(),
 })
 
 function failure(error: string, status: number, uncertain = false) {
@@ -38,9 +42,12 @@ export async function POST(request: NextRequest) {
   const parsed = input.safeParse(body)
   if (!parsed.success) return failure('Enter a username and password.', 400)
   const { sourceKey, username, password, description } = parsed.data
+  const ssh = 'platform' in parsed.data ? parsed.data : undefined
   const authorized = await withVbrRead(request, async (_read, _name, _browse, context) => {
     if (context.sourceKey !== sourceKey) throw new TopologyRequestError('The selected VBR source changed. Reopen the form.', 409)
-    return { revision: await context.getRevision() }
+    const revision = await context.getRevision()
+    if (ssh && revision !== '1.3-rev3') throw new TopologyRequestError('Proxmox VE cluster registration requires Veeam Backup & Replication 13.2 or later.', 409)
+    return { revision }
   })
   if (!authorized.ok) return authorized
   const { revision } = await authorized.json()
@@ -63,7 +70,10 @@ export async function POST(request: NextRequest) {
         Accept: 'application/json', 'Content-Type': 'application/json',
         'x-api-version': revision, Authorization: 'Bearer ' + connection.token,
       },
-      body: JSON.stringify({ type: 'Standard', username, password, description: description ?? '' }),
+      body: JSON.stringify({ username, password, description: description ?? '', ...(ssh ? {
+        type: 'Linux', authenticationType: 'Password', SSHPort: ssh.sshPort, elevateToRoot: ssh.elevate,
+        addToSudoers: false, useSu: false,
+      } : { type: 'Standard' }) }),
     })
     if (response.status === 401) return failure('Reconnect the VBR data source.', 401)
     if (response.status === 403) return failure('Your VBR account cannot add credentials.', 403)
@@ -72,10 +82,11 @@ export async function POST(request: NextRequest) {
     }
     if (response.status !== 201) return unknownOutcome()
     const record = createdRecord.safeParse(await response.json())
-    if (!record.success) return unknownOutcome()
+    if (!record.success || record.data.type !== (ssh ? 'Linux' : 'Standard')) return unknownOutcome()
     const account = record.data
     return NextResponse.json({ credential: {
-      id: account.id, name: vmwareCredentialLabel(account.username, account.description ?? description), type: account.type,
+      id: ssh ? account.uniqueId || account.id : account.id,
+      name: vmwareCredentialLabel(account.username, account.description ?? description), type: account.type,
     } }, { headers, status: 201 })
   } catch {
     return unknownOutcome()

@@ -33,22 +33,20 @@ const vmwareDescriptions: Partial<Record<Kind,string>> = {
   VcfAutomation:'Connect a VMware Cloud Foundation Automation instance to inventory the workloads it manages.',
 }
 
-export function SourceTypeChoices({ kinds, kind, onChange }: { kinds: Kind[]; kind: Kind; onChange: (kind: Kind)=>void }) {
+export function SourceTypeChoices({ kinds, kind, onChange, disabled }: { kinds: Kind[]; kind: Kind; onChange: (kind: Kind)=>void; disabled: boolean }) {
   const { t } = useI18n()
-  return <fieldset className={styles.choices}>
-    <legend className="sr-only">{t('Source type')}</legend>
-    {kinds.map(type => {
-      const Icon = icons[type]
-      const description=vmwareDescriptions[type]
-      return <label className={styles.choice} key={type}>
-        <Icon size={21} aria-hidden />
-        <span className={styles.choiceText}><strong>{t(registrationLabels[type])}</strong>
-          {description && <small>{t(description)}</small>}
-        </span>
-        <input type="radio" name="source-type" value={type} checked={type===kind} onChange={()=>onChange(type)}/>
-      </label>
-    })}
-  </fieldset>
+  const Icon = icons[kind]
+  const description = vmwareDescriptions[kind]
+  return <label className={builder.field+' '+styles.sourceType}>
+    <span><Icon size={16} aria-hidden/>{t('Source type')}</span>
+    <select value={kind} disabled={disabled} onChange={event=>{
+      const selected=kinds.find(value=>value===event.target.value)
+      if (selected) onChange(selected)
+    }}>
+      {kinds.map(type=><option value={type} key={type}>{t(registrationLabels[type])}</option>)}
+    </select>
+    {description && <small>{t(description)}</small>}
+  </label>
 }
 
 function credentialOrCertificate(field: RegistrationField) {

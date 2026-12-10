@@ -25,10 +25,23 @@
 .summary dl div { min-width: 0; }
 .footer { gap: .65rem; flex-wrap: wrap; }
 .actions { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
+.compact { max-width: 74rem; }
+.compact .workspace { grid-template-columns: minmax(0, 1fr) minmax(13rem, 17rem); gap: 1rem 1.4rem; }
+.compact .rail { position: static; grid-column: 1 / -1; }
+.compact .rail ol { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .55rem; }
+.compact .rail li:not(:last-child) { display: flex; align-items: center; gap: .55rem; }
+.compact .rail li:not(:last-child)::after { content: ''; width: 1.25rem; height: 1px; background: var(--border); }
+.compact .rail .step { width: auto; padding: .4rem .55rem; gap: .5rem; align-items: center; }
+.compact .rail .step > span { width: 1.45rem; height: 1.45rem; }
+.compact .source { margin-bottom: .65rem; }
+.compact .content { grid-column: 1; }
+.compact .summary { grid-column: 2; }
 @container (max-width: 58rem) {
   .workspace { grid-template-columns: 9rem minmax(0, 1fr); }
   .page .summary { grid-column: 2; position: static; }
   .summary dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+  .compact .workspace { grid-template-columns: minmax(0, 1fr) minmax(11.5rem, 14rem); }
+  .compact .summary dl { display: block; }
 }
 @container (max-width: 41rem) {
   .workspace { display: flex; flex-direction: column; gap: 1rem; }
@@ -38,6 +51,8 @@
   .rail .step { padding: .5rem; gap: .4rem; }
   .step small { display: none; }
   .page .summary { margin: 0; }
+  .compact .rail li:not(:last-child)::after { display: none; }
+  .compact .rail .step { min-height: 2.5rem; }
 }
 @container (max-width: 30rem) {
   .rail .step:not([aria-current]) div { display: none; }

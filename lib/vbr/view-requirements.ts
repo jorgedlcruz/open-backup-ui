@@ -21,6 +21,7 @@ const routeMinimums: Record<string, VbrRevision> = {
   '/vbr/inventory/active-directory': '1.3-rev3',
   '/vbr/inventory/providers': '1.3-rev3',
   '/vbr/inventory/register/openstack': '1.3-rev3',
+  '/vbr/inventory/register/proxmox': '1.3-rev3',
   '/vbr/inventory/register/virtuozzo': '1.3-rev3',
   '/vbr/inventory/register/unstructured': '1.3-rev1',
   '/settings/identity/users': '1.3-rev1',

@@ -36,6 +36,8 @@ test('plug-in tiles follow advertised extensions, observed server registrations 
   assert(managedServerTypes.hyperv.includes('SCVMM'))
   assert.equal(pluginSetupHref('gcp',true),'/vbr/inventory/providers/gcp/setup')
   assert.equal(pluginSetupHref('openstack',true),'/vbr/inventory/register/openstack')
+  assert.equal(pluginSetupHref('proxmox',true),'/vbr/inventory/register/proxmox')
+  assert.equal(pluginSetupHref('proxmox',false),'/vbr/inventory/platforms/proxmox')
   assert.equal(pluginSetupHref('gcp',false),'/vbr/inventory/platforms/gcp')
 })
 function sample(kind) {
@@ -236,6 +238,21 @@ test('inline VMware credentials bind a single standard-account write to the sele
   respond=()=>{throw Error('sensitive-fixture')}
   assert.equal((await(await send(input)).json()).uncertain,true)
   assert.equal(calls.length,6)
+  const ssh = {...input, platform:'proxmox', sshPort:2222, elevate:true}
+  assert.equal((await send(ssh)).status,409)
+  revision='1.3-rev3'
+  assert.equal((await send({...ssh,sshPort:65536})).status,400)
+  assert.equal((await send({...ssh,sourceKey:'another-source'})).status,409)
+  assert.equal(calls.length,6)
+  respond=()=>Response.json({...record,type:'Linux',uniqueId:id(12),authenticationType:'Password'},{status:201})
+  const saved=await send(ssh)
+  assert.equal(saved.status,201)
+  assert.deepEqual(await saved.json(),{credential:{id:id(12),name:'root (ESXi test)',type:'Linux'}})
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body),{type:'Linux',username:'root',password:input.password,description:'ESXi test',
+    authenticationType:'Password',SSHPort:2222,elevateToRoot:true,addToSudoers:false,useSu:false})
+  respond=()=>Response.json(record,{status:201})
+  assert.equal((await(await send(ssh)).json()).uncertain,true)
+  assert.equal(calls.length,8)
 })
 test('cloud inventory picks the latest execution for each provider with its own result and detail URL', async()=>{
   const {readCloudRuns}=require('../lib/inventory-catalog/cloud-runs.ts')

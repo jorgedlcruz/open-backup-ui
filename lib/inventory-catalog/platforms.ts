@@ -27,7 +27,7 @@ export function managedPlatform(key:string|undefined) {return key && Object.hasO
 
 
 export function pluginSetupHref(platform:string, canRegister:boolean) {
-  if (canRegister && ['openstack','virtuozzo'].includes(platform)) return '/vbr/inventory/register/'+platform
+  if (canRegister && ['openstack','virtuozzo','proxmox'].includes(platform)) return '/vbr/inventory/register/'+platform
   if (canRegister && ['aws','azure','gcp'].includes(platform)) return '/vbr/inventory/providers/'+platform+'/setup'
   return '/vbr/inventory/platforms/'+platform
 }

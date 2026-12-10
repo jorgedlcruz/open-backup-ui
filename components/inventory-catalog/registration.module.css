@@ -1,14 +1,10 @@
 /* Open Backup UI v1.5.0 */
-.choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13.5rem),1fr));gap:.65rem;min-width:0}
-.choice {display:flex;align-items:center;gap:.7rem;min-width:0;min-height:4rem;padding:.8rem .95rem;border:1px solid var(--border);border-radius:.6rem;background:var(--background);cursor:pointer}
-.choice:hover {border-color:var(--muted-foreground)}
-.choice:has(input:checked) {background:color-mix(in srgb,var(--primary) 8%,var(--card));border-color:var(--primary)}
-.choice:has(input:focus-visible) {outline:2px solid var(--ring,var(--primary));outline-offset:2px}
-.choice svg {flex:none;color:var(--primary)}
-.choiceText {flex:1;min-width:0;display:grid;gap:.3rem;overflow-wrap:anywhere}
-.choiceText strong {font-size:.83rem;font-weight:600}
-.choiceText small {font-size:.75rem;line-height:1.5;color:var(--muted-foreground)}
-.choice input {width:1rem;height:1rem;accent-color:var(--primary);flex:none}
+.sourceType {max-width:34rem;margin:0 0 1rem}
+.sourceType span {display:flex;align-items:center;gap:.45rem}
+.sourceType svg {color:var(--primary)}
+.sourceType small {color:var(--muted-foreground);font-size:.75rem;line-height:1.5}
+.fieldGroup+.fieldGroup {margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)}
+.fieldGroup h3 {font-size:.84rem;line-height:1.5;font-weight:600;margin:0 0 .65rem}
 .blocks {display:grid;gap:1rem;min-width:0}
 .fields {align-items:start}
 .fields label {margin:0}
@@ -20,7 +16,6 @@
 .review div {display:grid;grid-template-columns:minmax(7rem,.8fr) minmax(0,1.25fr);gap:1rem;font-size:.84rem}
 .review dt {color:var(--muted-foreground)}
 .review dd {white-space:pre-wrap;overflow-wrap:anywhere;font-weight:550}
-.edit {display:flex;justify-content:flex-end;margin-top:.85rem}
 @media(max-width:640px){.fields {grid-template-columns:1fr}.review div{grid-template-columns:1fr;gap:.15rem}}
 
 
@@ -34,3 +29,13 @@
 .formError {display:flex;align-items:flex-start;gap:.65rem;padding:.9rem 1rem;border:1px solid var(--border);border-left:3px solid var(--ops-warning,#e9bf64);border-radius:.55rem;background:var(--card);font-size:.83rem;overflow-wrap:anywhere}
 .formError svg {flex:none;color:var(--ops-warning,#e9bf64)}
 .formError a {margin-inline-start:.5rem}
+.resultActions {margin-top:1rem}
+.clusterNodes {list-style:none;margin:0;padding:0}
+.clusterNodes li+li {border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem}
+.nodeIdentity {display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin-bottom:.6rem;overflow-wrap:anywhere}
+.nodeIdentity svg {color:var(--primary);flex:none}
+.nodeIdentity span,.nodeStorage small {font-size:.78rem;color:var(--muted-foreground)}
+.nodeWarning {display:flex;gap:.3rem;align-items:center;color:var(--ops-warning,#e9bf64)}
+.nodeStorage {display:flex;flex-wrap:wrap;align-items:end;gap:.5rem .8rem;margin-top:.7rem}
+.nodeStorage label {margin:0;min-width:9rem}
+.nodeStorage small {flex-basis:100%}

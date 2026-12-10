@@ -8,6 +8,7 @@ import builder from '@/components/job-builder/builder.module.css'
 import styles from './registration.module.css'
 
 type Props = {
+  proxmox?: {load: () => Promise<Pick<RegistrationOptions, 'sourceKey' | 'credentials'>>}
   sourceKey: string
   busy: boolean
   onBusyChange: (busy:boolean)=>void
@@ -16,7 +17,7 @@ type Props = {
   onCancel: ()=>void
 }
 
-export function VmwareCredentialForm({sourceKey,busy,onBusyChange,onSaved,onRefresh,onCancel}:Props) {
+export function InventoryCredentialForm({sourceKey,busy,onBusyChange,onSaved,onRefresh,onCancel,proxmox}:Props) {
   const {t}=useI18n()
   const pending=useRef(false)
   const [error,setError]=useState('')
@@ -36,7 +37,8 @@ export function VmwareCredentialForm({sourceKey,busy,onBusyChange,onSaved,onRefr
     try {
       const result=await applicationRequest<{credential:Option}>('/api/vbr/inventory-catalog/register/credentials',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({sourceKey,username,password,...(description?{description}:{})}),
+        body:JSON.stringify({sourceKey,username,password,...(description?{description}:{}),
+          ...(proxmox ? { platform:'proxmox', sshPort:Number(fields.get('sshPort')), elevate:fields.has('elevate') } : {})}),
       })
       if (!result?.credential?.id || !result.credential.name) throw new Error()
       onSaved(result.credential)
@@ -58,7 +60,7 @@ export function VmwareCredentialForm({sourceKey,busy,onBusyChange,onSaved,onRefr
     pending.current=true
     onBusyChange(true)
     try {
-      const options=await applicationRequest<RegistrationOptions>('/api/vbr/inventory-catalog/register?family=vmware')
+      const options=await (proxmox ? proxmox.load() : applicationRequest<RegistrationOptions>('/api/vbr/inventory-catalog/register?family=vmware'))
       if (options.sourceKey!==sourceKey) throw new Error(t('The selected data source has changed.'))
       onRefresh(options.credentials)
     } catch (cause) {
@@ -77,6 +79,12 @@ export function VmwareCredentialForm({sourceKey,busy,onBusyChange,onSaved,onRefr
       <label className={builder.field}><span>{t('Password')}</span>
         <input required name="password" type="password" maxLength={4096} autoComplete="new-password"/>
       </label>
+      {proxmox && <>
+        <label className={builder.field}><span>{t('SSH port')}</span>
+          <input required type="number" name="sshPort" min={1} max={65535} defaultValue={22}/>
+        </label>
+        <label className={builder.toggle}><input type="checkbox" name="elevate"/>{t('Elevate account with sudo')}</label>
+      </>}
       <label className={builder.field+' '+builder.wide}><span>{t('Description')} <small>({t('Optional')})</small></span>
         <input name="description" maxLength={1024} autoComplete="off"/>
       </label>
@@ -89,3 +97,5 @@ export function VmwareCredentialForm({sourceKey,busy,onBusyChange,onSaved,onRefr
     </div>
   </form>
 }
+
+export { InventoryCredentialForm as VmwareCredentialForm }

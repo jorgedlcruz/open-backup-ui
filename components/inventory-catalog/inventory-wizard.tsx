@@ -42,7 +42,7 @@ export function InventoryWizard({
   }, [step])
 
   return (
-    <div className={`${builder.page} ${styles.page}`}>
+    <div className={`${builder.page} ${styles.page} ${steps.length <= 3 ? styles.compact : ''}`}>
       <header className={builder.header}>
         <div>
           <Link className={`${builder.eyebrow} ${styles.inventoryLink}`} href="/vbr/inventory">
@@ -63,7 +63,7 @@ export function InventoryWizard({
         </div>
       )}
       <div className={styles.workspace}>
-        <nav aria-label={t('Progress')} className={styles.rail}>
+        {steps.length>1 && <nav aria-label={t('Progress')} className={styles.rail}>
           <ol>
             {steps.map(({ label, hint }, index) => {
               const complete = index < step
@@ -82,7 +82,7 @@ export function InventoryWizard({
               )
             })}
           </ol>
-        </nav>
+        </nav>}
         <div ref={content} className={styles.content} role="region" tabIndex={-1} aria-label={steps[step]?.label || title}>
           {children}
         </div>
