@@ -40,15 +40,19 @@
 .nameColumn { width: var(--name-width) }
 .dayColumn { width: calc((100% - var(--name-width) - var(--days-total-width)) / var(--day-count)) }
 .totalColumn { width: var(--days-total-width) }
-.matrix thead { position: sticky; top: 0; z-index: 3; background: color-mix(in srgb, var(--popover) 88%, transparent) }
+.matrix thead {
+  --calendar-header: color-mix(in srgb, var(--popover) 82%, var(--muted-foreground));
+  --calendar-caption: color-mix(in srgb, var(--muted-foreground) 75%, var(--foreground));
+  position: sticky; top: 0; z-index: 3; background: var(--calendar-header);
+}
 .matrix thead th { color: var(--foreground); font-weight: 500; line-height: 1.15; padding: .3rem 0 .45rem; text-align: center; border-bottom: 1px solid var(--border); vertical-align: bottom }
-.matrix thead small { display: block; color: var(--muted-foreground); font-weight: 400; font-size: .63rem; margin-bottom: .15rem }
-.matrix thead th[data-weekend=true] { color: var(--muted-foreground); font-weight: 400 }
-.matrix thead th[aria-current=date] { color: var(--ops-accent); box-shadow: inset 0 -2px var(--ops-accent) }
-.matrix thead .month { color: var(--muted-foreground); text-align: left; padding: .5rem var(--day-inset) .15rem; height: 1.3rem; border-bottom: 0; font-weight: 500 }
+.matrix thead small { display: block; color: var(--calendar-caption); font-weight: 400; font-size: .63rem; margin-bottom: .15rem }
+.matrix thead th[data-weekend=true] { color: var(--calendar-caption); font-weight: 400 }
+.matrix thead th[aria-current=date] { color: color-mix(in srgb, var(--ops-accent) 80%, var(--foreground)); box-shadow: inset 0 -2px var(--ops-accent) }
+.matrix thead .month { color: var(--calendar-caption); text-align: left; padding: .5rem var(--day-inset) .15rem; height: 1.3rem; border-bottom: 0; font-weight: 500 }
 .month span { display: block; position: sticky; width: max-content; max-width: 100%; left: calc(var(--name-width) + .4rem); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .matrix .identity { position: sticky; left: 0; z-index: 2; text-align: start; padding: .35rem .7rem .35rem var(--report-gutter); color: var(--foreground) }
-.scroller[data-scrollable=true] .identity { background: var(--popover) }
+.scroller[data-scrollable=true] .identity { background: var(--calendar-header, var(--popover)) }
 .matrix thead .identity { z-index: 4; font-weight: 600 }
 .matrix .dayTotal { text-align: end; padding-inline: .4rem var(--report-gutter); overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
 .matrix thead .dayTotal { font-size: .72rem; line-height: 1.25 }
