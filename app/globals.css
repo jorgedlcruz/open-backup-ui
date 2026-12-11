@@ -9,6 +9,10 @@
 
 body {
     @apply overscroll-none bg-transparent antialiased;
+    --font-geist-sans: 'Geist Variable';
+    --font-geist-mono: 'Geist Mono Variable';
+    --font-manrope: 'Manrope Variable';
+    --font-roboto: 'Roboto Variable';
     --text-family: var(--font-geist-sans), sans-serif;
     --breadcrumb-font-size: var(--ops-small, .75rem);
     --control-font-size: var(--ops-caption, .75rem);
