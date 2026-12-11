@@ -1,4 +1,7 @@
 {
+  "Proxy & worker inventory": "Inventario de proxies y workers",
+  "Search proxies, workers, hosts, or IDs": "Buscar proxies, workers, hosts o ID",
+  "Proxy & worker inventory filters": "Filtros del inventario de proxies y workers",
   "Review backup proxies and deploy or test Proxmox VE workers.": "Revisa los proxies de backup y despliega o prueba workers de Proxmox VE.",
   "Proxmox VE worker": "Worker de Proxmox VE",
   "Add worker": "Añadir worker",

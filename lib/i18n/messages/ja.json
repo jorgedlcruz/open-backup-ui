@@ -1,4 +1,7 @@
 {
+  "Proxy & worker inventory": "プロキシとワーカーの一覧",
+  "Search proxies, workers, hosts, or IDs": "プロキシ、ワーカー、ホスト、または ID を検索",
+  "Proxy & worker inventory filters": "プロキシとワーカーの一覧フィルター",
   "Review backup proxies and deploy or test Proxmox VE workers.": "バックアッププロキシを確認し、Proxmox VE ワーカーを展開またはテストします。",
   "Proxmox VE worker": "Proxmox VE ワーカー",
   "Add worker": "ワーカーを追加",

@@ -1,4 +1,7 @@
 {
+  "Proxy & worker inventory": "Список прокси и рабочих узлов",
+  "Search proxies, workers, hosts, or IDs": "Искать прокси, рабочие узлы, хосты или идентификаторы",
+  "Proxy & worker inventory filters": "Фильтры списка прокси и рабочих узлов",
   "Review backup proxies and deploy or test Proxmox VE workers.": "Просматривайте прокси резервного копирования, развёртывайте и проверяйте рабочие узлы Proxmox VE.",
   "Proxmox VE worker": "Рабочий узел Proxmox VE",
   "Add worker": "Добавить рабочий узел",

@@ -1,4 +1,7 @@
 {
+  "Proxy & worker inventory": "代理和工作节点清单",
+  "Search proxies, workers, hosts, or IDs": "搜索代理、工作节点、主机或 ID",
+  "Proxy & worker inventory filters": "代理和工作节点清单筛选器",
   "Review backup proxies and deploy or test Proxmox VE workers.": "查看备份代理，部署或测试 Proxmox VE 工作节点。",
   "Proxmox VE worker": "Proxmox VE 工作节点",
   "Add worker": "添加工作节点",

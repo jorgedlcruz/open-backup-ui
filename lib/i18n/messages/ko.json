@@ -1,4 +1,7 @@
 {
+  "Proxy & worker inventory": "프록시 및 워커 목록",
+  "Search proxies, workers, hosts, or IDs": "프록시, 워커, 호스트 또는 ID 검색",
+  "Proxy & worker inventory filters": "프록시 및 워커 목록 필터",
   "Review backup proxies and deploy or test Proxmox VE workers.": "백업 프록시를 검토하고 Proxmox VE 워커를 배포하거나 테스트합니다.",
   "Proxmox VE worker": "Proxmox VE 워커",
   "Add worker": "워커 추가",

@@ -331,7 +331,7 @@ export class VeeamApiClient {
     return this.request('/repositories', { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
   }
 
-  async getProxyInventory(signal?: AbortSignal): Promise<import('@/lib/proxies/model').ProxyInventory> {
+  async getProxyInventory(signal?: AbortSignal): Promise<import('@/lib/proxies/model').ProxyInventory & { sourceKey: string }> {
     return this.request('/proxies', { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
   }
 

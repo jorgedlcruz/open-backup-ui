@@ -32,13 +32,14 @@ export const proxyHostSchema = z.object({
 export type ProxyConfig = z.infer<typeof proxyConfigSchema>
 export type ProxyState = z.infer<typeof proxyStateSchema>
 export type ProxyHost = z.infer<typeof proxyHostSchema>
+export type ProxyWorker = { id: string; name: string; hostName?: string; status?: string }
 export type ProxyInventory = {
   sourceName: string; fetchedAt: string; apiRevision: string; warnings: string[];
   configs: Evidence<ProxyConfig>; states: Evidence<ProxyState>; hosts: Evidence<ProxyHost>;
 }
 export type ProxyRow = {
   id: string; name: string; type: string; hostName: string; hostId: string | null; hostConflict: boolean;
-  config: ProxyConfig | null; state: ProxyState | null; host: ProxyHost | null;
+  config: ProxyConfig | null; state: ProxyState | null; host: ProxyHost | null; worker?: ProxyWorker;
 }
 export const proxyHref = (id: string) => `/vbr/infrastructure/proxies/${encodeURIComponent(id)}`
 export const proxyType = (type: string) => ({ ViProxy: 'VMware', HvProxy: 'Hyper-V off-host', GeneralPurposeProxy: 'General purpose', NutanixAHV: 'Nutanix AHV', PVE: 'Proxmox VE' }[type] || type)
@@ -73,6 +74,58 @@ export function buildProxies(data: ProxyInventory): ProxyRow[] {
       hostName: hostConflict ? 'Conflicting host references' : host?.name || config?.server?.hostName || state?.hostName || 'Not reported' }
   })
 }
+function workerPlacement(name: string, host?: string | null) {
+  const normalizedHost = host?.trim().toLowerCase().replace(/\.$/, '')
+  if (!normalizedHost) return null
+  return JSON.stringify([name.trim().toLowerCase(), normalizedHost])
+}
+
+/** Both inventories must belong to the same VBR source. */
+export function mergeProxyWorkers(coreRows: ProxyRow[], workers: ProxyWorker[]): ProxyRow[] {
+  if (!workers.length) return coreRows
+  const remaining = new Map(workers.map(worker => [worker.id.toLowerCase(), worker]))
+  const matched = new Map<string, ProxyWorker>()
+  const pveRows = coreRows.filter(row => row.type === 'PVE')
+  function match(row: ProxyRow, worker: ProxyWorker) {
+    matched.set(row.id, worker)
+    remaining.delete(worker.id.toLowerCase())
+  }
+  for (const row of pveRows) {
+    const worker = remaining.get(row.id.toLowerCase())
+    if (worker) match(row, worker)
+  }
+
+  // VBR can issue separate IDs for the same worker. Require a unique name and host on both sides.
+  const proxiesByPlacement = new Map<string, ProxyRow | null>()
+  for (const row of pveRows) {
+    if (matched.has(row.id) || row.hostConflict) continue
+    const hosts = [row.state?.hostName, row.config?.server?.hostName, row.host?.name]
+    const keys = new Set(hosts.map(host => workerPlacement(row.name, host)))
+    for (const key of keys) {
+      if (key) proxiesByPlacement.set(key, proxiesByPlacement.has(key) ? null : row)
+    }
+  }
+  const candidates = new Map<ProxyRow, ProxyWorker | null>()
+  for (const worker of remaining.values()) {
+    const key = workerPlacement(worker.name, worker.hostName)
+    const row = key && proxiesByPlacement.get(key)
+    if (row) candidates.set(row, candidates.has(row) ? null : worker)
+  }
+  for (const [row, worker] of candidates) {
+    if (worker) match(row, worker)
+  }
+
+  const rows = coreRows.map(row => {
+    const worker = matched.get(row.id)
+    return worker ? { ...row, worker } : row
+  })
+  for (const worker of remaining.values()) {
+    rows.push({ id: 'worker:' + worker.id, name: worker.name, type: 'PVE', hostName: worker.hostName || 'Not reported',
+      hostId: null, hostConflict: false, config: null, state: null, host: null, worker })
+  }
+  return rows
+}
+
 export function proxyIssues(row: ProxyRow) {
   return {
     offline: row.state?.isOnline === false,
@@ -91,7 +144,9 @@ export const defaultProxyFilters: ProxyFilters = { query: '', issue: 'all', type
 export function matchesProxy(row: ProxyRow, filters: ProxyFilters) {
   const issues = proxyIssues(row), limit = taskLimit(row)
   const query = filters.query.trim().toLowerCase()
-  if (query && ![row.id, row.name, row.hostId, row.hostName, proxyType(row.type), row.type, row.host?.type, row.config?.description, row.state?.description].join(' ').toLowerCase().includes(query)) return false
+  if (query && ![row.id, row.name, row.hostId, row.hostName, proxyType(row.type), row.type, row.host?.type,
+    row.config?.description, row.state?.description, row.worker?.id, row.worker?.name, row.worker?.hostName,
+    row.worker?.status].join(' ').toLowerCase().includes(query)) return false
   if (filters.type !== 'all' && filters.type !== row.type) return false
   if (filters.transport !== 'all' && filters.transport !== transport(row).key) return false
   if (filters.tasks === 'unknown' && limit !== null || filters.tasks === 'zero' && limit !== 0 || filters.tasks === 'positive' && (limit === null || limit <= 0)) return false
