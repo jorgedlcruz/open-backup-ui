@@ -19,6 +19,7 @@ const routeMinimums: Record<string, VbrRevision> = {
   '/vbr/jobs/cloud-policies': '1.3-rev3',
   '/vbr/jobs/native': '1.3-rev3',
   '/vbr/jobs/new/proxmox': '1.3-rev3',
+  '/vbr/infrastructure/proxies/new/proxmox': '1.3-rev3',
   '/vbr/inventory/active-directory': '1.3-rev3',
   '/vbr/inventory/providers': '1.3-rev3',
   '/vbr/inventory/register/openstack': '1.3-rev3',

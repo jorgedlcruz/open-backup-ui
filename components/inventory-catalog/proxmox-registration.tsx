@@ -4,8 +4,7 @@ import Link from 'next/link'
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, CircleCheck, Network, Plus, Server, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
-import { vbrError } from '@/lib/i18n/vbr-errors'
-import type { Translator } from '@/lib/i18n/presentation'
+import { proxmoxError } from '@/lib/i18n/vbr-errors'
 import type { Option } from '@/lib/inventory-catalog/registration'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
@@ -31,11 +30,6 @@ function request<T>(body: Record<string, unknown>) {
   return applicationRequest<T>(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 }
 
-function proxmoxError(t: Translator, message: string) {
-  const rejected = /^The Proxmox VE plug-in rejected the request \(HTTP (\d{3})\)\.$/.exec(message)
-  if (rejected) return t('The Proxmox VE plug-in rejected the request (HTTP {status}).', { status: rejected[1] })
-  return t(vbrError(t, message))
-}
 
 function NodeStorage({ node, sourceKey, reviewId, value, disabled, onChange, onLoadingChange }: {
   node: ClusterNode; sourceKey: string; reviewId: string; value: string; disabled: boolean; onChange: (id: string) => void

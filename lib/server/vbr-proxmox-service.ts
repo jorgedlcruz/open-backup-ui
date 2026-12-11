@@ -17,6 +17,15 @@ export type ProxmoxService = {
   inventory: (offset:number, limit:number) => Promise<unknown>
   validateJobName: (name:string) => Promise<unknown>
   createJob: (settings:unknown) => Promise<unknown>
+  workers: (offset:number) => Promise<unknown>
+  workerPlacement: (resource:'storages'|'networks',clusterId:string,offset:number) => Promise<unknown>
+  workerDefaults: (clusterId:string) => Promise<unknown>
+  workerRecommendation: (tasks:number) => Promise<unknown>
+  validateWorkerName: (name:string) => Promise<unknown>
+  validateWorkerNetwork: (settings:unknown) => Promise<unknown>
+  createWorker: (settings:unknown,test:boolean) => Promise<unknown>
+  testWorker: (id:string) => Promise<unknown>
+  workerSession: (id:string) => Promise<unknown>
 }
 type RequestJson = (url: URL, method: string, headers: Record<string, string>, body: string | undefined, signal: AbortSignal) =>
   Promise<{ status: number; value: unknown }>
@@ -56,11 +65,13 @@ export async function openProxmoxService(origin: URL, send: RecoverySend, webTok
       throw new VbrRecoveryError('VBR could not authorize this account for its Proxmox VE plug-in.', [401,403].includes(reply.status)?reply.status:502)
     return result.data.access_token
   }
-  async function call(path:string,method:'GET'|'POST',body?:unknown,operation?:keyof typeof paths|'createJob',account?:{rootWithSudo?:boolean}) {
+  async function call(path:string,method:'GET'|'POST',body?:unknown,operation?:keyof typeof paths|'createJob'|'createWorker'|'testWorker',account?:{rootWithSudo?:boolean}) {
     const url = new URL(prefix + '/api/v1/' + path, origin)
     const auth = await (credential ??= getPlatformToken())
-    const write = operation === 'register' || operation==='createJob'
-    const uncertain = operation==='createJob' ? 'VBR could not confirm job creation. Check Jobs before trying again.' :
+    const write = operation === 'register' || operation==='createJob' || operation==='createWorker' || operation==='testWorker'
+    const uncertain = operation==='createWorker' ? 'VBR could not confirm worker deployment. Check Proxies & Workers before trying again.' :
+      operation==='testWorker' ? 'VBR could not confirm the worker test. Check Sessions before trying again.' :
+      operation==='createJob' ? 'VBR could not confirm job creation. Check Jobs before trying again.' :
       'VBR could not confirm registration. Check VBR inventory and sessions before trying again.'
     let response
     try {
@@ -72,7 +83,7 @@ export async function openProxmoxService(origin: URL, send: RecoverySend, webTok
     if (response.status < 200 || response.status >= 300) {
       if (operation==='nodes' && response.status===500)
         throw new VbrRecoveryError(discoveryFailure(response.value,account?.rootWithSudo===true),502)
-      const unknown = write && response.status >= 500
+      const unknown = write && (response.status >= 500 || response.status===408)
       throw new VbrRecoveryError(unknown ? uncertain : 'The Proxmox VE plug-in rejected the request (HTTP '+response.status+').',
         response.status >= 400 && response.status < 500 ? response.status : 502, unknown)
     }
@@ -86,5 +97,14 @@ export async function openProxmoxService(origin: URL, send: RecoverySend, webTok
     inventory:(offset,limit)=>call('inventory?offset='+offset+'&limit='+limit,'GET'),
     validateJobName:name=>call('jobs/validate','POST',{name}),
     createJob:settings=>call('jobs','POST',settings,'createJob'),
+    workers:offset=>call('workers?offset='+offset+'&limit=200','GET'),
+    workerPlacement:(resource,clusterId,offset)=>call('workers/'+resource+'?offset='+offset+'&limit=200','POST',{clusterId}),
+    workerDefaults:clusterId=>call('workers/defaultConfiguration','POST',{clusterId}),
+    workerRecommendation:tasks=>call('workers/recommendedVmSettings?maxConcurrentTasks='+tasks+'&forLocal=false','GET'),
+    validateWorkerName:workerName=>call('workers/validateWorkerName','POST',{workerName}),
+    validateWorkerNetwork:settings=>call('workers/validateNetworkSettings','POST',settings),
+    createWorker:(settings,test)=>call('workers'+(test?'?startTestSession=true':''),'POST',settings,'createWorker'),
+    testWorker:id=>call('workers/'+z.string().uuid().parse(id)+'/test','POST',undefined,'testWorker'),
+    workerSession:id=>call('sessions/'+z.string().uuid().parse(id),'GET'),
   }
 }

@@ -16,7 +16,7 @@ export const navigationLabels: Record<string,string> = {
   '/vbr/jobs':'Jobs & Policies', '/vbr/jobs/profiles':'Policy Profiles', '/vbr/policies':'Policy Profiles', '/vbr/protected-data':'Protected Data',
   '/vbr/inventory/virtual':'Virtual Infrastructure', '/vbr/inventory/protection-groups':'Physical and Cloud',
   '/vbr/inventory/unstructured':'Unstructured Data', '/vbr/inventory/entra':'Microsoft Entra ID',
-  '/vbr/infrastructure/repositories':'Backup Repositories', '/vbr/infrastructure/proxies':'Backup Proxies', '/vbr/infrastructure/managed-servers':'Managed Servers',
+  '/vbr/infrastructure/repositories':'Backup Repositories', '/vbr/infrastructure/proxies':'Proxies & workers', '/vbr/infrastructure/managed-servers':'Managed Servers',
   '/vbm/dashboard':'Dashboard', '/vbm/jobs':'Backup Jobs', '/vbm/protected-items':'Protected Objects', '/vbm/organizations':'Organizations', '/vbm/recovery-center':'Recovery Center',
   '/vbm/infrastructure/repositories':'Backup Repositories', '/vbm/infrastructure/proxies':'Backup Proxies',
   '/analytics/threat-center':'Threat Center', '/analytics/alarms':'Alarms Overview', '/analytics/dashboards':'Dashboards',
@@ -88,6 +88,7 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
     if(labels[path])return [...trail,parent('/vbr/jobs'),{label:labels[path]}]
   }
   if(path==='/vbr/jobs/new/proxmox')return [...trail,parent('/vbr/jobs'),{label:'New Proxmox VE backup job'}]
+  if(path==='/vbr/infrastructure/proxies/new/proxmox')return [...trail,{label:'Backup Infrastructure'},parent('/vbr/infrastructure/proxies'),{label:'Proxmox VE worker'}]
   const route=Object.keys(navigationLabels).sort((a,b)=>b.length-a.length).find(href=>path===href || path.startsWith(href+'/'))
   if(!route)return []
   if(route==='/vbm/recovery-center' && path!==route) {

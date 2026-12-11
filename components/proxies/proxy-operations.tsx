@@ -7,7 +7,9 @@ import { FilterCondition,FilterFields,GridViewMenu } from '@/components/operatio
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
 import { SortableGrid } from '@/components/ui/sortable-grid'
-import { useCallback,useMemo,useState } from 'react'
+import { useCallback,useEffect,useMemo,useState } from 'react'
+import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
+import { ProxmoxWorkerInventory } from './proxmox-worker-inventory'
 
 import { Empty,Loading,Notice,Pager,Panel,SearchBox,date,useEvidence,useRefresh } from '@/components/investigation/shared'
 import ops from '@/components/operations/operations.module.css'
@@ -101,6 +103,11 @@ function ProxyDetail({ row }: { row: ProxyRow }) {
   </>
 }
 export function ProxyOperations({ id }: { id?: string }) {
+  const [sourceEpoch,setSourceEpoch]=useState(0)
+  useEffect(()=>observeJobSourceChanges(()=>setSourceEpoch(value=>value+1)),[])
+  return <ProxyView key={sourceEpoch} id={id} />
+}
+function ProxyView({ id }: { id?: string }) {
   const { revision, refresh } = useRefresh()
   const load = useCallback((signal: AbortSignal) => veeamApi.getProxyInventory(signal), [])
   const { data, error, loading } = useEvidence(load, revision)
@@ -127,7 +134,8 @@ export function ProxyOperations({ id }: { id?: string }) {
     finally { setPending(false) }
   }
   return <div className={cn(ops.console, styles.page)}>
-    <header className={ops.header}><div><h1>{id ? selected?.name || 'Proxy investigation' : 'Backup proxies'}</h1><p>{id ? 'Availability, transport policy, and task limits for this proxy.' : 'Find unavailable proxies, inspect transport policy, and review configured task limits.'}</p></div><div className={ops.headerActions}>{id && <Link className={ops.backLink} href="/vbr/infrastructure/proxies"><ArrowLeft size={14} />All proxies</Link>}{data && <span className={ops.source}><span className={ops.dot} />{data.sourceName}</span>}<Button variant="outline" size="sm" disabled={loading} onClick={refresh}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><Trans>{"Refresh"}</Trans></Button>{selected && <Actions row={selected} onAction={setAction} />}</div></header>
+    <header className={ops.header}><div><h1>{id ? selected?.name || 'Proxy investigation' : <Trans>{'Proxies & workers'}</Trans>}</h1><p>{id ? 'Availability, transport policy, and task limits for this proxy.' : <Trans>Review backup proxies and deploy or test Proxmox VE workers.</Trans>}</p></div><div className={ops.headerActions}>{id && <Link className={ops.backLink} href="/vbr/infrastructure/proxies"><ArrowLeft size={14} /><Trans>{'Proxies & workers'}</Trans></Link>}{data && <span className={ops.source}><span className={ops.dot} />{data.sourceName}</span>}<Button variant="outline" size="sm" disabled={loading} onClick={refresh}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><Trans>{"Refresh"}</Trans></Button>{selected && <Actions row={selected} onAction={setAction} />}</div></header>
+    {!id && <ProxmoxWorkerInventory revision={revision} />}
     {error && <Notice error>{error}{data && ' Showing the previous snapshot; this refresh failed.'}</Notice>}
     {!data ? loading ? <Loading>Loading proxy states, configuration, and managed hosts…</Loading> : <Empty>Proxy inventory is unavailable. Use Refresh to retry.</Empty> : <>
       {!!data.warnings.length && <details className={ops.warnings}><summary>{data.warnings.length} data coverage {data.warnings.length === 1 ? 'notice' : 'notices'}</summary><ul>{data.warnings.map(w => <li key={w}>{w}</li>)}</ul></details>}
