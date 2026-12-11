@@ -2,9 +2,9 @@
 
 **A community operations and recovery console for Veeam environments.**
 
-See what is protected, investigate failures, plan storage and recover data from one interface. The **v1.5.0 development build** adds Protection Inspection and Job Inspection under Protection Lens. Select a workload and day to see its retained restore points or open the individual backup task.
+See what is protected, investigate failures, plan storage and recover data from one interface. The **v1.5.0 development build** adds two views under Protection Lens. In **Workload Atlas**, select a workload and day to see its retained restore points or individual backup tasks. In **Job Atlas**, select a job and day to open a specific run.
 
-Open the **Lens** menu at the top right of a lens to preview the other views. The inspection cards show daily results, and Deployment Insights shows where runs encountered bottlenecks. Each card displays a snapshot time when it has observations for your VBR connection. **Sample data** marks an illustrative preview.
+Open the **Lens** menu at the top right of a lens to preview the other views. The Atlas cards show daily results, and Deployment Insights shows where runs encountered bottlenecks. Each card displays a snapshot time when it has observations for your VBR connection. **Sample data** marks an illustrative preview.
 
 [Changes in v1.5.0 development](CHANGELOG.md#150-unreleased) · [v1.4.0 release notes](docs/releases/v1.4.0.md) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
 
@@ -92,7 +92,7 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | --- | --- |
 | **Protection Lens** | Review estate health, investigate the current job queue, identify capacity pressure, and choose a default Lens. |
 | **Deployment insights** | Compare planned and actual run windows. Inspect bottlenecks, observed VMware transport and proxy use. Model capacity changes for a selected VMware job. |
-| **Protection Inspection and Job Inspection** | Review 7 or 30 UTC days of retained restore points, workload sessions or job runs. Filter by name, job, type or session outcome. Hide rows whose days are all empty, unknown or Other. Combine both row exclusions to see workloads or jobs with a warning, failure or running session. Open a day for details, export CSV or JSON, or read the same evidence through VBR-scoped MCP tools. |
+| **Workload Atlas and Job Atlas** | Review 7 or 30 UTC days of retained restore points, workload sessions or job runs. Filter by name, job, type or session outcome. Hide rows whose days are all empty, unknown or Other. Combine both row exclusions to see workloads or jobs with a warning, failure or running session. Open a day for details, export CSV or JSON, or read the same evidence through VBR-scoped MCP tools. |
 | **Capacity Forecast** | Compare retained-file history and projections; explore growth/retention scenarios; review immutability and backup hygiene. Planning data uses the configured cache interval. A separate collector records physical capacity every 15 minutes. |
 | **Jobs & Policies** | Search and filter jobs; sort last/next runs; inspect workloads, sessions, logs, and supported retry chains; retain start, stop, retry, enable, and disable actions. |
 | **Job builder** | Create VMware vSphere or Hyper-V backup jobs using live workload/storage choices, policy settings, preflight checks, and a reviewable JSON payload. Existing backup-copy and Entra ID forms remain available. |
@@ -119,7 +119,7 @@ Verify the SSH host key, then discover the cluster. Review each node's certifica
 
 If the worker test reports a failure uploading the image to disabled storage `local`, check the Proxmox storage used for the installation image and cloud-init snippets. The worker wizard selects storage for the VM disks. Veeam documents the ISO and Snippets requirements and how to configure a different staging datastore. [Veeam KB4906](https://www.veeam.com/kb4906)
 
-**Reading an inspection cell.** Each column is one UTC day. In **Restore points**, a count is the number of points VBR still retains for that workload. An empty day can follow retention expiry or a day without a scheduled run. In **Workload sessions**, the cell uses the individual object's task result. In **Job Inspection**, it uses the job run result. When several runs share a day, the cell shows the most severe result. Hover for a preview or select the cell to see every observed record. A question mark means VBR supplied insufficient evidence to determine whether there were any records.
+**Reading an Atlas cell.** Each column is one UTC day. In **Restore points**, a count is the number of points VBR still retains for that workload. An empty day can follow retention expiry or a day without a scheduled run. In **Workload sessions**, the cell uses the individual object's task result. In **Job Atlas**, it uses the job run result. When several runs share a day, the cell shows the most severe result. Hover for a preview or select the cell to see every observed record. A question mark means VBR supplied insufficient evidence to determine whether there were any records.
 
 ### Microsoft 365 backup
 
@@ -229,7 +229,7 @@ Forecasts are advisory. Retained-file history is not historical disk usage, and 
 
 ## Deployment and data
 
-With saved VBR credentials, Protection Inspection loads the 7-day and 30-day **Workload sessions** views when the server starts. Both refresh in the background at the interval in **Settings > Data cache**, even with the browser closed. During a refresh you can keep using the last completed report. Its timestamp shows when it was collected.
+With saved VBR credentials, Workload Atlas loads the 7-day and 30-day **Workload sessions** views when the server starts. Both refresh in the background at the interval in **Settings > Data cache**, even with the browser closed. During a refresh you can keep using the last completed report. Its timestamp shows when it was collected.
 
 Use a persistent Node server or container for unattended capacity collection. Persist `data/` and the encryption key across upgrades. Profiles and capacity history are local to the application instance; this is not a distributed or multi-tenant service.
 

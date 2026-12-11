@@ -335,7 +335,7 @@ function addInspectionTools(tools:Tool[]) {
     hide:z.union([hide,z.array(hide).min(1).max(inspectionRowExclusions.length)]).optional()}
   const sessionsOnly = (args:{mode:string;status?:unknown;hide?:unknown}) => args.mode !== 'points' || (!args.status && !args.hide)
   tools.push(define('inspect_protection',
-    'Daily VBR Protection Inspection and Job Inspection grid for 7 or 30 UTC days. Use points for retained restore points, tasks for per-workload backup sessions and jobs for job runs. Search row names or filter by exact job ID and type. In tasks and jobs, status selects rows with any matching observed outcome and keeps their other runs. hide=empty requires an observed success, warning, failure or running session. hide=successOnly hides fully observed success-only rows. Using both requires a warning, failure or running session. Rows list observed days only. Missing evidence is possible on incompleteDates, or throughout an incomplete window if those dates are unavailable. Use nextOffset for more rows.',
+    'Read the daily VBR grid for 7 or 30 UTC days. In Workload Atlas, use points for retained restore points or tasks for per-workload backup sessions. In Job Atlas, use jobs for job runs. Search row names or filter by exact job ID and type. In tasks and jobs, status selects rows with any matching observed outcome and keeps their other runs. hide=empty requires an observed success, warning, failure or running session. hide=successOnly hides fully observed success-only rows. Using both requires a warning, failure or running session. Rows list observed days only. Missing evidence is possible on incompleteDates, or throughout an incomplete window if those dates are unavailable. Use nextOffset for more rows.',
     z.strictObject({...common, search:filterText(128).optional(), type:filterText(128).optional(), offset, limit}).refine(sessionsOnly),
     async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
       format:'summary', mode:args.mode, days:args.days, offset:args.offset, limit:args.limit,
@@ -343,7 +343,7 @@ function addInspectionTools(tools:Tool[]) {
       ...(args.status && {status:args.status}), ...(args.hide && {hide:args.hide}),
     }))))
   tools.push(define('get_inspection_evidence',
-    'Read the evidence behind one inspection cell. Pass its exact row ID, UTC date, mode, window and optional job and row filters from inspect_protection. Returns all observed outcomes for that day and job selection with times, exact IDs, sizes and drill-down links. unconfirmedMatches lists native tasks whose workload identity is ambiguous, outside the confirmed totals. Use the respective nextOffset to page either list.',
+    'Read the evidence behind one day in Workload Atlas or Job Atlas. Pass its exact row ID, UTC date, mode, window and optional job and row filters from inspect_protection. Returns all observed outcomes for that day and job selection with times, exact IDs, sizes and drill-down links. unconfirmedMatches lists native tasks whose workload identity is ambiguous, outside the confirmed totals. Use the respective nextOffset to page either list.',
     z.strictObject({...common, rowId:filterText(256), date:z.iso.date(), offset, limit:limit.default(10)}).refine(sessionsOnly),
     async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
       format:'evidence', mode:args.mode, days:args.days, offset:0, limit:1, rowId:args.rowId, evidenceDay:args.date,

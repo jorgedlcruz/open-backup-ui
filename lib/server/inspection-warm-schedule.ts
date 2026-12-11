@@ -39,10 +39,10 @@ export function inspectionWarmSchedule({ source = activeInspectionWarmSource, wa
         if (day !== utcDay() || source()?.scope !== scope) return
         if (ready) {
           windows.set(days, { started })
-          console.info(`[Protection Inspection] Warmed ${days}-day workload sessions in ${Math.round((now() - started) / 1000)}s.`)
+          console.info(`[Workload Atlas] Warmed ${days}-day workload sessions in ${Math.round((now() - started) / 1000)}s.`)
         } else {
           windows.set(days, { started, retryAt: now() + Math.min(cadence, 60_000) })
-          console.warn(`[Protection Inspection] Could not finish warming ${days}-day workload sessions. Will retry.`)
+          console.warn(`[Workload Atlas] Could not finish warming ${days}-day workload sessions. Will retry.`)
         }
       }
     } finally { busy = false }

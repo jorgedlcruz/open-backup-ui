@@ -201,7 +201,7 @@ export function ProtectionInspection({ view }: { view: Lens }) {
   const rangeFormatter = useMemo(() => new Intl.DateTimeFormat(locale, {
     month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
   }), [locale])
-  const title = jobs ? t('Job Inspection') : t('Protection Inspection')
+  const title = jobs ? t('Job Atlas') : t('Workload Atlas')
   const section = jobs ? t('Job sessions') : mode === 'points' ? t('Restore points') : t('Workload sessions')
   const summary = page && <div className={styles.summary}>
     <h2>{jobs ? t('Jobs') : t('Workloads')} <strong>{formatNumber(page.total)}</strong></h2>

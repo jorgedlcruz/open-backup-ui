@@ -99,7 +99,8 @@ export async function downloadInspection(firstPage: InspectionPage, filters: Ins
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `protection-inspection-${report.mode}-${report.dates[0]}-to-${report.dates.at(-1)}.${format}`
+  const filename = report.mode === 'jobs' ? 'job-atlas' : `workload-atlas-${report.mode}`
+  link.download = `${filename}-${report.dates[0]}-to-${report.dates.at(-1)}.${format}`
   document.body.append(link)
   try { link.click() } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
 }
