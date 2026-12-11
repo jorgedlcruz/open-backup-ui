@@ -1,10 +1,16 @@
 # Changelog
 
-## 1.5.0 (unreleased)
+## 1.5.0
 
-- Added Workload Atlas for daily VBR restore points and workload tasks, and Job Atlas for individual job runs. Both lenses support 7-day and 30-day windows, cached drill-downs, CSV and JSON exports, and read-only MCP inspection tools.
-- Restored visual previews in the Lens picker, including daily workload and job grids and a Deployment Insights bottleneck chart. Cards show the observation time for environment data and label illustrative charts as sample data.
+- Added **Workload Atlas** for retained restore points and individual workload sessions, and **Job Atlas** for job runs. Inspect 7 or 30 UTC days, filter for workloads with warnings or failures, and follow a cell to its restore point or exact session.
+- Added CSV and JSON exports across all matching Atlas pages and two read-only MCP tools for the daily grid and its underlying evidence. With saved VBR credentials, both workload-session windows warm at startup and refresh on the configured Data cache interval.
+- Restored visual previews in the Lens picker. Atlas cards show daily results and Deployment insights shows bottlenecks. Snapshot times and sample-data labels identify the source of each preview.
+- Added native Proxmox VE cluster registration, backup job creation and worker deployment and testing. Workers appear once in the proxy inventory with a row action to test them. Proxmox job starts use the supported VBR API revision.
+- Added Universal Hypervisor API retention profiles for Proxmox VE, Red Hat OpenStack and Virtuozzo jobs. VMware, Hyper-V, protection-group and unstructured-data registration now use compact inventory wizards.
 - Fixed Microsoft 365 repository capacity reads and aligned the overdue recovery-point count with the workloads shown in Pulse and MCP.
+- Added an optional *cs_italy* radio to the top bar.
+
+[Release notes and light-theme screenshots](docs/releases/v1.5.0.md)
 
 ## 1.4.0
 

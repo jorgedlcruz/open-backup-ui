@@ -174,10 +174,10 @@ function registrationRoute(rows,service={},cache={}) {
       cacheKey:'scope',sourceKey:'one',explorerPrincipalKey:'operator',getRevision:async()=>'1.3-rev3',getExplorer:()=>({getProxmoxService:()=>service})}))},
   }
   const file=require('node:path').join(__dirname,'../app/api/vbr/inventory-catalog/register/proxmox/route.ts')
-  const module={exports:{}}
+  const routeExports = {}
   const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-  require('node:vm').runInNewContext(code,{exports:module.exports,require:key=>imports[key]})
-  return module.exports
+  require('node:vm').runInNewContext(code,{exports:routeExports,require:key=>imports[key]})
+  return routeExports
 }
 const routeUrl='http://localhost/api/vbr/inventory-catalog/register/proxmox'
 test('Proxmox options keep saved Linux password accounts selectable and expose a sudo hint only for the exact root account',async()=>{
