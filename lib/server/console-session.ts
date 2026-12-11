@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import { z } from 'zod'
 import { configStore, vbrOrigin } from './config-store'
 import { applicationOrigin } from './request-origin'
-import { ConsoleAuthError, consoleTicket, type ConsoleIdentity } from './console-tickets'
+import { ConsoleAuthError, consoleSignInEnabled, consoleTicket, type ConsoleIdentity } from './console-tickets'
 import { applicationGrant } from './application-grant'
 import { canUseVbrRevision, isVbr13ServerInfo, vbrLoginRevision } from '../vbr/version-response'
 export { ConsoleAuthError } from './console-tickets'
@@ -23,7 +23,7 @@ export async function requireConsoleApplication(jar:Jar) {
   const h=new Headers(await headers())
   const origin=new URL(applicationOrigin({headers:h,nextUrl:new URL('http://localhost')}))
   const current=consoleTicket(jar,origin)
-  if(process.env.OPEN_BACKUP_UI_CONSOLE_AUTH!=='true' || !current)throw new ConsoleAuthError('Sign in to Open Backup UI.',401)
+  if(!consoleSignInEnabled() || !current)throw new ConsoleAuthError('Sign in to Open Backup UI.',401)
   const {state,id}=current
   if(state.identity.kind==='operator')throw new ConsoleAuthError('Use the VBR application workspace.',403)
   const selected=consoleSource()

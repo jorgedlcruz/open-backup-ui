@@ -14,6 +14,29 @@ const app={method:'application',sourceId:source.id,clientId:'urn:fixture:client'
 const user={method:'password',sourceId:source.id,username:'operator',password:'fixture'}
 const empty={get:()=>undefined}
 
+test('LAN preview requires sign-in unless the launcher attests this individual loopback request', async t => {
+  const { AsyncLocalStorage } = require('node:async_hooks')
+  const { consoleSignInEnabled } = require('../lib/server/console-tickets.ts')
+  const previousMode = process.env.OPEN_BACKUP_UI_CONSOLE_AUTH
+  const previousStore = process.obuiLocalPreviewRequest
+  t.after(() => {
+    if (previousMode === undefined) delete process.env.OPEN_BACKUP_UI_CONSOLE_AUTH
+    else process.env.OPEN_BACKUP_UI_CONSOLE_AUTH = previousMode
+    if (previousStore === undefined) delete process.obuiLocalPreviewRequest
+    else process.obuiLocalPreviewRequest = previousStore
+  })
+  process.env.OPEN_BACKUP_UI_CONSOLE_AUTH = 'lan'
+  delete process.obuiLocalPreviewRequest
+  assert.equal(consoleSignInEnabled(), true)
+  const store = process.obuiLocalPreviewRequest = new AsyncLocalStorage()
+  await Promise.all([true, false].map(direct => store.run(direct, async () => {
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(consoleSignInEnabled(), !direct)
+  })))
+  process.env.OPEN_BACKUP_UI_CONSOLE_AUTH = 'true'
+  assert.equal(store.run(true, consoleSignInEnabled), true)
+})
+
 test('saved application recovery binds to the selected VBR grant and rejects account or endpoint changes',async t=>{
   const {usesVbrApplication,requireVbrApplication}=require('../lib/server/selected-vbr-application.ts')
   const {tokenManager}=require('../lib/server/token-manager.ts')
