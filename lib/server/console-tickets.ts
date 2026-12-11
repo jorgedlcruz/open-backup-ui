@@ -13,14 +13,6 @@ export type ConsoleIdentity = {
 }
 export type ConsoleTicket = { identity: ConsoleIdentity; origin: string; sourceUrl: string; token: string }
 type Jar = { get(name: string): {value:string} | undefined }
-export function consoleSignInEnabled() {
-  const mode = process.env.OPEN_BACKUP_UI_CONSOLE_AUTH
-  if (mode !== 'lan') return mode === 'true'
-  // A preview launcher may attest a direct loopback socket at HTTP ingress.
-  // Without that request-local proof, every request requires sign-in.
-  const local = (runtime as typeof runtime & { obuiLocalPreviewRequest?: { getStore(): unknown } }).obuiLocalPreviewRequest
-  return local?.getStore() !== true
-}
 export class ConsoleAuthError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
 }

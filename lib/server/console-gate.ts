@@ -1,6 +1,6 @@
 // Open Backup UI v1.5.0
 import { NextRequest, NextResponse } from 'next/server'
-import { consoleCookie, consoleSignInEnabled, consoleTicket } from './console-tickets'
+import { consoleCookie, consoleTicket } from './console-tickets'
 import { configStore, vbrOrigin } from './config-store'
 import { bindVbrApplication } from './vbr-application-request'
 
@@ -26,7 +26,7 @@ function safeHeaders(request:NextRequest,origin:URL,path:string) {
 }
 export function consoleGate(request:NextRequest,origin:URL) {
   const path=request.nextUrl.pathname,method=request.method,read=method==='GET'||method==='HEAD'
-  if(!consoleSignInEnabled()) {
+  if(process.env.OPEN_BACKUP_UI_CONSOLE_AUTH!=='true') {
     return path.startsWith('/application-console/') ? error('Sign in to Open Backup UI.',404) : null
   }
   if(path==='/api/mcp')return null // The MCP transport verifies its own bearer credential.

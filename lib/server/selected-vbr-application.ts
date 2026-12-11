@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { configStore, vbrOrigin } from './config-store'
 import { requireConsoleApplication } from './console-session'
-import { ConsoleAuthError, consoleSignInEnabled, revokeConsoleId } from './console-tickets'
+import { ConsoleAuthError, revokeConsoleId } from './console-tickets'
 import { readCacheScope } from './read-cache-scope'
 import { tokenManager } from './token-manager'
 
@@ -19,7 +19,7 @@ export function usesVbrApplication(jar:Jar) {
 }
 
 export async function requireVbrApplication(jar:Jar) {
-  if (consoleSignInEnabled()) {
+  if (process.env.OPEN_BACKUP_UI_CONSOLE_AUTH==='true') {
     try {
       const app=await requireConsoleApplication(jar)
       return {...app,revoke:()=>revokeConsoleId(app.sessionId)}
