@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest, NextResponse } from 'next/server'
 import { readVbrPulseInventory } from '@/lib/overview/inventory-cache'
 import { parseHorizonDate } from '@/lib/overview/recovery-horizon'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { RecoverySession } from './model'
 
 export function recoverySessionHref(session: Pick<RecoverySession, 'id' | 'parentSessionId'>) {

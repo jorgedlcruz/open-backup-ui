@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .scanMeta, .buttons, .filters, .checkLink, .checkbox, .receipt, .receipt a, .scanMeta a {display:flex;align-items:center;gap:.55rem}
 .scanMeta, .filters, .buttons {flex-wrap:wrap}
 .scanMeta {gap:1.5rem;margin:0 0 1.25rem;color:var(--muted-foreground)}

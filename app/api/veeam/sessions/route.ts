@@ -1,5 +1,5 @@
-// Open Backup UI v1.4.0
-import { fetchVbrCompatible } from '../../../../lib/vbr/compatible-fetch'
+// Open Backup UI v1.5.0
+import { fetchVbrCompatible, resolveForEndpoint } from '../../../../lib/vbr/compatible-fetch'
 // API Route for Veeam Sessions
 // This route proxies requests to the Veeam API for session data
 
@@ -31,30 +31,22 @@ export async function GET(request: NextRequest) {
     const endpoint = queryString ? `/api/v1/sessions?${queryString}` : '/api/v1/sessions';
     const fullUrl = `${baseUrl}${endpoint}`;
 
-    let response = await fetchVbrCompatible(fullUrl, {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'x-api-version': '1.3-rev1',
-      },
-    });
-
-    // Auto-refresh mechanism
+    async function readSessions(accessToken: string) {
+      const authorization = `Bearer ${accessToken}`;
+      // Older session schemas omit plug-in runs. Sources with restricted serverInfo
+      // access can still read their history with the existing compatibility path.
+      const revision = await resolveForEndpoint(new URL(fullUrl), authorization, request.signal).catch(() => '1.3-rev1');
+      return fetchVbrCompatible(fullUrl, {
+        headers: { Authorization: authorization, Accept: 'application/json', 'x-api-version': revision },
+        cache: 'no-store', signal: request.signal,
+      });
+    }
+    let response = await readSessions(token);
     if (response.status === 401 && refresh) {
-      console.log('[Sessions] 401 received, refreshing token...');
       const newToken = await refresh();
       if (newToken) {
-        response = await fetchVbrCompatible(fullUrl, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${newToken}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'x-api-version': '1.3-rev1',
-          },
-        });
+        await response.body?.cancel();
+        response = await readSessions(newToken);
       }
     }
 

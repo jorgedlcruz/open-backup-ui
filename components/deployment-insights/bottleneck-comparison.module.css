@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .panel { grid-column:1 / -1; }
 .grid { display:grid; grid-template-columns:minmax(235px,.75fr) minmax(0,1.65fr); }
 .summary,.sessions { min-width:0; padding:18px 19px; }

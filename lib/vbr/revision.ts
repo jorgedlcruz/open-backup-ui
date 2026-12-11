@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { TopologyRequestError } from '../topology/load'
 import { canUseVbrRevision, isVbr13ServerInfo, vbrRevisions } from './version-response'
 

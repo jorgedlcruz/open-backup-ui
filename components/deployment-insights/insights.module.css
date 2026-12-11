@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .dashboard { --ink: var(--foreground); --secondary:var(--muted-foreground); --surface:var(--card); --line:var(--border); --cyan:var(--ops-accent); --amber:var(--ops-warning); font-variant-numeric:tabular-nums; }
 .dashboard button { cursor:pointer; }
 .dashboard button:disabled { opacity:.45; cursor:default; }

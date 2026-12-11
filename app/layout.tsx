@@ -1,39 +1,20 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Manrope, Roboto } from "next/font/google";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/roboto";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { ActiveThemeProvider } from "@/components/active-theme";
 import { normalizeTheme, themeOverrides, THEME_COOKIES } from "@/lib/themes";
 import { cookies, headers } from "next/headers";
-import { cn } from "@/lib/utils";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import { LOCALE_COOKIE, normalizePreference, resolveLocale } from "@/lib/i18n/model";
 import { loadLocaleMessages } from "@/lib/i18n/catalogs";
 import { readShare } from "@/lib/server/kiosk-shares";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const manrope = Manrope({
-  variable: "--font-manrope",
-  subsets: ["latin"],
-});
-
-const roboto = Roboto({
-  variable: "--font-roboto",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "700"],
-});
 
 export const metadata: Metadata = {
   title: "Open Backup UI",
@@ -80,7 +61,7 @@ export default async function RootLayout({
     <html lang={locale} suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className={cn(`${geistSans.variable} ${geistMono.variable} ${manrope.variable} ${roboto.variable} antialiased bg-background group/layout font-sans`)}
+        className="antialiased bg-background group/layout font-sans"
         data-connect-page={isConnectPage ? "true" : undefined}
         style={themeOverrides(themeSettings) as React.CSSProperties}
         {...bodyAttributes}

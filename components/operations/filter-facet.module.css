@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .group { border-bottom:1px solid var(--border); min-width:0; }
 .group:last-child { border-bottom:0; }
 .group > summary { list-style:none; display:flex; gap:8px; align-items:center; cursor:pointer; padding:14px 0; font-size:12px; font-weight:600; color:var(--foreground); }
@@ -16,6 +16,10 @@
 .option:hover { background:var(--accent); color:var(--accent-foreground); }
 .option[data-selected=true] { color:var(--foreground); background:color-mix(in srgb,var(--primary) 8%,transparent); }
 .option > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.option[data-compact=true] { flex:none; min-width:0; }
+.option[data-compact=true] > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.option[data-compact=true]:focus-within { outline:2px solid var(--ring); outline-offset:-2px; }
+.fullLabel { max-width:min(24rem,calc(100vw - 1.5rem)); overflow-wrap:anywhere; white-space:normal; }
 .option > small { font-size:10px; color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
 .option input { width:13px; height:13px; flex-shrink:0; accent-color:var(--primary); }
 .search { display:flex; gap:7px; align-items:center; margin-bottom:8px; color:var(--muted-foreground); }

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const http = require('node:http')
 const https = require('node:https')
 const { BlockList, isIP } = require('node:net')

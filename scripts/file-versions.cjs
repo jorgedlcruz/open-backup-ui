@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // Record the release that contains each project file, including binary assets.
 const fs = require('node:fs')
 const path = require('node:path')

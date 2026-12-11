@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { englishMessages, loadLocaleMessages } from '@/lib/i18n/catalogs'

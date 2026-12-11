@@ -1,7 +1,8 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // Veeam Backup & Replication API Client
 // This client now uses Next.js API routes to avoid CORS issues
 import { applicationRequest, ApplicationRequestError } from './application-request';
+import { readJobStartReceipt, startFailure, type JobStartReceipt } from './job-start';
 import { notifyJobSourceChanged } from '../job-builder/source-change';
 
 import {
@@ -100,6 +101,12 @@ export class VeeamApiClient {
     const recoveryFeed = /^\/api\/vbr\/recovery-center(?:$|\?)/.test(path) && (init.method || 'GET') === 'GET';
     if (!recoveryFeed && !/^\/api\/vbr\/activity(?:$|[/?])/.test(path)) throw new Error('Invalid Activity path.');
     return this.requestWithVbrSession<T>(path, init);
+  }
+
+  public getProtectionInspection(params: URLSearchParams, signal: AbortSignal) {
+    return this.requestWithVbrSession<import('@/lib/protection-inspection/model').InspectionPage>(
+      '/api/vbr/protection-inspection?' + params, { signal, cache: 'no-store' },
+    );
   }
 
   public getDeploymentInsights(signal: AbortSignal, mode: 'read' | 'refresh' | 'enrich' = 'read') {
@@ -242,12 +249,13 @@ export class VeeamApiClient {
     }
   }
 
-  private async request<T>(endpoint: string, options?: RequestInit & { apiPrefix?: string }): Promise<T> {
+  private async request<T>(endpoint: string, options?: RequestInit & { apiPrefix?: string }, onDispatch?: () => void): Promise<T> {
     const token = await this.authenticate();
 
     const prefix = options?.apiPrefix ?? '/api/veeam';
     const url = applicationApiUrl(`${prefix}${endpoint}`);
 
+    onDispatch?.();
     const response = await fetch(url, {
       ...options,
       redirect: 'error',
@@ -323,7 +331,7 @@ export class VeeamApiClient {
     return this.request('/repositories', { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
   }
 
-  async getProxyInventory(signal?: AbortSignal): Promise<import('@/lib/proxies/model').ProxyInventory> {
+  async getProxyInventory(signal?: AbortSignal): Promise<import('@/lib/proxies/model').ProxyInventory & { sourceKey: string }> {
     return this.request('/proxies', { apiPrefix: '/api/vbr', signal, cache: 'no-store' });
   }
 
@@ -413,15 +421,16 @@ export class VeeamApiClient {
     }
   }
 
-  async startJob(id: string, payload?: Record<string, unknown>): Promise<void> {
+  async startJob(id: string, payload?: Record<string, unknown>): Promise<JobStartReceipt> {
+    let posted = false;
     try {
-      await this.request(`/jobs/${id}`, {
+      const receipt = await this.request(`/jobs/${encodeURIComponent(id)}`, {
         method: 'POST',
         body: JSON.stringify({ action: 'start', requestPayload: payload }),
-      });
+      }, () => { posted = true });
+      return readJobStartReceipt(receipt);
     } catch (error) {
-      console.error(`Error starting job ${id}:`, error);
-      throw error;
+      throw startFailure(error, posted);
     }
   }
 

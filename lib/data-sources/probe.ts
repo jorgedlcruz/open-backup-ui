@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { type Health, type Platform, unchecked } from './model'
 import { canUseVbrRevision, isVbr13ServerInfo, isVbrVersionRejection, vbrRevisions } from '../vbr/version-response'
 

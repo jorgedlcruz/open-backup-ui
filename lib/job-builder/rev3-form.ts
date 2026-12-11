@@ -1,6 +1,7 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import contract from './rev3-contract.json'
 import type { NativeJobType } from './native-job-types'
+import type { UniversalRetention } from './model'
 
 export type Field = {
   $ref?:string; type?:string; const?:string; enum?:string[]; format?:string; properties?:Record<string,Field>;
@@ -9,6 +10,24 @@ export type Field = {
 }
 export type NativeRecord = Record<string,unknown>
 export const isRecord=(value:unknown):value is NativeRecord=>!!value && typeof value==='object' && !Array.isArray(value)
+
+// The two public API plug-in job types use the same storage model. Preserve the
+// repository, full-backup schedules and GFS dates already chosen in the form.
+export function applyPluginRetention(job:NativeRecord, profile:UniversalRetention):NativeRecord {
+  const storage=isRecord(job.storage)?job.storage:{}
+  const gfs=isRecord(storage.gfsPolicy)?storage.gfsPolicy:{}
+  function tier(key:string, count:number, property:string, defaultTime:string) {
+    const current=gfs[key]
+    const desiredTime=isRecord(current) && typeof current.desiredTime==='string'?current.desiredTime:defaultTime
+    return count ? {isEnabled:true,[property]:count,desiredTime} : {isEnabled:false}
+  }
+  return {...job,storage:{...storage,retentionPolicy:{type:'Days',quantity:profile.retentionDays},gfsPolicy:{
+    isEnabled:!!(profile.gfsWeeks||profile.gfsMonths||profile.gfsYears),
+    weekly:tier('weekly',profile.gfsWeeks,'keepForNumberOfWeeks','Sunday'),
+    monthly:tier('monthly',profile.gfsMonths,'keepForNumberOfMonths','First'),
+    yearly:tier('yearly',profile.gfsYears,'keepForNumberOfYears','January'),
+  }}}
+}
 export function fieldDefinition(field:Field):Field {
   if(field.$ref)return (contract.definitions as Record<string,Field>)[field.$ref.slice('#/$defs/'.length)]
   const nonNull=field.anyOf?.find(item=>item.type!=='null')

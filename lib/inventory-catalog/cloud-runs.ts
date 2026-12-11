@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { loadCloudPolicies } from '../cloud-policies/load'
 import type { RecoverySend } from '../server/vbr-recovery'
 import type { CatalogJob } from './model'

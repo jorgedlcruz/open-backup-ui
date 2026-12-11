@@ -1,14 +1,17 @@
 "use client"
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { pluginPlatforms } from '@/lib/inventory-catalog/platforms'
+import { enrollmentDelays, enrollmentWindow, readProxmoxEnrollment, waitingForProxmoxEnrollment } from '@/lib/inventory-catalog/proxmox-enrollment'
+import type { ServerInventory } from '@/lib/managed-servers/model'
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterCondition,FilterFields,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
 import { SortableGrid } from '@/components/ui/sortable-grid'
-import { useCallback,useMemo,useState } from 'react'
+import { useCallback,useEffect,useMemo,useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 
 import { Empty,Loading,Notice,Pager,Panel,SearchBox,date,useEvidence,useRefresh } from '@/components/investigation/shared'
 import ops from '@/components/operations/operations.module.css'
@@ -108,10 +111,43 @@ function ServerDetail({ row, rows }: { row: ServerRow; rows: ServerRow[] }) {
   </>
 }
 
+function ProxmoxEnrollmentStatus({ data, loading, retry }: {
+  data: ServerInventory; loading: boolean; retry: () => void
+}) {
+  const params = useSearchParams()
+  const expected = useMemo(() => readProxmoxEnrollment(params, Date.now()), [params])
+  const [attempt, setAttempt] = useState(0)
+  const [stopped, setStopped] = useState(false)
+  const awaiting = waitingForProxmoxEnrollment(expected, data)
+
+  useEffect(() => {
+    if (!expected || !awaiting || loading || stopped || attempt >= enrollmentDelays.length) return
+    const deadline = expected.submitted + enrollmentWindow
+    const delay = Math.min(enrollmentDelays[attempt], Math.max(0, deadline - Date.now()))
+    const timer = window.setTimeout(() => {
+      if (document.hidden || Date.now() >= deadline) {
+        setStopped(true)
+        return
+      }
+      setAttempt(value => value + 1)
+      retry()
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [attempt, awaiting, expected, loading, retry, stopped])
+
+  if (!expected || !awaiting) return null
+  const finished = stopped || (attempt >= enrollmentDelays.length && !loading)
+  return <Notice><Trans values={{ host: expected.host }}>{finished
+    ? 'VBR has not listed {host} yet. Check the registration session or refresh this view.'
+    : 'Waiting for VBR to list {host} in managed servers.'}</Trans></Notice>
+}
+
 export function ServerOperations({ id, service, initialType = 'all' }: { id?: string; service?: string; initialType?: string }) {
   const { revision, refresh } = useRefresh()
+  const [enrollmentRevision, setEnrollmentRevision] = useState(0)
+  const retryEnrollment = useCallback(() => setEnrollmentRevision(value => value + 1), [])
   const load = useCallback((signal: AbortSignal) => veeamApi.getManagedServerInventory(signal), [])
-  const { data, error, loading } = useEvidence(load, revision)
+  const { data, error, loading } = useEvidence(load, revision + enrollmentRevision)
   const rows = useMemo(() => data ? buildServers(data) : [], [data])
   const [filters, setFilters] = useState<ServerFilters>({...defaultServerFilters,type:initialType}), [order, setOrder] = useState('risk'), [page, setPage] = useState(0)
   const view = useMemo(() => serverPage(rows, filters, order, page), [rows, filters, order, page])
@@ -125,6 +161,8 @@ export function ServerOperations({ id, service, initialType = 'all' }: { id?: st
   return <div className={cn(ops.console, styles.page)}>
     <header className={ops.header}><div><h1>{id ? selected?.server.name || 'Server investigation' : 'Managed servers'}</h1><p>{id ? 'Availability, update evidence, and assigned backup infrastructure roles.' : 'Find unavailable hosts, review component updates, and trace assigned roles.'}</p></div><div className={ops.headerActions}>{id && <Link className={ops.backLink} href="/vbr/infrastructure/managed-servers"><ArrowLeft size={14} />All servers</Link>}{data && <span className={ops.source}><span className={ops.dot} />{data.sourceName}</span>}<Button variant="outline" size="sm" disabled={loading} onClick={refresh}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><Trans>{"Refresh"}</Trans></Button></div></header>
     {error && <Notice error>{error}{data && ' Showing the previous snapshot; this refresh failed.'}</Notice>}
+    {!error && !id && data && filters.type === 'proxmox' && <ProxmoxEnrollmentStatus key={data.sourceKey}
+      data={data} loading={loading} retry={retryEnrollment} />}
     {!data ? loading ? <Loading>Loading managed servers and role evidence…</Loading> : <Empty>Managed-server inventory is unavailable. Use Refresh to retry.</Empty> : <>
       {!!data.warnings.length && <details className={ops.warnings}><summary>{data.warnings.length} data coverage {data.warnings.length === 1 ? 'notice' : 'notices'}</summary><ul>{data.warnings.map(w => <li key={w}>{w}</li>)}</ul></details>}
       {id ? selected ? <ServerDetail key={serverIdentity(selected.server)} row={selected} rows={rows} /> : candidates.length>1 ? <Panel title="Choose an appliance"><ul>{candidates.map(({server})=><li key={serverIdentity(server)}><Link className={ops.textLink} href={serverHref(server.id,server.platformServiceDetails?.tag)}>{server.platformServiceDetails?.name || server.name} · {server.status}</Link></li>)}</ul></Panel> : <Empty>{data.servers.complete ? 'This server was not found in the connected source.' : 'This server was not found in the available records. The inventory is incomplete.'}<Link className={ops.backLink} href="/vbr/infrastructure/managed-servers">Return to server inventory</Link></Empty> : <>

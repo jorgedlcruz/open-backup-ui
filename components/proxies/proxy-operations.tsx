@@ -1,13 +1,17 @@
 "use client"
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
-import { Trans } from '@/components/providers/i18n-provider'
+import { Trans,useI18n } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterCondition,FilterFields,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
 import { SortableGrid } from '@/components/ui/sortable-grid'
-import { useCallback,useMemo,useState } from 'react'
+import { useCallback,useEffect,useMemo,useState } from 'react'
+import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
+import { applicationRequest } from '@/lib/api/application-request'
+import { proxiesHref,workerEndpoint,workerHref } from './proxmox-worker-test'
+import { mergeProxyWorkers,type ProxyWorker } from '@/lib/proxies/model'
 
 import { Empty,Loading,Notice,Pager,Panel,SearchBox,date,useEvidence,useRefresh } from '@/components/investigation/shared'
 import ops from '@/components/operations/operations.module.css'
@@ -17,7 +21,7 @@ import { DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuSeparator
 import { veeamApi } from '@/lib/api/veeam-client'
 import { buildProxies,defaultProxyFilters,matchesProxy,networkFallback,onlineEnabled,proxyHref,proxyIssues,proxyPage,proxyType,taskLimit,transport,transportNames,type ProxyFilters,type ProxyIssue,type ProxyRow } from '@/lib/proxies/model'
 import { cn } from '@/lib/utils'
-import { ArrowLeft,ArrowUpRight,CircleHelp,MoreHorizontal,Network,Power,PowerOff,RefreshCw,ServerCog,Trash2,TriangleAlert } from 'lucide-react'
+import { ArrowLeft,ArrowUpRight,CircleHelp,FlaskConical,MoreHorizontal,Network,Plus,Power,PowerOff,RefreshCw,ServerCog,Trash2,TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import styles from './proxy-operations.module.css'
@@ -28,9 +32,13 @@ function Badge({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
 }
 const flag = (value?: boolean | null) => value === true ? 'Enabled' : value === false ? 'Disabled' : 'Not reported'
 function Health({ row }: { row: ProxyRow }) {
+  const { t } = useI18n()
   return <div className={styles.badges}>
+    {row.worker && <Badge label={t('Worker') + ' · ' + t(row.worker.status || 'Not reported')} />}
+    {(row.config || row.state) && <>
     <Badge label={row.state?.isOnline === true ? 'Online' : row.state?.isOnline === false ? 'Offline' : 'Availability unknown'} tone={row.state?.isOnline === true ? 'success' : row.state?.isOnline === false ? 'danger' : 'neutral'} />
     <Badge label={row.state?.isDisabled === true ? 'Disabled' : row.state?.isDisabled === false ? 'Enabled' : 'Enabled state unknown'} tone={row.state?.isDisabled === true ? 'warning' : 'neutral'} />
+    </>}
   </div>
 }
 function Updates({ row }: { row: ProxyRow }) {
@@ -41,13 +49,18 @@ function Tasks({ row }: { row: ProxyRow }) {
   return <div className={styles.tasks}><strong className={limit === 0 ? ops.warning : undefined}>{limit === null ? 'Not reported' : limit.toLocaleString()}</strong><small>{limit === null ? 'Configured limit unavailable' : 'Configured concurrent limit'}</small></div>
 }
 type ProxyAction = { row: ProxyRow; type: 'enable' | 'disable' | 'remove' }
-function Actions({ row, onAction }: { row: ProxyRow; onAction: (action: ProxyAction) => void }) {
-  if (!row.config) return null
+function Actions({ row, sourceKey, onAction }: { row: ProxyRow; sourceKey?: string; onAction: (action: ProxyAction) => void }) {
+  const testHref = row.worker && sourceKey ? workerHref(sourceKey, row.worker.id) : undefined
+  if (!row.config && !testHref) return null
   return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${row.name}`}><MoreHorizontal size={17} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+    {testHref && <DropdownMenuItem asChild><Link href={testHref}><FlaskConical size={14} /><Trans>Test worker</Trans></Link></DropdownMenuItem>}
+    {testHref && row.config && <DropdownMenuSeparator />}
+    {row.config && <>
     {row.state?.isDisabled === true && <DropdownMenuItem onSelect={() => onAction({ row, type: 'enable' })}><Power size={14} />Enable proxy</DropdownMenuItem>}
     {row.state?.isDisabled === false && <DropdownMenuItem onSelect={() => onAction({ row, type: 'disable' })}><PowerOff size={14} />Disable proxy</DropdownMenuItem>}
     {row.state?.isDisabled == null && <DropdownMenuItem disabled>Enabled state not reported</DropdownMenuItem>}
     <DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onSelect={() => onAction({ row, type: 'remove' })}><Trash2 size={14} />Remove proxy</DropdownMenuItem>
+    </>}
   </DropdownMenuContent></DropdownMenu>
 }
 const issueFilters: { value: ProxyIssue; label: string }[] = [
@@ -101,16 +114,32 @@ function ProxyDetail({ row }: { row: ProxyRow }) {
   </>
 }
 export function ProxyOperations({ id }: { id?: string }) {
+  const [sourceEpoch,setSourceEpoch]=useState(0)
+  useEffect(()=>observeJobSourceChanges(()=>setSourceEpoch(value=>value+1)),[])
+  return <ProxyView key={sourceEpoch} id={id} />
+}
+type WorkerInventory = { sourceKey: string; sourceName: string; workers: ProxyWorker[] }
+const loadWorkerInventory = (signal: AbortSignal) => applicationRequest<WorkerInventory>(workerEndpoint + '?list=1', { signal })
+
+function ProxyView({ id }: { id?: string }) {
   const { revision, refresh } = useRefresh()
   const load = useCallback((signal: AbortSignal) => veeamApi.getProxyInventory(signal), [])
   const { data, error, loading } = useEvidence(load, revision)
-  const rows = useMemo(() => data ? buildProxies(data) : [], [data])
+  const workerRead = useEvidence(loadWorkerInventory, revision)
+  const sameSource = !data || !workerRead.data || workerRead.data.sourceKey === data.sourceKey
+  const workers = sameSource && !workerRead.error ? workerRead.data : null
+  const rows = useMemo(() => mergeProxyWorkers(data ? buildProxies(data) : [], workers?.workers ?? []), [data, workers])
   const [filters, setFilters] = useState<ProxyFilters>(defaultProxyFilters), [order, setOrder] = useState('risk'), [page, setPage] = useState(0)
   const [action, setAction] = useState<ProxyAction | null>(null), [pending, setPending] = useState(false)
   const view = useMemo(() => proxyPage(rows, filters, order, page), [rows, filters, order, page])
   const selected = id ? rows.find(r => r.id === id) : null
   const counts = Object.fromEntries(issueFilters.map(f => [f.value, rows.filter(row => matchesProxy(row, { ...defaultProxyFilters, issue: f.value })).length]))
-  const full = data?.configs.complete && data.states.complete && data.hosts.complete
+  const full = data?.configs.complete && data.states.complete && data.hosts.complete && !error && !!workers
+  const sourceName = data?.sourceName ?? workers?.sourceName
+  const waitingForInventory = !data && (!workers || loading)
+  const warnings = [...(data?.warnings ?? [])]
+  if (workerRead.error) warnings.push(workerRead.error)
+  if (!sameSource) warnings.push('The connected VBR source changed. Refresh the inventory.')
   const filtered = Object.keys(filters).some(k => filters[k as keyof ProxyFilters] !== defaultProxyFilters[k as keyof ProxyFilters])
   function change<K extends keyof ProxyFilters>(key: K, value: ProxyFilters[K]) { setFilters(current => ({ ...current, [key]: value })); setPage(0) }
   function quick(issue: ProxyIssue) { setFilters({ ...defaultProxyFilters, issue }); setPage(0) }
@@ -127,35 +156,37 @@ export function ProxyOperations({ id }: { id?: string }) {
     finally { setPending(false) }
   }
   return <div className={cn(ops.console, styles.page)}>
-    <header className={ops.header}><div><h1>{id ? selected?.name || 'Proxy investigation' : 'Backup proxies'}</h1><p>{id ? 'Availability, transport policy, and task limits for this proxy.' : 'Find unavailable proxies, inspect transport policy, and review configured task limits.'}</p></div><div className={ops.headerActions}>{id && <Link className={ops.backLink} href="/vbr/infrastructure/proxies"><ArrowLeft size={14} />All proxies</Link>}{data && <span className={ops.source}><span className={ops.dot} />{data.sourceName}</span>}<Button variant="outline" size="sm" disabled={loading} onClick={refresh}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><Trans>{"Refresh"}</Trans></Button>{selected && <Actions row={selected} onAction={setAction} />}</div></header>
+    <header className={ops.header}><div><h1>{id ? selected?.name || 'Proxy investigation' : <Trans>{'Proxies & workers'}</Trans>}</h1><p>{id ? 'Availability, transport policy, and task limits for this proxy.' : <Trans>Review backup proxies and deploy or test Proxmox VE workers.</Trans>}</p></div><div className={ops.headerActions}>{id && <Link className={ops.backLink} href="/vbr/infrastructure/proxies"><ArrowLeft size={14} /><Trans>{'Proxies & workers'}</Trans></Link>}{sourceName && <span className={ops.source}><span className={ops.dot} />{sourceName}</span>}<Button variant="outline" size="sm" disabled={loading} onClick={refresh}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><Trans>{"Refresh"}</Trans></Button>{selected && <Actions row={selected} sourceKey={workers?.sourceKey} onAction={setAction} />}</div></header>
     {error && <Notice error>{error}{data && ' Showing the previous snapshot; this refresh failed.'}</Notice>}
-    {!data ? loading ? <Loading>Loading proxy states, configuration, and managed hosts…</Loading> : <Empty>Proxy inventory is unavailable. Use Refresh to retry.</Empty> : <>
-      {!!data.warnings.length && <details className={ops.warnings}><summary>{data.warnings.length} data coverage {data.warnings.length === 1 ? 'notice' : 'notices'}</summary><ul>{data.warnings.map(w => <li key={w}>{w}</li>)}</ul></details>}
-      {id ? selected ? <ProxyDetail row={selected} /> : <Empty>{data.configs.complete && data.states.complete ? 'This proxy was not found in the connected source.' : 'This proxy was not found in the available records. Incomplete inventory may omit it.'}<Link className={ops.backLink} href="/vbr/infrastructure/proxies">Return to proxy inventory</Link></Empty> : <>
+    {waitingForInventory ? loading || workerRead.loading ? <Loading>Loading inventory…</Loading> : <Empty>Proxy inventory is unavailable. Use Refresh to retry.</Empty> : <>
+      {!!warnings.length && <details className={ops.warnings}><summary>{warnings.length} data coverage {warnings.length === 1 ? 'notice' : 'notices'}</summary><ul>{warnings.map(w => <li key={w}>{w}</li>)}</ul></details>}
+      {id ? selected ? <ProxyDetail row={selected} /> : <Empty>{data?.configs.complete && data.states.complete ? 'This proxy was not found in the connected source.' : 'This proxy was not found in the available records. Incomplete inventory may omit it.'}<Link className={ops.backLink} href="/vbr/infrastructure/proxies">Return to proxy inventory</Link></Empty> : <>
         <div className={ops.metrics}>
-          <button className={cn(ops.metric, styles.metric)} onClick={() => quick('all')}><div className={ops.metricLabel}><Trans>{"Backup Proxies"}</Trans><ServerCog size={17} /></div><div className={ops.metricValue}>{rows.length}</div><p>{new Set(rows.map(r => r.hostId).filter(Boolean)).size} identified hosts · {full ? 'complete inventory' : 'partial evidence'}</p></button>
-          <button className={cn(ops.metric, styles.metric)} onClick={() => quick('onlineEnabled')}><div className={ops.metricLabel}>Online & enabled<Network size={17} /></div><div className={cn(ops.metricValue, ops.success)}>{data.states.available ? rows.filter(onlineEnabled).length : 'Unknown'}</div><p>Reported state · task load is not exposed</p></button>
-          <button className={cn(ops.metric, styles.metric)} onClick={() => quick('attention')}><div className={ops.metricLabel}>Need attention<TriangleAlert size={17} /></div><div className={cn(ops.metricValue, counts.attention ? ops.danger : ops.neutral)}>{counts.attention > 0 || data.states.available ? counts.attention : 'Unknown'}</div><p>{data.states.available ? `${counts.offline} offline · ${counts.disabled} disabled · ${counts.outdated} outdated` : 'Proxy states unavailable · configured limits only'}</p></button>
+          <button className={cn(ops.metric, styles.metric)} onClick={() => quick('all')}><div className={ops.metricLabel}><Trans>{'Proxies & workers'}</Trans><ServerCog size={17} /></div><div className={ops.metricValue}>{rows.length}</div><p>{new Set(rows.map(r => r.hostId).filter(Boolean)).size} identified hosts · {full ? 'complete inventory' : 'partial evidence'}</p></button>
+          <button className={cn(ops.metric, styles.metric)} onClick={() => quick('onlineEnabled')}><div className={ops.metricLabel}>Online & enabled<Network size={17} /></div><div className={cn(ops.metricValue, ops.success)}>{data?.states.available ? rows.filter(onlineEnabled).length : 'Unknown'}</div><p>Reported state · task load is not exposed</p></button>
+          <button className={cn(ops.metric, styles.metric)} onClick={() => quick('attention')}><div className={ops.metricLabel}>Need attention<TriangleAlert size={17} /></div><div className={cn(ops.metricValue, counts.attention ? ops.danger : ops.neutral)}>{counts.attention > 0 || data?.states.available ? counts.attention : 'Unknown'}</div><p>{data?.states.available ? `${counts.offline} offline · ${counts.disabled} disabled · ${counts.outdated} outdated` : 'Proxy states unavailable · configured limits only'}</p></button>
           <button className={cn(ops.metric, styles.metric)} onClick={() => quick('unknown')}><div className={ops.metricLabel}>Missing evidence<CircleHelp size={17} /></div><div className={ops.metricValue}>{counts.unknown}</div><p>Unknown state, transport, limits, or configuration</p></button>
         </div>
-        <Panel title="Proxy inventory" subtitle="Offline, disabled, outdated, and zero task limits are flagged independently." action={<span className={ops.smallTag}>{view.count} MATCHING</span>}>
-          <FilterWorkspace label="Proxy inventory filters" search={<><SearchBox label="Search proxies, hosts, descriptions, or IDs" value={filters.query} onChange={value => change('query', value)} /></>} onClear={() => { setFilters(defaultProxyFilters); setPage(0) }} filters={<FilterFields><FilterCondition>{issueFilters.map(f => <button key={f.value} aria-pressed={filters.issue === f.value} onClick={() => change('issue', f.value)} className={cn(styles.quickFilter, filters.issue === f.value && styles.selected)}>{f.label}<span>{counts[f.value]}</span></button>)}</FilterCondition>
+        <Panel title="Proxy & worker inventory" subtitle="Offline, disabled, outdated, and zero task limits are flagged independently." action={<span className={ops.smallTag}>{view.count} MATCHING</span>}>
+          <FilterWorkspace label="Proxy & worker inventory filters" search={<><SearchBox label="Search proxies, workers, hosts, or IDs" value={filters.query} onChange={value => change('query', value)} /></>} onClear={() => { setFilters(defaultProxyFilters); setPage(0) }} filters={<FilterFields><FilterCondition>{issueFilters.map(f => <button key={f.value} aria-pressed={filters.issue === f.value} onClick={() => change('issue', f.value)} className={cn(styles.quickFilter, filters.issue === f.value && styles.selected)}>{f.label}<span>{counts[f.value]}</span></button>)}</FilterCondition>
 <FilterSelect label={"Proxy type"} value={filters.type} onValueChange={e => change('type', e)}><option value="all">All types</option>{[...new Set(rows.map(r => r.type))].sort().map(type => <option key={type} value={type}>{proxyType(type)}</option>)}</FilterSelect>
 <FilterSelect label={"Transport mode"} value={filters.transport} onValueChange={e => change('transport', e)}><option value="all">All modes</option>{[...new Set([...Object.keys(transportNames), ...rows.map(r => transport(r).key)])].filter(key => !['unknown', 'na'].includes(key)).map(key => <option key={key} value={key}>{transportNames[key] || key}</option>)}<option value="unknown">Not reported</option><option value="na">Not applicable</option></FilterSelect>
 <FilterSelect label={"Task limit"} value={filters.tasks} onValueChange={e => change('tasks', e)}><option value="all">All limits</option><option value="positive">Positive limit</option><option value="zero">Zero reported</option><option value="unknown">Not reported / invalid</option></FilterSelect>
-<span>Counts cover loaded proxy IDs. Network-only transport and disabled fallback can be intentional.</span></FilterFields>} actions={<><GridViewMenu><select aria-label="Proxy sort order" value={order} onChange={e => { setOrder(e.target.value); setPage(0) }}><option value="risk">Issues first</option><option value="name">Name A–Z</option><option value="tasks">Highest task limit</option></select></GridViewMenu></>}>
+<span>Counts cover loaded proxy IDs. Network-only transport and disabled fallback can be intentional.</span></FilterFields>} actions={<><GridViewMenu><select aria-label="Proxy sort order" value={order} onChange={e => { setOrder(e.target.value); setPage(0) }}><option value="risk">Issues first</option><option value="name">Name A–Z</option><option value="tasks">Highest task limit</option></select></GridViewMenu>
+  {workers && <Button size="sm" asChild><Link href={proxiesHref + '/new/proxmox'}><Plus size={14} /><Trans>Add worker</Trans></Link></Button>}
+</>}>
 {view.count ? <div className={ops.tableScroll}><SortableGrid rows={view.allRows} columns={[{id:'name',value:r=>r.name},{id:'available',value:r=>r.state?.isOnline},{id:'transport',value:r=>transport(r).label},{id:'tasks',value:r=>taskLimit(r)},{id:'updates',value:r=>r.state?.isOutOfDate}]} key={order} onSortChange={()=>setPage(0)}>{(sortedRows)=>(<table className={cn(ops.table, styles.table)}><thead><tr><th>Proxy / host</th><th>Availability</th><th>Transport policy</th><th>Concurrent tasks</th><th>Components</th><th><span className="sr-only"><Trans>{"Actions"}</Trans></span></th></tr></thead><tbody>{sortedRows.slice(view.current*15,(view.current+1)*15).map(row => <tr key={row.id}>
-            <td><div className={styles.identity}><ServerCog size={17} /><div><Link className={ops.jobName} href={proxyHref(row.id)}>{row.name}</Link><div className={ops.subtext}>{proxyType(row.type)} · {row.host?.type || 'Host type not reported'}</div><div className={styles.host} title={row.hostName}>{row.hostName}</div>{row.host?.isVBRLinuxAppliance === true && <small>VBR Linux appliance</small>}</div></div></td>
+            <td><div className={styles.identity}><ServerCog size={17} /><div><Link className={ops.jobName} href={row.worker && !row.config && !row.state && workers ? workerHref(workers.sourceKey, row.worker.id) : proxyHref(row.id)}>{row.name}</Link><div className={ops.subtext}>{proxyType(row.type)}{row.host?.type && ` · ${row.host.type}`}</div><div className={styles.host} title={row.hostName}>{row.hostName}</div>{row.host?.isVBRLinuxAppliance === true && <small>VBR Linux appliance</small>}</div></div></td>
             <td><Health row={row} /></td>
             <td><div className={styles.transport}><strong>{transport(row).label}</strong>{row.type === 'ViProxy' && <small>{transport(row).key === 'Network' ? `Network encryption: ${flag(row.config?.server?.hostToProxyEncryption)}` : `NBD fallback: ${networkFallback(row)}`}</small>}</div></td>
             <td><Tasks row={row} /></td><td><Updates row={row} /></td>
-            <td><div className={styles.rowActions}><Link className={ops.inspect} href={proxyHref(row.id)} aria-label={`Investigate ${row.name}`}><ArrowUpRight size={17} /></Link><Actions row={row} onAction={setAction} /></div></td>
-          </tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>{rows.length ? 'No proxies match these filters.' : data.configs.complete && data.states.complete ? 'No proxies are configured on this source.' : 'No proxies were returned in the available inventory.'}{filtered && <Button variant="outline" size="sm" onClick={() => { setFilters(defaultProxyFilters); setPage(0) }}>Reset filters</Button>}</Empty>}
-<Pager page={view.current} count={view.count} size={15} onChange={setPage} label="proxies" />
+            <td><div className={styles.rowActions}>{(row.config || row.state) && <Link className={ops.inspect} href={proxyHref(row.id)} aria-label={`Investigate ${row.name}`}><ArrowUpRight size={17} /></Link>}<Actions row={row} sourceKey={workers?.sourceKey} onAction={setAction} /></div></td>
+          </tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>{rows.length ? 'No matching records.' : full ? 'No proxies or workers are configured on this source.' : 'No proxies or workers were returned in the available inventory.'}{filtered && <Button variant="outline" size="sm" onClick={() => { setFilters(defaultProxyFilters); setPage(0) }}>Reset filters</Button>}</Empty>}
+<Pager page={view.current} count={view.count} size={15} onChange={setPage} label="Proxies & workers" />
 <p className={ops.panelFoot}>Task limits are configured maxima, not active tasks or spare capacity. Proxy roles sharing a host remain separate; their limits are not added. Transport mode describes policy, not the mode used by a particular session. Missing status is never treated as offline, enabled, or up to date.</p>
 </FilterWorkspace></Panel>
       </>}
-      <footer className={ops.footer}><span><span className={ops.dot} />Snapshot {date(data.fetchedAt)}{loading ? ' · Refreshing…' : ' · Refreshes every 60 seconds while visible'}</span><span>VBR {data.apiRevision} · {full ? 'Complete inventory' : 'Partial evidence'}</span></footer>
+      <footer className={ops.footer}><span><span className={ops.dot} />Snapshot {date(data?.fetchedAt)}{loading ? ' · Refreshing…' : ' · Refreshes every 60 seconds while visible'}</span><span>{data && `VBR ${data.apiRevision} · `}{full ? 'Complete inventory' : 'Partial evidence'}</span></footer>
     </>}
     <Dialog open={!!action} onOpenChange={open => { if (!open && !pending) setAction(null) }}><DialogContent><DialogHeader><DialogTitle>{action?.type === 'remove' ? 'Remove proxy' : action?.type === 'enable' ? 'Enable proxy' : 'Disable proxy'}</DialogTitle><DialogDescription>{action?.type === 'remove' ? 'Remove this proxy role from VBR configuration. VBR validates dependencies and eligibility.' : action?.type === 'enable' ? 'Enable this proxy for task assignments on the connected VBR server.' : 'Disable this proxy for new task assignments. This reduces the proxy resources available to jobs.'} Review the exact proxy before submitting.</DialogDescription></DialogHeader><p className="text-sm break-words">{action?.row.name} · {action?.row.hostName}</p><code className="text-xs text-muted-foreground break-all">{action?.row.id}</code><DialogFooter><Button variant="outline" disabled={pending} onClick={() => setAction(null)}><Trans>{"Cancel"}</Trans></Button><Button variant={action?.type === 'remove' ? 'destructive' : 'default'} disabled={pending} onClick={runAction}>{pending ? 'Sending…' : action?.type === 'remove' ? 'Remove proxy' : action?.type === 'enable' ? 'Enable proxy' : 'Disable proxy'}</Button></DialogFooter></DialogContent></Dialog>
   </div>

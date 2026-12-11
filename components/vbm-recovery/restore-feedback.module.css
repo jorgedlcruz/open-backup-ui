@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .lastEvent{display:block;margin-top:6px;color:var(--muted-foreground);font-size:.74rem;line-height:1.5;white-space:normal;overflow-wrap:anywhere}.quiet{display:block;margin-top:5px;color:var(--muted-foreground);font-size:.72rem}.noProgress{display:flex;align-items:flex-start;gap:8px;font-size:.75rem;color:var(--muted-foreground);line-height:1.5;max-width:240px}.noProgress svg{flex-shrink:0;margin-top:2px}.checked{display:block;margin-top:7px;font-size:.68rem;color:var(--muted-foreground)}
 
 .activityLog{margin-top:28px;padding-top:24px;border-top:1px solid var(--border)}.activityLog>p{margin:8px 0;line-height:1.6}.activityLog>div{margin-top:15px}.activityDetails{margin-top:5px;font-size:.7rem;color:var(--muted-foreground)}.activityDetails summary{cursor:pointer}.activityDetails dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;margin:8px 0;max-width:480px}.activityDetails dd{margin:0;overflow-wrap:anywhere}

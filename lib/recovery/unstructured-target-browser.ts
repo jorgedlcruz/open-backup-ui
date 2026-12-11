@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import {createHmac,timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
 import type {RecoverySend} from '../server/vbr-recovery'

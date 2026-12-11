@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { cacheRefreshMs } from '../server/cache-settings'
 import { randomUUID } from 'node:crypto'
 import { isAbortedRead, isAuthorizationError } from '../recovery/catalog-cache'

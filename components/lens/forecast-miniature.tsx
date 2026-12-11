@@ -1,18 +1,18 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useI18n } from '@/components/providers/i18n-provider'
 import { usePlanningFormat } from '@/components/forecast/localized-format'
 import type { ForecastPreview } from '@/lib/lens/forecast-preview'
 import styles from './lens-switcher.module.css'
 
-export function ForecastMiniature({ data }: { data: ForecastPreview }) {
+export function ForecastMiniature({ data, sample = false }: { data: ForecastPreview; sample?: boolean }) {
   const { t } = useI18n(), { bytes } = usePlanningFormat()
   const points = [...data.history, ...data.future], now = Date.parse(data.fetchedAt)
   const start = Math.min(now - 86400000, ...points.map(point => point.at)), end = Math.max(now + 86400000, ...points.map(point => point.at))
   const maximum = Math.max(1, ...points.map(point => point.bytes)) * 1.08
   const x = (at: number) => 3 + (at - start) / (end - start) * 174, y = (value: number) => 55 - value / maximum * 50
   const path = (values: typeof points) => values.map((point, index) => `${index ? 'L' : 'M'}${x(point.at).toFixed(2)},${y(point.bytes).toFixed(2)}`).join(' ')
-  const description = data.projected === null
+  const description = sample ? t('Sample data') + ' · ' + t('Capacity Forecast') : data.projected === null
     ? t('Cached usage for {name}: {current}. More history is needed for a trend.', { name: data.name, current: bytes(data.current) })
     : t('Cached forecast for {name}: {current} now, {projected} in 30 days.', { name: data.name, current: bytes(data.current), projected: bytes(data.projected) })
   return <>

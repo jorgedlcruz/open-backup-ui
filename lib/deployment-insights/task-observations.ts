@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { processingBytesPerSecond } from '../activity/throughput'
 import { timestamp } from '../overview/workloads'
 import type { DeploymentLogRecord, DeploymentProxy, DeploymentTaskLog } from './evidence-types'

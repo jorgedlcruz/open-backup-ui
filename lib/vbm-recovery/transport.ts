@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { sendLongRecoveryRead, sendLongRestore } from '../server/long-recovery-request'
 import { RecoveryError } from './model'
 import { readRetryDelay, waitForReadRetry } from './read-retry'

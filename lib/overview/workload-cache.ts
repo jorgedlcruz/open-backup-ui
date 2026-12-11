@@ -1,5 +1,5 @@
-// Open Backup UI v1.4.0
-import { SearchCache } from '../search/cache'
+// Open Backup UI v1.5.0
+import { PARTIAL_CACHE_MS, SearchCache } from '../search/cache'
 import { cacheRefreshMs } from '../server/cache-settings'
 import { isAuthorizationError, isAbortedRead } from '../recovery/catalog-cache'
 import type { VbrReader } from '../server/vbr-read'
@@ -60,6 +60,21 @@ export function createVbrWorkloadCache(clock=Date.now, interval=cacheRefreshMs, 
   }
 }
 
-const memory = globalThis as typeof globalThis & { pulseWorkloadDirectory?: SearchCache<PulseWorkloads>; vbrPulseWorkloadDetails?:ReturnType<typeof createVbrWorkloadCache> }
-export const workloadCache = memory.pulseWorkloadDirectory ??= new SearchCache<PulseWorkloads>(Date.now, 12, cacheRefreshMs)
+type VbmRead = (path:string)=>Promise<unknown>
+export function createVbmWorkloadCache(clock=Date.now, interval=cacheRefreshMs) {
+  const cache=new SearchCache<{complete:boolean;detail:PulseWorkloads;retryAt?:number}>(clock,12,interval)
+  return (scope:string, read:VbmRead, collect:(checked:VbmRead)=>Promise<PulseWorkloads>, signal:AbortSignal, refresh=false)=>
+    cache.read(scope,async()=>{
+      let retry=false
+      const detail=await collect(async path=>{
+        try { return await read(path) }
+        catch (error) { if (transient(error)) retry=true; throw error }
+      })
+      // Unknown schedules are a coverage limitation. Only a failed read needs an early retry.
+      return {detail,complete:!retry,...(retry ? {retryAt:clock()+PARTIAL_CACHE_MS} : {})}
+    },signal,refresh)
+}
+
+const memory = globalThis as typeof globalThis & { vbmPulseWorkloadDetails?:ReturnType<typeof createVbmWorkloadCache>; vbrPulseWorkloadDetails?:ReturnType<typeof createVbrWorkloadCache> }
+export const vbmWorkloadDetails = memory.vbmPulseWorkloadDetails ??= createVbmWorkloadCache()
 export const vbrWorkloadDetails = memory.vbrPulseWorkloadDetails ??= createVbrWorkloadCache()

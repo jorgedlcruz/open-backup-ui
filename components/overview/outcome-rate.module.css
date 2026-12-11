@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .targetButton { display:inline-flex; align-items:center; gap:.36rem; flex-shrink:0; min-height:1.8rem; padding:.2rem .52rem; border:1px solid var(--border); border-radius:.45rem; color:var(--foreground); font-size:.73rem; font-weight:550; cursor:pointer; }
 .targetButton:hover, .targetButton:focus-visible { background:var(--accent); }
 .settings { width:min(19rem,calc(100vw - 2rem)); }

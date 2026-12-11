@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 import { managedServerTypes } from '../inventory-catalog/platforms'
 import { uuid, validId, type Evidence } from '../investigation/model'
@@ -43,7 +43,7 @@ export type RepositoryRoleConfig = z.infer<typeof repositoryRolesSchema>
 export type RepositoryRoleState = z.infer<typeof repositoryRoleStateSchema>
 export type MountRole = z.infer<typeof mountRoleSchema>
 export type ServerInventory = {
-  sourceName: string; fetchedAt: string; apiRevision: string; warnings: string[];
+  sourceKey?: string; sourceName: string; fetchedAt: string; apiRevision: string; warnings: string[];
   servers: Evidence<ManagedServer>; proxies: Evidence<ProxyConfig>; proxyStates: Evidence<ProxyState>;
   repositories: Evidence<RepositoryRoleConfig>; repositoryStates: Evidence<RepositoryRoleState>; mounts: Evidence<MountRole>;
 }

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { Suspense } from 'react'
 import { RestorePoints } from '@/components/vbm-protected/restore-points'
 import { Loading } from '@/components/investigation/shared'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // Run from the repo root: node scripts/extract-vbr-rev3-jobs.cjs <VBR OpenAPI JSON>
 const fs = require('node:fs')
 const crypto = require('node:crypto')

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { after, NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { ZodError } from 'zod'

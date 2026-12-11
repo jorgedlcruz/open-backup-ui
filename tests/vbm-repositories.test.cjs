@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const fs=require('node:fs'),ts=require('typescript')
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename)
 const {test}=require('node:test'),assert=require('node:assert/strict')
@@ -89,6 +89,18 @@ test('issue, search, storage, retention and immutability filters compose',()=>{
 test('jobs links use repository identifiers',()=>assert.equal(m.jobsHref(id(1)),`/vbm/jobs?repositoryId=${id(1)}`))
 test('loader retrieves real configured usage and repository-side organization records separately',async()=>{
   const data=await loadRepositories(read,'source',id(1),now);assert.equal(data.repositories.data.length,1);assert.equal(data.backedOrganizations.data[0].id,'Tenant:Opaque:ID');assert.equal(data.usage[0].evidence.data[0].localCacheUsedSpaceBytes,100);assert.equal(data.warnings.length,0)
+})
+test('numeric daily and monthly retention preserve capacity for every repository on the page', async () => {
+  const rows = [
+    { id: id(1), capacityBytes: 1000, freeSpaceBytes: 600, retentionPeriodType: 'Daily', dailyRetentionPeriod: 30 },
+    { id: id(2), capacityBytes: 2000, freeSpaceBytes: 800, retentionPeriodType: 'Monthly', monthlyRetentionPeriod: 12 },
+    { id: id(3), capacityBytes: 3000, freeSpaceBytes: 100, retentionPeriodType: 'Yearly', yearlyRetentionPeriod: 'Years3' },
+  ]
+  const snapshot = await loadRepositories(path => path.startsWith('/v8/BackupRepositories?') ? page(rows) : read(path), 'source')
+  assert.equal(snapshot.repositories.complete, true)
+  assert.deepEqual(snapshot.repositories.data.map(r => [r.capacityBytes, r.freeSpaceBytes, m.retention(r)]), [
+    [1000, 600, '30 days'], [2000, 800, '12 months'], [3000, 100, '3 years'],
+  ])
 })
 test('invalid detail IDs fail before reading and mismatched detail identities fail closed',async()=>{
   let calls=0;await assert.rejects(loadRepositories(async()=>{calls++;return {}},'source','../outside'),error=>error.status===400);assert.equal(calls,0)

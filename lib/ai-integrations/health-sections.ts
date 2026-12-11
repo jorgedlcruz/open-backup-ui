@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export type HealthSection = { title: string; content: string; thinkingProcess: string | null }
 
 /** Share the same complete report between the tabbed view and PDF export. */

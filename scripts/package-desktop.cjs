@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // Package an already prepared Git bundle for offline GitHub Desktop import.
 // This builder never mutates Git repositories or copies local runtime state.
 const fs = require('node:fs')

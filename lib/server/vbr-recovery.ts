@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { createHash } from 'node:crypto'
 import { sendLongRestore } from './long-recovery-request'
 import { fetchVbrCompatible, legacyMutationRevision, resolveForEndpoint } from '../vbr/compatible-fetch'

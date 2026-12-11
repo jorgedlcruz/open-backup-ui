@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // The Veeam restore payload accepts up to 131072 Base64 characters.
 const maxCertificateBytes = 96 * 1024
 

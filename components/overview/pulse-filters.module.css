@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .bar { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-block-end:1.1rem; }
 .trigger, .time { display:inline-flex; min-height:2.25rem; align-items:center; gap:.55rem; border:1px solid var(--border); border-radius:.5rem; background:var(--card); padding:.4rem .7rem; color:var(--foreground); font-size:.8rem; }
 .trigger { cursor:pointer; justify-content:space-between; }

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { normalizeVbrPlatform } from '../vbr/platform'
 import { z } from 'zod'
 import type { Collection } from '../operations/model'
@@ -24,7 +24,7 @@ type Read = (path: string) => Promise<unknown>
 export type PointWindow = Collection<RestorePoint> & {
   pointCount: number; pointLimit: number; pointTotal?: number; hasMorePoints: boolean; pointsFetchedAt: string; stale?: boolean
 }
-type Snapshot = { data: RestorePoint[]; skip: number; total?: number; exhausted: boolean; partial: boolean; fetchedAt: string }
+type Snapshot = { data: RestorePoint[]; skip: number; total?: number; exhausted: boolean; partial: boolean; fetchedAt: string; rangeEnd?: number }
 type Entry = { snapshot?: Snapshot; retryAt?: number; depth: number; pending?: Promise<void>; stale: boolean }
 const processCache = globalThis as typeof globalThis & { objectRestorePointWindows?: Map<string, Entry> }
 const entries = processCache.objectRestorePointWindows ??= new Map<string, Entry>()
@@ -91,8 +91,10 @@ async function fetchWindow(read: Read, path: string, backupId: string | undefine
 }
 /** Raw rows only. Identity includes the authenticated VBR source/principal and API revision. */
 export async function readObjectRestorePointWindow(read: Read, identity: string, objectId: string,
-  options: { refresh?: boolean; backupId?: string; pointLimit?: number; restorePointId?: string } = {}): Promise<PointWindow> {
-  const prefix = prefixFor(identity, objectId), backupId = options.backupId?.toLowerCase(), key = prefix + (backupId || '')
+  options: { refresh?: boolean; backupId?: string; pointLimit?: number; restorePointId?: string; range?: { start: number; end: number } } = {}): Promise<PointWindow> {
+  const prefix = prefixFor(identity, objectId), backupId = options.backupId?.toLowerCase(), range = options.range
+  // Bounded inspection windows cannot satisfy an unfiltered Protected Data request.
+  const key = prefix + (backupId || '') + (range ? '/utc/' + range.start + '/' + Math.floor(range.end / 86_400_000) : '')
   const requested = Math.max(initialPointLimit, Math.min(maximumPointLimit, options.pointLimit ?? initialPointLimit))
   const current = entries.get(key)
   if (options.refresh && !current?.pending) {
@@ -100,7 +102,7 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
     // invalidates the all-copy snapshot without discarding refreshed sibling copies.
     for (const [id, entry] of entries) if (id.startsWith(prefix) && id !== key && !entry.pending && (!backupId || id === prefix)) entries.delete(id)
   }
-  const full = backupId && !options.refresh ? entries.get(prefix) : undefined
+  const full = (backupId || range) && !options.refresh ? entries.get(prefix) : undefined
   if (full) {
     const readableDuringRefresh = !!full.pending && full.snapshot?.exhausted && covers(full, requested, options.restorePointId)
     try { if (!readableDuringRefresh) await full.pending } catch (error) {
@@ -108,7 +110,13 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
       throw error
     }
     if (full.snapshot?.exhausted && !full.snapshot.partial && !full.stale && (readableDuringRefresh || fresh(full))) {
-      const data = full.snapshot.data.filter(point => point.backupId.toLowerCase() === backupId)
+      const data = full.snapshot.data.filter(point => {
+        if (backupId && point.backupId.toLowerCase() !== backupId) return false
+        if (!range) return true
+        const stamp = Date.parse(point.creationTime || '')
+        // Keep malformed times visible to the caller's completeness validation.
+        return !Number.isFinite(stamp) || (stamp >= range.start && stamp <= range.end)
+      })
       return { ...result(full), data: structuredClone(data), pointCount: data.length, pointTotal: data.length }
     }
   }
@@ -116,7 +124,6 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
   if (!entry) { entry = { depth: requested, stale: false }; entries.set(key, entry) }
   const query = new URLSearchParams({ orderColumn: 'CreationTime', orderAsc: 'false' })
   if (backupId) query.set('backupIdFilter', backupId)
-  const path = '/api/v1/backupObjects/' + encodeURIComponent(objectId) + '/restorePoints?' + query
   let force = !!options.refresh
   while (true) {
     if (entry.pending) {
@@ -138,7 +145,14 @@ export async function readObjectRestorePointWindow(read: Read, identity: string,
     const replace = force || expired || !page
     const depth = replace ? Math.max(entry.depth, requested) : Math.max(requested, needsSeed ? Math.min(maximumPointLimit, page!.skip + initialPointLimit) : entry.depth)
     const target = entry, previous = replace ? undefined : page
+    const rangeEnd = previous?.rangeEnd ?? range?.end
+    if (range && rangeEnd !== undefined) {
+      query.set('createdAfterFilter', new Date(range.start - 1).toISOString())
+      query.set('createdBeforeFilter', new Date(rangeEnd + 1).toISOString())
+    }
+    const path = '/api/v1/backupObjects/' + encodeURIComponent(objectId) + '/restorePoints?' + query
     const work = fetchWindow(read, path, backupId, previous, depth).then(snapshot => {
+      if (rangeEnd !== undefined) snapshot.rangeEnd = rangeEnd
       target.snapshot = snapshot; target.stale = false; target.depth = depth
       target.retryAt = undefined
     }, error => {

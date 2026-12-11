@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useCallback } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Boxes, Cloud, CloudCog, FolderTree, HardDrive, Layers3, Network, Plus, RefreshCw, UsersRound } from 'lucide-react'
@@ -16,7 +16,7 @@ import styles from './catalog.module.css'
 
 const icons={vmware:Boxes, hyperv:HardDrive, groups:UsersRound, unstructured:FolderTree, entra:CloudCog, directory:Network}
 const sections=[{value:true,label:'Configured sources'},{value:false,label:'Available to configure'},{value:null,label:'Configuration unavailable'}] as const
-export function InventoryCatalog() {
+export function InventoryCatalog({readOnly = false}: {readOnly?: boolean}) {
   const { t, formatNumber }=useI18n()
   const {date}=useDisplayFormat()
   const {revision,refresh}=useRefresh()
@@ -39,7 +39,8 @@ export function InventoryCatalog() {
         if (!cards.length) return null
         return <section key={section.label} className={styles.section}><h2>{t(section.label)}</h2><div className={styles.tiles}>
           {cards.map(card=>{
-            const {icon:Icon,name,lastJob:job,add,view}=card
+            const {icon:Icon,name,lastJob:job,view}=card
+            const add = readOnly ? undefined : card.add
             return <article key={card.key} className={styles.card}>
               <Link href={card.configured===false && add ? add : view} className={styles.cardHeading}>
                 <span className={styles.icon}><InventoryTileIcon platform={card.key} fallback={Icon} native={data.nativeIcons?.includes(card.key) || false}/></span><h3>{name}</h3><ArrowRight size={16} aria-hidden/></Link>

@@ -1,10 +1,10 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const fs = require('node:fs'), ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
 }).outputText, filename);
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const { buildProxies, proxyConfigSchema, proxyStateSchema, proxyHostSchema, proxyIssues, needsAttention, onlineEnabled, transport, networkFallback, taskLimit, matchesProxy, proxyPage, defaultProxyFilters: defaults } = require('../lib/proxies/model.ts');
+const { buildProxies, mergeProxyWorkers, proxyConfigSchema, proxyStateSchema, proxyHostSchema, proxyIssues, needsAttention, onlineEnabled, transport, networkFallback, taskLimit, matchesProxy, proxyPage, defaultProxyFilters: defaults } = require('../lib/proxies/model.ts');
 const { loadProxyInventory } = require('../lib/proxies/load.ts');
 const { TopologyRequestError } = require('../lib/topology/load.ts');
 const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -15,6 +15,68 @@ const state = (id = proxy, extra = {}) => ({ id, name: 'VMware proxy', type: 'Vi
 const inventory = extra => ({ sourceName: 'Source', fetchedAt: '2026-10-20T12:00:00Z', apiRevision: '1.3-rev2', warnings: [],
   configs: evidence([config()]), states: evidence([state()]), hosts: evidence([{ id: host, name: 'host.example', type: 'WindowsHost' }]), ...extra });
 const row = extra => buildProxies(inventory(extra))[0];
+
+const pveState = (n, name = 'worker-a', hostName = 'pve-a') => state(uid(n), { type: 'PVE', name, hostName, hostId: null });
+const stateRows = (...states) => buildProxies(inventory({ configs: evidence([]), states: evidence(states), hosts: evidence([]) }));
+const worker = (n, name = 'worker-a', hostName = 'pve-a') => ({ id: uid(n), name, hostName, status: 'Preparing' });
+
+test('a PVE proxy and plug-in worker with different IDs share one searchable row and keep separate evidence', () => {
+  const core = stateRows(pveState(1), state(uid(3), { name: 'worker-a', hostName: 'pve-a' }));
+  const record = worker(9, 'WORKER-A', 'PVE-A.');
+  const rows = mergeProxyWorkers(core, [record]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].id, uid(1));
+  assert.equal(rows[0].worker, record);
+  assert.equal(rows[0].config, null);
+  assert.equal(rows[0].state.isOnline, true);
+  assert.equal(rows[1], core[1]);
+  assert.equal(core[0].worker, undefined);
+  for (const query of [uid(9), 'prepar', 'PVE-A.']) {
+    assert.deepEqual(proxyPage(rows, { ...defaults, query, type: 'PVE' }, 'name', 0).rows, [rows[0]]);
+  }
+});
+
+test('exact PVE identity takes precedence over placement, even when names have changed', () => {
+  const core = stateRows(pveState(1), pveState(2, 'other-name'));
+  const exact = worker(2, 'worker-a');
+  const fallback = worker(3, 'worker-a');
+  const rows = mergeProxyWorkers(core, [fallback, exact]);
+  assert.deepEqual(rows.map(row => row.worker), [fallback, exact]);
+});
+
+test('two same-named workers on different hosts get the corresponding PVE actions', () => {
+  const core = stateRows(pveState(1), pveState(2, 'worker-a', 'pve-b'));
+  const a = worker(4), b = worker(5, 'worker-a', 'pve-b');
+  const rows = mergeProxyWorkers(core, [b, a]);
+  assert.deepEqual(rows.map(row => row.worker), [a, b]);
+});
+
+test('ambiguous placement, missing host or VMware identity collisions retain standalone workers', () => {
+  const cores = [
+    stateRows(pveState(1), pveState(2)),
+    stateRows(pveState(1)),
+    stateRows(pveState(1, 'worker-a', null)),
+    stateRows(state(uid(4), { name: 'worker-a', hostName: 'pve-a' })),
+  ];
+  const batches = [[worker(4)], [worker(4), worker(5)], [worker(4)], [worker(4)]];
+  for (const [i, core] of cores.entries()) {
+    const rows = mergeProxyWorkers(core, batches[i]);
+    assert.deepEqual(rows.slice(0, core.length), core);
+    assert.deepEqual(rows.slice(core.length).map(row => row.id), batches[i].map(w => 'worker:' + w.id));
+    assert.ok(rows.slice(core.length).every(row => row.worker && !row.config && !row.state));
+  }
+});
+
+test('either inventory can be the sole source of rows without inventing proxy availability', () => {
+  const core = stateRows(pveState(1));
+  assert.equal(mergeProxyWorkers(core, []), core);
+  const [standalone] = mergeProxyWorkers([], [worker(9)]);
+  assert.equal(standalone.name, 'worker-a');
+  assert.equal(standalone.hostName, 'pve-a');
+  assert.equal(standalone.type, 'PVE');
+  assert.equal(onlineEnabled(standalone), false);
+  assert.equal(proxyIssues(standalone).unknown, true);
+});
 
 test('roles sharing one host remain separate proxies with their original names', () => {
   const result = buildProxies(inventory({ configs: evidence([config(), config(uid(3), { name: 'File proxy', type: 'GeneralPurposeProxy' })]) }));

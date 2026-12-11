@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export interface VBMSchedulePolicy {
   scheduleEnabled: boolean;
   backupWindowEnabled: boolean;
@@ -367,8 +367,8 @@ export interface VB365Repository {
   retentionType: string;
   retentionPeriodType: string;
   yearlyRetentionPeriod?: string;
-  dailyRetentionPeriod?: string;
-  monthlyRetentionPeriod?: string;
+  dailyRetentionPeriod?: number | string | null;
+  monthlyRetentionPeriod?: number | string | null;
   retentionFrequencyType?: string;
   proxyId: string;
   isLongTerm: boolean;

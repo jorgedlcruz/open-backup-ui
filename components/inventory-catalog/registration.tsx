@@ -1,8 +1,8 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Check, CircleCheck, Database, KeyRound, ListChecks, Pencil, Plus, Server, Shapes, TriangleAlert, UsersRound } from 'lucide-react'
+import { ArrowRight, Check, CircleCheck, ListChecks, Plus, Server, TriangleAlert } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { Loading, Notice, useEvidence } from '@/components/investigation/shared'
@@ -16,14 +16,11 @@ import { VmwareCredentialForm } from './vmware-credential-form'
 import builder from '@/components/job-builder/builder.module.css'
 import styles from './registration.module.css'
 
-const groupIcons = { Source:Server, 'Protected objects':UsersRound, Credentials:KeyRound, Storage:Database }
-
 export function InventoryRegistration({ family }: { family:Family }) {
   const { t, formatNumber } = useI18n()
   const [kind,setKind] = useState<Kind>(registrationKinds[family][0])
   const [values,setValues] = useState<Record<string,string>>({})
-  const firstStep=registrationKinds[family].length===1 ? 1 : 0
-  const [step,setStep] = useState(firstStep)
+  const [step,setStep] = useState(0)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
   const [uncertain,setUncertain] = useState(false)
@@ -47,7 +44,6 @@ export function InventoryRegistration({ family }: { family:Family }) {
   const familyName=family==='openstack'?'Red Hat OpenStack':family==='virtuozzo'?'Virtuozzo Infrastructure':catalogNames[family]
   const destination=family==='openstack'||family==='virtuozzo'?'/vbr/infrastructure/managed-servers?platform='+family:destinations[family]
   const steps=[
-    {label:t('Source type')},
     {label:t('Connection settings')},
     {label:t('Review registration')},
   ]
@@ -67,7 +63,7 @@ export function InventoryRegistration({ family }: { family:Family }) {
   function goTo(index:number) {
     if (locked) return
     setEditingAccount(false)
-    if (index<2) {
+    if (index===0) {
       setCertificate(null)
       setAccepted(false)
     }
@@ -79,26 +75,28 @@ export function InventoryRegistration({ family }: { family:Family }) {
     if (kind===type) return
     setKind(type)
     setValues({})
+    setCertificate(null)
+    setAccepted(false)
+    setEditingAccount(false)
     setError('')
   }
 
   async function advance(event:FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!data || sending.current || locked || editingAccount) return
-    if (step===0) { goTo(1); return }
     if (!validateRegistration(family,kind,values)) {
-      setStep(1)
+      setStep(0)
       setError(t('Check the required fields and identifier formats.'))
       return
     }
-    if (step===1 && !vmwareHost) { goTo(2); return }
-    if (step===2 && vmwareHost && (!certificate || (!certificate.isTrusted && !accepted))) return
+    if (step===0 && !vmwareHost) { goTo(1); return }
+    if (step===1 && vmwareHost && (!certificate || (!certificate.isTrusted && !accepted))) return
 
     sending.current=true
     setBusy(true)
     setError('')
     try {
-      if (step===1) {
+      if (step===0) {
         const result=await applicationRequest<{certificate:VmwareRegistrationCertificate}>('/api/vbr/inventory-catalog/register/certificate',{
           method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({sourceKey:data.sourceKey,name:values.name.trim(),port:values.port,credentialsId:values.credentialsId}),
@@ -106,7 +104,7 @@ export function InventoryRegistration({ family }: { family:Family }) {
         if (!result?.certificate?.thumbprint) throw new Error(t('Certificate details are unavailable.'))
         setCertificate(result.certificate)
         setAccepted(false)
-        setStep(2)
+        setStep(1)
         return
       }
       const result=await applicationRequest<{sessionId:string}>('/api/vbr/inventory-catalog/register',{
@@ -116,7 +114,7 @@ export function InventoryRegistration({ family }: { family:Family }) {
       if (!result.sessionId) throw new Error()
       setSession(result.sessionId)
     } catch (e) {
-      if (step===1) {
+      if (step===0) {
         setError(e instanceof Error ? vbrError(t,e.message) : t('Certificate details are unavailable.'))
         return
       }
@@ -129,8 +127,8 @@ export function InventoryRegistration({ family }: { family:Family }) {
     }
   }
 
-  return <InventoryWizard title={t('Configure')+' '+t(familyName)} steps={steps.slice(firstStep)} step={step-firstStep}
-    sourceName={data?.sourceName} onStepChange={index=>goTo(index+firstStep)} locked={locked || !data} cancelDisabled={busy}
+  return <InventoryWizard title={t('Configure')+' '+t(familyName)} steps={steps} step={step}
+    sourceName={data?.sourceName} onStepChange={goTo} locked={locked || !data} cancelDisabled={busy}
     summaryTitle={enteredName || t(registrationLabels[kind])} summaryRows={summaryRows}>
     {loading && <Loading>{t('Loading registration options…')}</Loading>}
     {loadError && <Notice error>{loadError}</Notice>}
@@ -142,12 +140,10 @@ export function InventoryRegistration({ family }: { family:Family }) {
       </div>
     </InventoryStepPanel> : <div className={styles.blocks}>
       <form id={wizardFormId} onSubmit={advance} hidden/>
-      {step===0 && <InventoryStepPanel title={t('Choose an inventory source')} description={t('Select the type of source to register with this backup server.')} icon={<Shapes size={18}/>}>
-        <SourceTypeChoices kinds={data.kinds} kind={kind} onChange={choose}/>
-      </InventoryStepPanel>}
-      {step===1 && groups.map(({label,fields})=>{
-        const Icon=groupIcons[label]
-        return <InventoryStepPanel key={label} title={t(label)} icon={<Icon size={18}/>}>
+      {step===0 && <InventoryStepPanel title={steps[0].label} icon={<Server size={18}/>}>
+        {data.kinds.length>1 && <SourceTypeChoices kinds={data.kinds} kind={kind} onChange={choose} disabled={locked || editingAccount}/>}
+        {groups.map(({label,fields})=><div className={styles.fieldGroup} key={label}>
+          {label!=='Source' && <h3>{t(label)}</h3>}
           <fieldset className={builder.fields+' '+styles.fields} disabled={locked || (editingAccount && label==='Credentials')}>
             {fields.map(field=><RegistrationInput key={field.key} field={field} kind={kind} data={data} formId={wizardFormId}
               selectRef={vmwareHost && field.key==='credentialsId'?accountPicker:undefined} value={values[field.key]||''}
@@ -172,9 +168,9 @@ export function InventoryRegistration({ family }: { family:Family }) {
               requestAnimationFrame(()=>accountPicker.current?.focus())
             }}
             onCancel={()=>{setEditingAccount(false);requestAnimationFrame(()=>addAccountButton.current?.focus())}}/>}
-        </InventoryStepPanel>
-      })}
-      {step===2 && <InventoryStepPanel title={steps[2].label} icon={<ListChecks size={18}/>}
+        </div>)}
+      </InventoryStepPanel>}
+      {step===1 && <InventoryStepPanel title={steps[1].label} icon={<ListChecks size={18}/>}
         description={t('Registering this source starts a VBR infrastructure session.')}>
         <div className={styles.reviewSections}>
           <dl className={styles.review}><div><dt>{t('Source type')}</dt><dd>{t(registrationLabels[kind])}</dd></div></dl>
@@ -184,15 +180,12 @@ export function InventoryRegistration({ family }: { family:Family }) {
           {vmwareHost && certificate && <VmwareCertificateReview certificate={certificate} host={values.name.trim()} accepted={accepted}
             onAccept={setAccepted} disabled={locked}/>}
         </div>
-        <div className={styles.edit}><Button type="button" variant="outline" size="sm" disabled={locked} onClick={()=>goTo(1)}>
-          <Pencil size={14}/>{t('Edit')}
-        </Button></div>
       </InventoryStepPanel>}
       {error && <div className={styles.formError} role="alert"><TriangleAlert size={17} aria-hidden/><div>{error}
         {uncertain && <Link className={builder.link} href="/vbr/sessions">{t('View sessions')}<ArrowRight size={14}/></Link>}</div></div>}
-      <InventoryWizardActions onBack={step>firstStep?()=>goTo(step-1):undefined} backLabel={t('Back')} disabled={locked}>
-        <Button type="submit" form={wizardFormId} disabled={locked || editingAccount || (step===2 && vmwareHost && !(certificate?.isTrusted || accepted))}>
-          {step===2 ? <><Check size={15}/>{busy?t('Submitting…'):t('Register source')}</> : <>{step===1 && vmwareHost ? (busy?t('Checking…'):t('Check certificate')) : t('Next')}<ArrowRight size={15}/></>}
+      <InventoryWizardActions onBack={step>0?()=>goTo(step-1):undefined} disabled={locked}>
+        <Button type="submit" form={wizardFormId} disabled={locked || editingAccount || (step===1 && vmwareHost && !(certificate?.isTrusted || accepted))}>
+          {step===1 ? <><Check size={15}/>{busy?t('Submitting…'):t('Register source')}</> : <>{vmwareHost ? (busy?t('Checking…'):t('Check certificate')) : t('Review registration')}<ArrowRight size={15}/></>}
         </Button>
       </InventoryWizardActions>
     </div>)}

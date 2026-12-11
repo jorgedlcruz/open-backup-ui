@@ -2,17 +2,41 @@
 
 **A community operations and recovery console for Veeam environments.**
 
-See what is protected, investigate failures, plan storage and recover data from one interface. **v1.4.0 introduces Protection Pulse and a read-only MCP server.** Follow an overdue workload to its protecting job, or ask Claude Desktop for a one-page handover across your backup sources.
+See what is protected, investigate failures, plan storage and recover data from one interface. In **v1.5.0**, two new views in **Protection Lens** put a month of backup history on one screen. Use **Workload Atlas** to find the last restore point for a machine or trace a missed backup. Use **Job Atlas** to find the run behind a warning or failure.
 
-[What's new in v1.4.0](docs/releases/v1.4.0.md) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
+[v1.5.0 release notes and screenshots](docs/releases/v1.5.0.md) · [Get started](#get-started) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md)
 
 > [!IMPORTANT]
 > This is an independent, community-maintained project, not an official or vendor-supported product. It is provided as-is, without support obligations or SLAs. Test in a lab and review access controls before connecting production systems. Vendor names are used for identification only.
 
-## What's new in v1.4.0
+## What's new in v1.5.0
+
+### Workload Atlas and Job Atlas
+
+**Which workloads had a rough week?** Open Workload Atlas, choose **Workload sessions**, and select **Warning** and **Failed** in Filters. Each matching workload keeps its full 7- or 30-day history, so you can see when the trouble began and whether the next run recovered. Switch to **Restore points** to see which days still have a point available for recovery.
+
+![Workload Atlas in light mode with a 30-day calendar and three backup sessions for NGINX-002 on November 20](docs/releases/images/v1.5.0/workload-atlas.webp)
+
+In this example, NGINX-002 ran three times on November 20. Hovering over that day reveals the time, job and reported size for each session. Select the cell for the full records, or follow the workload into Protected Data. A question mark flags days where the source supplied too little evidence to draw a conclusion.
+
+**Which job run needs attention?** Job Atlas puts each job on its own row. Select a day with several runs and open the exact session in Jobs & Policies. Export the filtered report to CSV for a handover or JSON for analysis. A VBR-scoped MCP client can use the same evidence to answer questions such as *“Which workloads had failed sessions this week, and which jobs ran them?”*
+
+![Job Atlas in light mode showing job outcomes by day](docs/releases/images/v1.5.0/job-atlas.webp)
+
+Open the **Lens** menu to preview either Atlas and choose a default. Snapshot times identify observations from your VBR connection. Illustrative previews carry a **Sample data** label. With a saved VBR connection, the server warms both Workload sessions windows in the background at the interval you set in **Settings → Data cache**.
+
+### Proxmox VE from registration to the first backup
+
+Register a cluster from **Inventory**, verify its SSH host key and review the discovered nodes. In **Proxies & workers**, choose the host, storage and network for a worker and follow its native Veeam test. In **Jobs & Policies**, protect selected VMs or a whole host or cluster, choose a repository and schedule, and reuse retention settings with a **Universal Hypervisor API** profile.
+
+![Proxmox VE worker in the shared proxy inventory in light mode](docs/releases/images/v1.5.0/proxmox-workers.webp)
+
+The release also fixes Microsoft 365 repository capacity reporting and overdue-workload counts. [See the full release notes](docs/releases/v1.5.0.md)
+
+## Protection Pulse and MCP from v1.4.0
 
 - **Protection Pulse** combines datacenter, Microsoft 365 and configured IaaS workloads. Use the daily outcomes calendar, identify missed recovery points, check which workloads have a restore point by a chosen date and follow restores to the source session.
-- **Open Backup UI MCP** lets Claude Desktop, Codex and other MCP clients read the sources you select. For Claude Desktop, enable MCP on your Open Backup UI instance, create a client token and install the v1.4.0 extension. This community build is unsigned, so Claude may show a publisher warning. [Download the Claude Desktop extension](https://github.com/jorgedlcruz/open-backup-ui/raw/refs/heads/downloads/claude-desktop-v1.4.0/public/mcp/open-backup-ui.mcpb) · [Installation and first query](docs/deployment.md#connect-claude-desktop-to-a-local-or-private-instance)
+- **Open Backup UI MCP** lets Claude Desktop, Codex and other MCP clients read the sources you select. For Claude Desktop, open **Settings → MCP**, create a client token and choose **Install for Claude Desktop**. The community extension is unsigned. [Download the bundled extension](public/mcp/open-backup-ui.mcpb) · [Installation and first query](docs/deployment.md#connect-claude-desktop-to-a-local-or-private-instance)
 - **Deployment insights** compares scheduled jobs with their actual runs and helps you investigate proxy contention, transport, processing speed and workload-specific bottlenecks.
 - **VBR operations** gains a platform inventory catalog, Cloud Policies, Security & Compliance with inline remediation for supported checks, and the option to use a role-scoped VBR application registration.
 - **Kiosk Builder** is available under Protection Pulse when VBR or Microsoft 365 is configured. Publish a read-only board with Microsoft 365 license, protected-object and job-status widgets alongside your VBR metrics.
@@ -68,7 +92,7 @@ The [release notes](docs/releases/v1.2.0.md) explain the workflows and their bou
 
 - **Protection Lens:** Overview, Job Operations, Capacity Watch, and Capacity Forecast, with a compact view selector and a browser-specific default.
 - **Capacity planning:** cached backup-file projections, measured repository trends, retention and immutability investigation, and backup-hygiene review, with background refresh at the interval set in **Settings > Data cache** (60 minutes by default).
-- **Job builder and Policy Profiles:** guided VMware/Hyper-V creation with reusable retention, guest-processing, and scheduling settings.
+- **Job builder and Policy Profiles** introduced reusable retention, guest-processing and scheduling settings for VMware and Hyper-V.
 - **Investigation workflows:** workload errors, session/task logs, supported retry chains, recovery evidence, and connected repository details.
 - **One Operations experience:** refreshed VBR, Microsoft 365, Veeam ONE, and administration views with consistent grids, expandable filters, date sorting, and breadcrumbs.
 - **Faster navigation:** global search with previews, preserved HexMaps, and a phone-friendly main menu.
@@ -90,10 +114,11 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | --- | --- |
 | **Protection Lens** | Review estate health, investigate the current job queue, identify capacity pressure, and choose a default Lens. |
 | **Deployment insights** | Compare planned and actual run windows. Inspect bottlenecks, observed VMware transport and proxy use. Model capacity changes for a selected VMware job. |
+| **Workload Atlas and Job Atlas** | Review 7 or 30 UTC days of retained restore points, workload sessions or job runs. Filter by name, job, type or session outcome. Hide rows whose days are all empty, unknown or Other. Combine both row exclusions to see workloads or jobs with a warning, failure or running session. Open a day for details, export CSV or JSON, or read the same evidence through VBR-scoped MCP tools. |
 | **Capacity Forecast** | Compare retained-file history and projections; explore growth/retention scenarios; review immutability and backup hygiene. Planning data uses the configured cache interval. A separate collector records physical capacity every 15 minutes. |
 | **Jobs & Policies** | Search and filter jobs; sort last/next runs; inspect workloads, sessions, logs, and supported retry chains; retain start, stop, retry, enable, and disable actions. |
-| **Job builder** | Create VMware vSphere or Hyper-V backup jobs using live workload/storage choices, policy settings, preflight checks, and a reviewable JSON payload. Existing backup-copy and Entra ID forms remain available. |
-| **Policy Profiles** | Save, duplicate, revise, import, and export source-specific retention, guest-processing, and schedule profiles. Applying a profile copies its settings into a new job. |
+| **Job builder** | Create VMware vSphere, Hyper-V and Proxmox VE backup jobs using source-specific workload, storage and policy choices. The menu also includes supported backup-copy and Entra ID workflows. |
+| **Policy Profiles** | Save, duplicate, revise, import and export profiles for the selected VBR source. Universal Hypervisor API retention profiles store days and weekly, monthly and yearly GFS retention for Proxmox VE, Red Hat OpenStack and Virtuozzo jobs. Applying a profile copies its settings into the job form. |
 | **Protected Data** | Switch between coverage inventory and HexMap; inspect restore-point counts, sizes, recovery age, and RPO indicators. Start recovery from an exact calendar/table point and continue in Recovery Center. |
 | **Recovery Center** | Choose a recovery goal, select eligible workloads and restore points, launch individual or grouped VM recovery, and follow recovery-only activity. Work inside mounted file, AD and SQL explorers, with session-level cleanup controls. |
 | **Sessions** | Follow backup and restore runs, filter by state/type/platform, and inspect logs, workloads and related sessions. Restore detail links retain the section you entered from. |
@@ -102,7 +127,21 @@ Browse the [visual guide](docs/releases/v1.0.0-gallery.md) for 43 application sc
 | **Security & Compliance** | Filter best-practice findings by fix method, review supported setting changes inline, and open manual guidance. |
 | **Cloud Policies** | Inspect schedule-based policies and SLA results by protection tier across connected cloud appliances. |
 | **Backup Infrastructure** | Inspect repository capacity, consumption, scale-out grouping and immutability; proxy transport/task settings; managed-server roles and component updates. |
-| **Inventory** | Browse virtual infrastructure with production/protection context, protection groups with agent/discovery health, and file-share/object-storage sources. |
+| **Inventory** | Browse protected workloads and recent backup activity by platform. Configure VMware, Hyper-V, protection groups and unstructured data in a compact connection and review flow. On VBR 13.2, register a Proxmox VE cluster directly from its inventory tile. |
+
+**Register a Proxmox VE cluster.** In **Inventory → Proxmox VE → Configure**, enter the HTTPS address of one cluster node (default port 8006) and select or add a password-backed SSH credential. For `root`, use a credential with sudo elevation turned off. If the host key check succeeds but discovery reports `sudo: command not found`, check the elevation setting on the selected credential. For a non-root account, grant Veeam's required sudo permissions on the entry node and the Proxmox Administrator role at `/`. [Veeam cluster registration requirements](https://www.veeam.com/kb4936)
+
+Verify the SSH host key, then discover the cluster. Review each node's certificate and keep automatic snapshot storage or choose storage per node. If VBR flags a node as unavailable or reports an experimental version, review the affected nodes before choosing whether to submit the whole cluster. **Register cluster** returns a VBR session ID. VBR deploys the Veeam PVE service on the nodes and needs TCP 18545 to reach it. This workflow requires the Proxmox VE plug-in and a saved VBR username/password connection with registration permissions.
+
+**Create a Proxmox VE backup job.** With a registered Proxmox source and a saved VBR web-console account, open **Jobs & policies → Create a job → Backup → Virtual machine → Proxmox VE**. Select individual VMs or the entire host or cluster to include VMs added later. Choose a repository, set retention and review the schedule. The wizard starts with manual runs. To reuse retention across jobs on the same VBR server, save a **Universal Hypervisor API retention** profile with the number of days and any weekly, monthly or yearly full backups to keep.
+
+**Deploy a Proxmox VE worker.** Open **Backup Infrastructure → Proxies & workers** and select **Add worker** in the inventory toolbar. Choose the registered host, storage and task limit, then select the network bridge and DHCP or static IPv4 settings. Review the placement and choose **Create and test worker**. The wizard follows the test session returned by VBR. To test an existing worker, open the three-dot menu **(…)** on its inventory row and select **Test worker**. [Veeam Proxmox worker guide](https://helpcenter.veeam.com/docs/vbr/userguide/pve_workers.html)
+
+**Run a Proxmox VE job.** Choose **Start** in the job's actions menu. Open **Investigate job** to see the outcome and the log for each VM. If the start response is unconfirmed, check the session history before starting again. If a run reports `No available worker was found`, open **Proxies & workers**, verify the worker placement and check its test result before rerunning the job.
+
+If the worker test reports a failure uploading the image to disabled storage `local`, check the Proxmox storage used for the installation image and cloud-init snippets. The worker wizard selects storage for the VM disks. Veeam documents the ISO and Snippets requirements and how to configure a different staging datastore. [Veeam KB4906](https://www.veeam.com/kb4906)
+
+**Reading an Atlas cell.** Each column is one UTC day. In **Restore points**, a count is the number of points VBR still retains for that workload. An empty day can follow retention expiry or a day without a scheduled run. In **Workload sessions**, the cell uses the individual object's task result. In **Job Atlas**, it uses the job run result. When several runs share a day, the cell shows the most severe result. Hover for a preview or select the cell to see every observed record. A question mark means VBR supplied insufficient evidence to determine whether there were any records.
 
 ### Microsoft 365 backup
 
@@ -157,7 +196,7 @@ The **Connect** page introduces features through nine real application screensho
 
 ### Requirements
 
-- Node.js 20 or later and npm. The local v1.0 build was checked with Node.js 22.
+- Node.js 20 or later and npm.
 - Network access **from the application server** to the supported platform APIs.
 - Appropriate platform credentials and a persistent, writable `data/` directory.
 
@@ -174,7 +213,7 @@ Run `npm ci` after cloning or extracting the source on a new machine; dependenci
 
 The release source ZIP includes the application, tests, documentation, release screenshots, and connection-page images. It excludes installed dependencies, generated builds, local credentials, and runtime `data/`. Configure your own connections after extracting it; keep your existing instance's `data/` and encryption key when upgrading.
 
-To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.4.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
+To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.5.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
 
 The separate Linux standalone release includes the production build and runtime dependencies. Follow [standalone startup instructions](STANDALONE.md) to run it directly; use the source ZIP to install and build on Windows, macOS, or another architecture.
 
@@ -211,6 +250,8 @@ This is an implementation summary, not a certification matrix. Versions and perm
 Forecasts are advisory. Retained-file history is not historical disk usage, and file sizes are not necessarily physical allocation or reclaimable space. Physical trends need at least three daily readings spanning 48 hours. Recovery-point counts, successful jobs, and an absence of malware events do not establish recoverability or a secure environment.
 
 ## Deployment and data
+
+With saved VBR credentials, Workload Atlas loads the 7-day and 30-day **Workload sessions** views when the server starts. Both refresh in the background at the interval in **Settings > Data cache**, even with the browser closed. During a refresh you can keep using the last completed report. Its timestamp shows when it was collected.
 
 Use a persistent Node server or container for unattended capacity collection. Persist `data/` and the encryption key across upgrades. Profiles and capacity history are local to the application instance; this is not a distributed or multi-tenant service.
 
@@ -261,7 +302,7 @@ Built with Next.js 15, React 19, TypeScript, Tailwind CSS 4, Radix/shadcn contro
 ## Current boundaries
 
 - Analytics → Dashboards, Analytics → Threat Center, and Kasten remain placeholders. The VBR Ransomware Detection workspace is implemented.
-- Disabled creation-menu entries are not implemented. Reusable profiles apply to the new VMware/Hyper-V builder; they do not modify existing jobs automatically.
+- The Create a job menu shows which workflows are available for the connected source. Applying a VMware, Hyper-V or Universal Hypervisor API profile copies the supported settings into the job you are creating.
 - API coverage and mutation support vary by platform and job type. A successful connection does not validate every operation.
 - Mass recovery is limited to VM Instant Recovery and entire-VM restore; it is not a cross-workload recovery orchestrator. Selected points must share a supported method.
 - Recovery uses both public and private VBR APIs. Private Web API compatibility can change between VBR releases; see the [validation scope](docs/releases/v1.2.0-validation.md). AD comparison against production and an embedded VMware console are not included.
@@ -270,6 +311,7 @@ Built with Next.js 15, React 19, TypeScript, Tailwind CSS 4, Radix/shadcn contro
 
 ## Documentation and community
 
+- [v1.5.0 release notes and screenshots](docs/releases/v1.5.0.md) and [pull request description](docs/releases/v1.5.0-pull-request.md)
 - [v1.4.0 release notes](docs/releases/v1.4.0.md) and [MCP setup for Claude Desktop and Codex](docs/deployment.md#connect-an-mcp-client)
 - [v1.3.0 release notes and preview guide](docs/releases/v1.3.0.md)
 - [v1.2.0 release notes](docs/releases/v1.2.0.md), [PR description](docs/releases/v1.2.0-pull-request.md), and [validation/publication checklist](docs/releases/v1.2.0-validation.md)

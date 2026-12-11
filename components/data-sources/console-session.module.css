@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .entry{min-height:100dvh;display:grid;place-items:center;padding:2rem 1rem}
 .entry>div{width:min(100%,27rem)}
 .brand{font-size:1.45rem;font-weight:650;letter-spacing:-.035em;margin:0 0 1.25rem}

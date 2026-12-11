@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest } from 'next/server'
 import { publishSchema, publishShare, revokeShare, ShareError } from '@/lib/server/kiosk-shares'
 import { failure, json, linkInfo, managedSource, ownerCookie, publicationSources, readBody, sameOrigin } from '@/lib/server/kiosk-http'

@@ -1,9 +1,10 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { request } from 'node:https'
 import type { VBRSource } from './config-store'
 import type { RecoverySend } from './vbr-recovery'
 import { VbrRecoveryError } from '../recovery/error'
+import { openProxmoxService } from './vbr-proxmox-service'
 
 // Explorer is served by the VBR web listener. Its token audience differs from the public REST API.
 const salt = randomBytes(32)
@@ -23,6 +24,9 @@ function jsonRequest(url:URL,method:string,headers:Record<string,string>,body:st
   })
 }
 type Source = Pick<VBRSource,'id'|'platform'|'protocol'|'host'|'username'|'password'|'authMethod'>
+export function supportsExplorer(source:Source|null|undefined): source is Source & {password:string} {
+  return !!source && source.platform==='vbr' && source.protocol==='https' && source.authMethod!=='application' && !!source.username && !!source.password
+}
 export function explorerPrincipal(source:Source) {
   return createHash('sha256').update(JSON.stringify([source.id,source.host,source.username.toLowerCase()])).digest('hex')
 }
@@ -33,7 +37,7 @@ function webOrigin(source:Source) {
   return url
 }
 export function explorerConnection(source: Source | undefined, signal:AbortSignal) {
-  if (!source || source.authMethod === 'application' || source.platform !== 'vbr' || source.protocol !== 'https' || !source.username || !source.password) {
+  if (!supportsExplorer(source)) {
     throw new VbrRecoveryError('Application recovery requires an HTTPS VBR source with saved credentials for the connected account.',403)
   }
   const origin = webOrigin(source), principalKey = explorerPrincipal(source)
@@ -85,5 +89,6 @@ export function explorerConnection(source: Source | undefined, signal:AbortSigna
       throw new VbrRecoveryError(mutation?'The Explorer request could not be confirmed. Check Sessions before trying again.':'VBR Explorer could not be reached.',502,mutation)
     }
   }
-  return {send,principalKey,origin:origin.origin}
+  return {send,principalKey,origin:origin.origin,
+    getProxmoxService: () => openProxmoxService(origin, send, token, jsonRequest, signal)}
 }

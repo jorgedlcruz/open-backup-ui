@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const fs = require('node:fs');
 const ts = require('typescript');
 require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
@@ -123,6 +123,60 @@ test('task collection excludes records from other sessions', async () => {
   const src = source({ [`/api/v1/sessions/${rootId}/taskSessions`]: collection([task(), task({ id: uid(21), sessionId: retryId })]) });
   const result = await loadSessionInvestigation(src.read, 'source', rootId, now);
   assert.equal(result.tasks.data.length, 1); assert.equal(result.tasks.complete, false);
+});
+test('a managed backup lists its computer tasks and opens each log using the child session ID', async () => {
+  const computers = [1, 2].map(n => task({ id: uid(20 + n), sessionId: uid(30 + n), name: 'ad-0' + n,
+    sessionType: 'AgentManagement', type: 'Backup', state: 'Stopped', result: { result: 'Success' } }));
+  const src = source({
+    [`/api/v1/sessions/${rootId}`]: session(rootId, { sessionType: 'AgentBackup', result: { result: 'Warning' } }),
+    [`/api/v1/sessions/${rootId}/taskSessions`]: collection([...computers,
+      task({ sessionId: retryId, sessionType: 'AgentDiscovery' }), task({ sessionId: retryId, sessionType: 'AgentManagement', type: 'Antivirus' })]),
+    ...Object.fromEntries(computers.map(t => ['/api/v1/taskSessions/' + t.id, t])),
+  });
+  const run = await loadSessionInvestigation(src.read, 'source', rootId, now);
+  assert.deepEqual(run.tasks.data.map(t => [t.name, recordStatus(t)]), [['ad-01', 'Success'], ['ad-02', 'Success']]);
+  assert.equal(recordStatus(run.session), 'Warning');
+  for (const machine of run.tasks.data) {
+    const details = await loadTaskInvestigation(src.read, machine.sessionId, machine.id, now);
+    assert.equal(details.task.name, machine.name);
+    await assert.rejects(loadTaskInvestigation(src.read, rootId, machine.id, now), error => error.status === 404);
+  }
+});
+test('Azure backup and snapshot policy runs expose VM outcomes and use the backing session for exact task logs', async () => {
+  const vm = task({ name: 'vm-east', sessionId: retryId, sessionType: 'EndpointBackup', platformType: 'AzureCompute',
+    state: 'Stopped', result: { result: 'Success' } });
+  for (const sessionType of ['PlatformBackupJob', 'PlatformSnapshotJob']) {
+    const src = source({
+      [`/api/v1/sessions/${rootId}`]: session(rootId, { sessionType, platformName: 'AzureCompute' }),
+      [`/api/v1/sessions/${rootId}/taskSessions`]: collection([vm]),
+      [`/api/v1/taskSessions/${taskId}`]: vm,
+    });
+    const run = await loadSessionInvestigation(src.read, 'source', rootId, now);
+    assert.equal(run.tasks.complete, true);
+    assert.deepEqual(run.tasks.data.map(t => [t.id, t.sessionId, recordStatus(t)]), [[taskId, retryId, 'Success']]);
+    assert.equal(recordStatus(run.session), 'Failed');
+    const details = await loadTaskInvestigation(src.read, run.tasks.data[0].sessionId, taskId, now);
+    assert.equal(details.task.name, 'vm-east');
+    await assert.rejects(loadTaskInvestigation(src.read, rootId, taskId, now), error => error.status === 404);
+  }
+});
+test('cross-session Azure VM tasks require the reported policy type, platform, task type and usable IDs', async () => {
+  const policy = { sessionType: 'PlatformBackupJob', platformName: 'AzureCompute' };
+  const vm = task({ sessionId: retryId, sessionType: 'EndpointBackup', platformType: 'AzureCompute' });
+  for (const [parentFields, taskFields] of [
+    [{ sessionType: 'BackupJob' }, {}], [{ platformName: 'AWSEC2' }, {}],
+    [{}, { platformType: 'AWSEC2' }], [{}, { sessionType: 'AgentManagement' }], [{}, { type: 'Restore' }],
+    [{}, { sessionId: '00000000-0000-0000-0000-000000000000' }], [{}, { sessionId: null }],
+    [{}, { id: '00000000-0000-0000-0000-000000000000' }],
+  ]) {
+    const src = source({
+      [`/api/v1/sessions/${rootId}`]: session(rootId, { ...policy, ...parentFields }),
+      [`/api/v1/sessions/${rootId}/taskSessions`]: collection([{ ...vm, ...taskFields }]),
+    });
+    const run = await loadSessionInvestigation(src.read, 'source', rootId, now);
+    assert.deepEqual(run.tasks.data, []);
+    assert.equal(run.tasks.complete, false);
+  }
 });
 test('unavailable task/log endpoints are explicit partial evidence, not empty success', async () => {
   const src = source({ [`/api/v1/sessions/${rootId}/taskSessions`]: new TopologyRequestError('Forbidden', 403), [`/api/v1/sessions/${rootId}/logs`]: new Error('offline') });

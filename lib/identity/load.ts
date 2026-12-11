@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 import { supportsVbrRevision, type VbrRevision } from '../vbr/view-requirements'
 import { roleSchema, userSchema, type Evidence, type Role, type RoleDetail, type RoleRow, type Scope, type Snapshot, type User } from './model'

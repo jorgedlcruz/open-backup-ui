@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { ChevronRight, File, Folder, FolderOpen, HardDrive, Loader2, Search, X } from 'lucide-react'

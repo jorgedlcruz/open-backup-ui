@@ -1,20 +1,30 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { SearchIndex, PreviewResponse } from './model'
 import { cacheRefreshMs } from '../server/cache-settings'
 
 type Entry<T> = { value?: T; observedAt: number; pending?: Promise<T> }
+export const PARTIAL_CACHE_MS = 15_000
 export class SearchCache<T extends { complete: boolean } = SearchIndex> {
   private entries = new Map<string, Entry<T>>()
   constructor(private clock = Date.now, private limit = 8, private ttl: number | (() => number) = 5 * 60 * 1000,
     private cacheable: (value: T) => boolean = () => true) {}
 
+  invalidate(key: string) {
+    this.entries.delete(key)
+  }
+
+  peek(key: string): T | undefined {
+    const entry = this.entries.get(key)
+    if (!entry?.value) return
+    const ttl = entry.value.complete ? (typeof this.ttl === 'function' ? this.ttl() : this.ttl) : PARTIAL_CACHE_MS
+    return this.clock() - entry.observedAt < ttl ? entry.value : undefined
+  }
+
   async read(key: string, load: () => Promise<T>, signal: AbortSignal, refresh = false): Promise<T> {
     if (signal.aborted) throw new DOMException('Search cancelled', 'AbortError')
+    const cached = refresh ? undefined : this.peek(key)
+    if (cached) return cached
     const previous = this.entries.get(key)
-    if (!refresh && previous?.value) {
-      const ttl = previous.value.complete ? (typeof this.ttl === 'function' ? this.ttl() : this.ttl) : 15_000
-      if (this.clock() - previous.observedAt < ttl) return previous.value
-    }
     if (previous?.pending) {
       try { return await previous.pending }
       catch (error) {

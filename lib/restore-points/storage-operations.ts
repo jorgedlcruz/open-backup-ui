@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type {StorageEntry,StorageScope,StorageTask,StorageTransfer} from './unstructured-workspace'
 import {finishedStorageTask,readStorageValue,writeStorageValue} from './unstructured-workspace'
 

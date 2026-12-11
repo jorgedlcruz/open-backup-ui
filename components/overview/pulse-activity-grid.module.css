@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .dailyTotals { min-width: 0; border: 1px solid var(--border); border-radius: var(--ops-panel-radius,10px); background: var(--card); }
 .dailyTotals > summary { padding: .75rem 1.25rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .dailyTotals[open] > summary { border-block-end: 1px solid var(--border); }

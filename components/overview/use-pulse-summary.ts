@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { ApplicationRequestError } from '@/lib/api/application-request'
 import { veeamApi } from '@/lib/api/veeam-client'
@@ -45,7 +45,9 @@ function useSummaryPart<K extends keyof PulseParts>(
   const attempt = attempts[key]
   const current = attempt?.generation === access.version ? attempt : undefined
   const live = current?.saved
-  const saved = access.version === 0 && seed && (!live || seed.updatedAt > live.updatedAt) ? seed : live
+  const usesDirectory = platform === 'vbm' && part === 'missed'
+  // Persisted counts can outlive the directory backing the drilldown.
+  const saved = !usesDirectory && access.version === 0 && seed && (!live || seed.updatedAt > live.updatedAt) ? seed : live
   const settled = attempt?.revision === revision && !attempt.paging?.hasMore
   const needsBackfill = platform === 'vbr' && part === 'history' && days === 30 && !saved?.value.complete
   const reusable = !manual && !needsBackfill && !!saved && freshPulseSeed(part,saved,Date.now(),mode,ttlMs)
@@ -74,7 +76,7 @@ function useSummaryPart<K extends keyof PulseParts>(
             const keepOld = old?.generation === started && old.saved && old.saved.updatedAt > observation.updatedAt
             next[cacheKey] = {revision, generation:started, checkedAt:Date.now(), paging, saved:keepOld ? old.saved : observation}
           }
-          record(key, {value:saved.value,updatedAt:saved.updatedAt}, saved.paging)
+          record(key, {value:saved.value,updatedAt:saved.updatedAt,retryAt:saved.retryAt}, saved.paging)
           for (const [range,observation] of Object.entries(saved.ranges ?? {})) {
             if (range !== String(days)) record(mode+':'+range,observation)
           }
@@ -92,22 +94,24 @@ function useSummaryPart<K extends keyof PulseParts>(
       setAttempts(previous => {
         const old = previous[key]
         if (old && old.generation > started) return previous
-        return {...previous, [key]:{revision, generation:started, checkedAt:Date.now(), saved:old?.generation === started ? old.saved : undefined, error:message}}
+        return {...previous, [key]:{revision, generation:started, checkedAt:Date.now(), saved:!usesDirectory && old?.generation === started ? old.saved : undefined, error:message}}
       })
     }).finally(() => {
       if (requests.current.get(key) === controller) requests.current.delete(key)
     })
-  }, [platform,enabled,part,key,mode,days,revision,manual,settled,generation,invalidate,reusable,saved])
+  }, [platform,enabled,part,key,mode,days,revision,manual,settled,generation,invalidate,reusable,saved,usesDirectory])
   const pending = enabled && !settled && !reusable
   const checkedAt = attempt?.checkedAt
   const observedAt = saved && Date.parse(saved.updatedAt)
   const reference = attempt?.error || attempt?.paging ? checkedAt : observedAt
   let nextRefreshAt = enabled && reference !== undefined ? reference + ttlMs : undefined
+  if (nextRefreshAt && saved?.retryAt !== undefined) nextRefreshAt = Math.min(nextRefreshAt,saved.retryAt)
   if (part === 'history' && nextRefreshAt && observedAt && !attempt?.error && !attempt?.paging) {
     const nextUtcDay = (Math.floor(observedAt/86_400_000) + 1) * 86_400_000
     nextRefreshAt = Math.min(nextRefreshAt, nextUtcDay)
   }
-  return {value:saved?.value, updatedAt:saved?.updatedAt, nextRefreshAt, paging:current?.paging, pending, loading:pending && !saved, error:current?.error ?? (!current ? access.error : undefined)}
+  const visible = usesDirectory && pending ? undefined : saved
+  return {value:visible?.value, updatedAt:visible?.updatedAt, nextRefreshAt, paging:current?.paging, pending, loading:pending && !visible, error:current?.error ?? (!current ? access.error : undefined)}
 }
 
 export function useSourceInventory(

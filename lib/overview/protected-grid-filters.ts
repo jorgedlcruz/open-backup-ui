@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { protectedVbrKinds, vbrScopeLabel } from './inventory'
 import { defaults, type Filters, type Row } from '../protected-data/model'
 import { types, type Filters as MicrosoftFilters } from '../vbm-protected/model'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { matchesPulseCategory, pulseSectionForCategory, pulseSectionLabel, readPulseFilters, type PulseFilters } from './pulse-filters'
 import type { PulseWorkload } from './workloads'
 

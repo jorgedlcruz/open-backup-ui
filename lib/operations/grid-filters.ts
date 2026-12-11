@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 /** Count individual selections, including a nonempty search. Sorting and view preferences are separate. */
 export function activeGridFilters(filters: Record<string, string | string[] | boolean>) {
   return Object.entries(filters).reduce((count, [key, value]) => {

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { NextRequest } from 'next/server'
 import { readConfiguration, updateConfiguration } from '@/lib/server/ai-integrations'
 export const dynamic = 'force-dynamic'

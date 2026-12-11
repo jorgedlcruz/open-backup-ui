@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),ts=require('typescript')
@@ -7,11 +7,62 @@ const {catalogCards,inventoryTypes,destinations}=require('../lib/inventory-catal
 const {pluginCards}=require('../lib/inventory-catalog/extension-catalog.ts')
 const {availableRegistrationKinds,registrationKinds,registrationFields,registrationPayload,validateRegistration}=require('../lib/inventory-catalog/registration.ts')
 const {managedServerTypes,pluginSetupHref}=require('../lib/inventory-catalog/platforms.ts')
+const {InventoryCatalogCache,catalogScope}=require('../lib/inventory-catalog/cache.ts')
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const configured=Object.fromEntries(inventoryTypes.map(k=>[k,false]))
 const snapshot={sourceName:'Test',objectsComplete:true,data:[],backups:{data:[]},latest:{}}
 const obj=(n,p,points,b)=>({id:id(n),name:'Shared name',platformName:p,type:'VM',backupId:id(b),restorePointsCount:points})
 const row=(type,when,jobId,result='Success')=>({id:id(jobId),type,name:'Backup '+jobId,lastRun:when,lastResult:result})
+test('an accepted or external registration updates the tile without expiring the entire inventory on each visit',async()=>{
+  let now=0,summaryReads=0,catalogBuilds=0
+  let types=['ViHost']
+  const cache=new InventoryCatalogCache(()=>now),signal=new AbortController().signal
+  const readTypes=async()=>{summaryReads++;return types}
+  const load=async observed=>({complete:true,configured:observed?.includes('ProxmoxNode')??null,build:++catalogBuilds})
+  const scope=catalogScope('source','operator','1.3-rev3')
+  const read=()=>cache.read(scope,readTypes,load,signal,false)
+  const before=await read()
+  assert.equal(before.configured,false)
+  cache.registrationAccepted(scope)
+  assert.equal(await read(),before) // VBR has accepted the write but still reports only VMware.
+  assert.equal(summaryReads,2)
+  types=['ProxmoxNode','ViHost']
+  now+=5001
+  const configured=await read()
+  assert.equal(configured.configured,true)
+  types=['ViHost','ProxmoxNode','ViHost']
+  now+=5001
+  assert.equal(await read(),configured)
+  assert.equal(await read(),configured)
+  assert.equal(summaryReads,4)
+  assert.equal(catalogBuilds,2)
+  assert.equal((await cache.read(catalogScope('source','viewer','1.3-rev3'),undefined,load,signal,false)).configured,null)
+  types=['ViHost']
+  assert.equal((await cache.read(scope,readTypes,load,signal,true)).configured,false)
+})
+
+test('a summary read started before registration cannot overwrite newer inventory',async()=>{
+  const cache=new InventoryCatalogCache(),signal=new AbortController().signal
+  let finish
+  const load=async types=>({complete:true,types})
+  const old=cache.read('source',()=>new Promise(resolve=>{finish=resolve}),load,signal,false)
+  cache.registrationAccepted('source')
+  const read=()=>cache.read('source',async()=>['ProxmoxNode'],load,signal,false)
+  const current=await read()
+  finish([])
+  assert.deepEqual((await old).types,[])
+  assert.deepEqual(current.types,['ProxmoxNode'])
+  assert.equal(await read(),current)
+})
+
+test('an unavailable summary keeps registrations unknown and an expired session still requires sign-in',async()=>{
+  const {VbrRecoveryError}=require('../lib/recovery/error.ts')
+  const cache=new InventoryCatalogCache(),signal=new AbortController().signal
+  const load=async types=>({complete:types!==null,types})
+  const read=code=>cache.read('scope',async()=>{throw new VbrRecoveryError('upstream',code)},load,signal,true)
+  assert.equal((await read(403)).types,null)
+  await assert.rejects(read(401),error=>error.status===401)
+})
 test('catalog counts unique workloads with points and associates the date and result with the same latest job',()=>{
   const input={...snapshot,data:[obj(1,'VMware',2,10),obj(1,'VMware',4,11),obj(2,'VMware',0,12),obj(3,'HyperV',null,13)],
     backups:{data:[{id:id(10),jobId:id(20)}]}}
@@ -36,6 +87,8 @@ test('plug-in tiles follow advertised extensions, observed server registrations 
   assert(managedServerTypes.hyperv.includes('SCVMM'))
   assert.equal(pluginSetupHref('gcp',true),'/vbr/inventory/providers/gcp/setup')
   assert.equal(pluginSetupHref('openstack',true),'/vbr/inventory/register/openstack')
+  assert.equal(pluginSetupHref('proxmox',true),'/vbr/inventory/register/proxmox')
+  assert.equal(pluginSetupHref('proxmox',false),'/vbr/inventory/platforms/proxmox')
   assert.equal(pluginSetupHref('gcp',false),'/vbr/inventory/platforms/gcp')
 })
 function sample(kind) {
@@ -236,6 +289,25 @@ test('inline VMware credentials bind a single standard-account write to the sele
   respond=()=>{throw Error('sensitive-fixture')}
   assert.equal((await(await send(input)).json()).uncertain,true)
   assert.equal(calls.length,6)
+  const ssh = {...input, platform:'proxmox', sshPort:2222, elevate:true}
+  assert.equal((await send(ssh)).status,409)
+  revision='1.3-rev3'
+  assert.equal((await send({...ssh,sshPort:65536})).status,400)
+  assert.equal((await send({...ssh,sourceKey:'another-source'})).status,409)
+  assert.equal(calls.length,6)
+  respond=()=>Response.json({...record,type:'Linux',uniqueId:id(12),authenticationType:'Password'},{status:201})
+  const saved=await send(ssh)
+  assert.equal(saved.status,201)
+  assert.deepEqual(await saved.json(),{credential:{id:id(12),name:'root (ESXi test)',type:'Linux'}})
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body),{type:'Linux',username:'root',password:input.password,description:'ESXi test',
+    authenticationType:'Password',SSHPort:2222,elevateToRoot:false,addToSudoers:false,useSu:false})
+  assert.equal((await send({...ssh,username:'Root'})).status,201)
+  assert.equal(JSON.parse(calls.at(-1).init.body).elevateToRoot,true)
+  assert.equal((await send({...ssh,username:'veeam',elevate:false})).status,201)
+  assert.equal(JSON.parse(calls.at(-1).init.body).elevateToRoot,false)
+  respond=()=>Response.json(record,{status:201})
+  assert.equal((await(await send(ssh)).json()).uncertain,true)
+  assert.equal(calls.length,10)
 })
 test('cloud inventory picks the latest execution for each provider with its own result and detail URL', async()=>{
   const {readCloudRuns}=require('../lib/inventory-catalog/cloud-runs.ts')

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { createHash } from 'node:crypto'
 import { cookies } from 'next/headers'
 import type { NextRequest } from 'next/server'

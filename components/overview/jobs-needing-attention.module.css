@@ -1,4 +1,4 @@
-/* Open Backup UI v1.4.0 */
+/* Open Backup UI v1.5.0 */
 .panel { min-width: 0; }
 .counts { display: flex; gap: 1.25rem; margin: 0 1.25rem .7rem; color: var(--muted-foreground); font-size: .78rem; }
 .counts span { display: inline-flex; gap: .35rem; align-items: center; }

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { CompliancePage } from '@/components/security-compliance/compliance-page'

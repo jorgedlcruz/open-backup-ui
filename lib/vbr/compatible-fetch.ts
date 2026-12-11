@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { readCacheScope } from '../server/read-cache-scope'
 import { cachedSourceRevision, sourceRevision, UnsupportedVbrRevision, type VbrRevision } from './revision'
 import { isVbrVersionRejection } from './version-response'

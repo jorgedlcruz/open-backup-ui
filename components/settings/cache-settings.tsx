@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { useEffect, useState, type FormEvent } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -64,7 +64,7 @@ export function CacheSettingsPage() {
   return <div className={ops.console}>
     <header className={ops.header}><div><h1>{t('Data cache')}</h1>
       <p>{t('Choose how long reporting views reuse data from connected sources.')}</p></div></header>
-    <Panel title="Cached reporting data" subtitle="Applies to global search, Protected Data, Microsoft 365 Protected Objects, Protection Pulse, recovery catalogs and capacity forecasts.">
+    <Panel title="Cached reporting data" subtitle="Applies to global search, Protected Data, Microsoft 365 Protected Objects, Protection Pulse, recovery catalogs, capacity forecasts, Workload Atlas and Job Atlas.">
       <form className={styles.panelBody} onSubmit={save}>
         {stored === null && !error && <p role="status">{t('Loading…')}</p>}
         {stored !== null && <fieldset className={styles.fields + ' max-w-md'} disabled={saving}>
@@ -83,7 +83,8 @@ export function CacheSettingsPage() {
               value={custom} onChange={event => { setCustom(event.target.value); setSaved(false); setError('') }}/>
             <small>{t('Enter a whole number between 1 and 1,440 minutes.')}</small>
           </label>}
-          <p className={styles.hint}>{t('After this interval, opening a reporting view can refresh its data. Use Refresh in Protection Pulse to check sooner.')}</p>
+          <p className={styles.hint}>{t('After this interval, opening a reporting view can refresh its data. Use Refresh in Protection Pulse to check sooner.')}{' '}
+            {t('Saved VBR connections refresh the 7-day and 30-day workload session views in the background at this interval.')}</p>
           <Button type="submit" disabled={!valid || minutes === stored}>
             {saving && <Loader2 size={15} className="animate-spin" aria-hidden/>}
             {t(saving ? 'Saving…' : 'Save changes')}

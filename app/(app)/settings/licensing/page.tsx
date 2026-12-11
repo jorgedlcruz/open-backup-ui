@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { LicensingClient } from "@/components/administration/licensing-client"
 import { cookies } from "next/headers"
 import { configStore } from "@/lib/server/config-store"

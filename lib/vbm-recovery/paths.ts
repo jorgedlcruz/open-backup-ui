@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { type BrowseInput, type CartItem, type RestoreInput, type JsonRecord, type Workload, RecoveryError, ownerBase, part } from './model'
 
 const requireValue=(value:string|undefined,label:string)=>{if(!value)throw new RecoveryError(`Choose ${label} first.`);return value}

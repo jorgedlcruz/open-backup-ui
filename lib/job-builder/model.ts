@@ -1,16 +1,22 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 import type { VbrRevision } from '../vbr/revision'
 
 export const days = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'] as const
 export const platforms = ['VSphere','HyperV'] as const
-export const profileKinds = ['retention','guest','schedule'] as const
+export const vmJobProfileKinds = ['retention','guest','schedule'] as const
+export const profileKinds = [...vmJobProfileKinds,'universalRetention'] as const
 export type ProfileKind = typeof profileKinds[number]
-export const kindLabels: Record<ProfileKind,string> = { retention:'Retention & full backups', guest:'Guest processing', schedule:'Schedule & retries' }
+export const kindLabels: Record<ProfileKind,string> = { retention:'Retention & full backups', guest:'Guest processing', schedule:'Schedule & retries', universalRetention:'Universal Hypervisor API retention' }
 const uuid = z.string().uuid()
 const day = z.enum(days)
 const dayList = z.array(day).max(7).refine(v => new Set(v).size === v.length, 'Choose each day once.')
 const integer = (min:number,max:number) => z.number().int().min(min).max(max)
+export const universalRetentionSchema = z.object({
+  retentionDays:integer(1,9999), gfsWeeks:integer(0,9999), gfsMonths:integer(0,999), gfsYears:integer(0,999),
+}).strict()
+export type UniversalRetention = z.infer<typeof universalRetentionSchema>
+export const universalDefaults: UniversalRetention = {retentionDays:7,gfsWeeks:0,gfsMonths:0,gfsYears:0}
 export const retentionSchema = z.object({
   type:z.enum(['Days','RestorePoints']), quantity:integer(1,9999),
   synthetic:z.boolean(), syntheticDays:dayList, active:z.boolean(), activeDays:dayList,
@@ -45,11 +51,12 @@ export const profileInput = z.discriminatedUnion('kind',[
   z.object({...profileMeta,kind:z.literal('retention'),settings:retentionSchema}).strict(),
   z.object({...profileMeta,kind:z.literal('guest'),settings:guestSchema}).strict(),
   z.object({...profileMeta,kind:z.literal('schedule'),settings:scheduleSchema}).strict(),
+  z.object({...profileMeta,kind:z.literal('universalRetention'),settings:universalRetentionSchema}).strict(),
 ])
 export type ProfileInput = z.infer<typeof profileInput>
 export type Profile = ProfileInput & {id:string; revision:number; updatedAt:string}
 const recordMeta = {id:uuid,revision:integer(1,1000000),updatedAt:z.string().datetime()}
-export const profileSchema = z.discriminatedUnion('kind',[profileInput.options[0].extend(recordMeta),profileInput.options[1].extend(recordMeta),profileInput.options[2].extend(recordMeta)])
+export const profileSchema = z.discriminatedUnion('kind',[profileInput.options[0].extend(recordMeta),profileInput.options[1].extend(recordMeta),profileInput.options[2].extend(recordMeta),profileInput.options[3].extend(recordMeta)])
 export const profileEnvelope = z.object({schemaVersion:z.literal(1),profile:profileInput}).strict()
 
 export const objectSchema = z.object({
@@ -86,7 +93,8 @@ export const savedDraftSchema = z.object({...draftSchema.shape,
   retention:z.object(retentionSchema.shape).strict(),guest:z.object(guestSchema.shape).strict(),schedule:z.object(scheduleSchema.shape).strict(),
 }).strict()
 export const newDraft = (platform:Draft['platform'],sourceKey=''):Draft => ({sourceKey,platform,name:'',description:'Created with Open Backup UI',highPriority:false,includes:[],excludes:[],repositoryId:'',proxyMode:platform==='HyperV'?'onHost':'auto',proxyIds:[],...structuredClone(defaults)})
-export function profileSummary(kind:ProfileKind,value:Retention|Guest|Schedule):string {
+export function profileSummary(kind:ProfileKind,value:ProfileInput['settings']):string {
+  if(kind==='universalRetention') {const v=value as UniversalRetention;return `${v.retentionDays} days${v.gfsWeeks||v.gfsMonths||v.gfsYears?' · GFS':''}`}
   if(kind==='retention') {const v=value as Retention;return `${v.quantity} ${v.type==='Days'?'days':'restore points'} · ${v.synthetic?'synthetic fulls':v.active?'active fulls':'incremental forever'}${v.gfsWeeks||v.gfsMonths||v.gfsYears?' · GFS':''}`}
   if(kind==='guest') {const v=value as Guest;return `${v.applicationAware?'Application-aware':'Crash-consistent'}${v.indexing?' · file indexing':''}`}
   const v=value as Schedule

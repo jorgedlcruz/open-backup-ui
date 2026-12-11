@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'

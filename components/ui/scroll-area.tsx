@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import * as React from "react"
 import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { ComplianceData, SecurityCheck } from '@/lib/security-compliance/model'
 import {controlKind} from '@/lib/security-compliance/control-review'
 import {ConfigBackupRemediation} from './config-backup-remediation'

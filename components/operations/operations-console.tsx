@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { Trans , useI18n } from "@/components/providers/i18n-provider"
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterCondition,FilterFields } from '@/components/operations/filter-fields'
@@ -7,6 +7,7 @@ import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
 import { AiHealthSummary } from '@/components/ai-health-summary'
 import { LensSwitcher } from '@/components/lens/lens-switcher'
+import { observeJobSourceChanges } from '@/lib/job-builder/source-change'
 import { DataLoading } from '@/components/ui/data-loading'
 import { Button } from '@/components/ui/button'
 import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle } from '@/components/ui/dialog'
@@ -24,7 +25,7 @@ import { useEffect,useMemo,useState,type ReactNode } from 'react'
 import { Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from 'recharts'
 import styles from './operations.module.css'
 
-type View = Exclude<LensId,'forecast'|'deployment'>
+type View = Extract<LensId,'overview'|'operations'|'capacity'>
 const titles = {
   overview: ['Overview', 'A clear picture of your backup estate. A focused plan for your day.'],
   operations: ['Job Operations', 'Investigate exceptions, follow active runs, and get to the right action.'],
@@ -113,6 +114,12 @@ export function OperationsConsole({ view = 'overview', initialFilter = 'attentio
   useEffect(() => { setFilter(initialFilter); setPage(0) }, [initialFilter])
   useEffect(() => {
     const controller = new AbortController()
+    const detach = applicationSession ? undefined : observeJobSourceChanges(() => {
+      controller.abort()
+      setSnapshot(null)
+      setSelectedId(null)
+      setRevision(current => current + 1)
+    })
     setLoading(true); setError(null)
     const work=applicationSession ? applicationRequest<OperationsSnapshot>('/api/console/dashboard?view=operations&range='+range,{signal:controller.signal,cache:'no-store'}) : veeamApi.getOperationsSnapshot(range, controller.signal)
     work.then(value => {
@@ -126,7 +133,10 @@ export function OperationsConsole({ view = 'overview', initialFilter = 'attentio
         setError(err instanceof Error ? err.message : 'The operations snapshot could not be loaded.')
       }
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      detach?.()
+    }
   }, [range, revision, applicationSession])
   useEffect(() => {
     if (loading) return
@@ -181,7 +191,7 @@ export function OperationsConsole({ view = 'overview', initialFilter = 'attentio
   }
   return <div className={styles.console}>
     <header className={styles.header}><div><h1><Trans>{titles[view][0]}</Trans></h1><p><Trans>{titles[view][1]}</Trans></p></div>
-      <div className={styles.headerActions}><span className={styles.source}><span className={cn(styles.dot, data && !error ? styles.connected : '')} />{data?.sourceName || t('VBR source')}</span><div className={styles.headerControls}><Button variant="outline" size="sm" disabled={loading} onClick={() => setRevision(n => n + 1)}><RefreshCw size={14} className={cn(loading && 'animate-spin')} /><Trans>{"Refresh"}</Trans></Button>{!applicationSession && <LensSwitcher view={view} snapshot={data} loading={loading} stale={!!error}/>}</div></div>
+      <div className={styles.headerActions}><span className={styles.source}><span className={cn(styles.dot, data && !error ? styles.connected : '')} />{data?.sourceName || t('VBR source')}</span><div className={styles.headerControls}><Button variant="outline" size="sm" disabled={loading} onClick={() => setRevision(n => n + 1)}><RefreshCw size={14} className={cn(loading && 'animate-spin')} /><Trans>{"Refresh"}</Trans></Button><LensSwitcher view={view} snapshot={data} loading={loading} stale={!!error} applicationSession={applicationSession}/></div></div>
     </header>
     <div className={styles.toolbar}><span className={styles.rangeLabel}>{view === 'capacity' ? t('Current repository state · history window applies to Lens previews') : view === 'operations' ? t('Current job states · selected history for session investigation') : t('Current job and repository state · selected session history')}</span>
       <label className={styles.rangeLabel}><Clock3 size={14} /><Trans>{"Session history"}</Trans><select aria-label={t('Session history window')} value={range} onChange={e => setRange(e.target.value as Range)}><option value="24h"><Trans>{"Last 24 hours"}</Trans></option><option value="7d"><Trans>{"Last 7 days"}</Trans></option><option value="30d"><Trans>{"Last 30 days"}</Trans></option></select></label>

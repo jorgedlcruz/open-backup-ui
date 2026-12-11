@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript')
 const { test } = require('node:test'), assert = require('node:assert/strict')
 const root = path.resolve(__dirname, '..')

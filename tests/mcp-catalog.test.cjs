@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
@@ -18,6 +18,83 @@ function fixture(sources, load) {
     return load(request.path,p)
   }}
 }
+
+test('inspection MCP tools are granted only to VBR, preserve exact UTC cells and paginate the underlying evidence', async()=>{
+  const {selectInspection}=require('../lib/protection-inspection/model')
+  const {parseInspectionQuery}=require('../lib/protection-inspection/query')
+  const {inspectionMcpSummary,inspectionMcpEvidence}=require('../lib/protection-inspection/mcp')
+  const rowId='vm:A+B',jobId='job-123',date='2026-12-08',sessionId='run-1',taskId='task-1'
+  const event={id:'e1',at:date+'T03:01:00Z',status:'success',jobId,jobName:'Nightly',sessionId,taskId,
+    sizeBytes:45,sizeKind:'processed',href:'/vbr/sessions/'+sessionId+'?task='+taskId,rawLog:'sensitive'}
+  const snapshot={mode:'tasks',asOf:'2026-12-09T07:00:00Z',days:7,inventoryComplete:true,warnings:[],rows:[
+    {id:rowId,name:'A + B',type:'Virtual machine',complete:false,href:'/vbr/protected-data/'+rowId,
+      jobs:[{id:jobId,name:'Nightly'}],events:[event,{...event,id:'e2',at:date+'T03:03:00Z',status:'warning'}]},
+  ]}
+  const ctx=fixture(['vbr'],path=>{
+    const parsed=parseInspectionQuery(new URL(path,'http://local').searchParams)
+    assert.ok(parsed)
+    const page=selectInspection(snapshot,parsed.filters,parsed.offset,parsed.limit)
+    return parsed.format==='summary' ? inspectionMcpSummary(page) : inspectionMcpEvidence(page,parsed.eventOffset,parsed.eventLimit)
+  })
+  const result=await callMcpTool('inspect_protection',{mode:'tasks',search:'A + B',type:'Virtual machine',jobId},ctx)
+  assert.equal(result.asOf,snapshot.asOf)
+  assert.equal(result.rows[0].id,rowId)
+  assert.equal(result.rows[0].complete,false)
+  assert.deepEqual(result.rows[0].observedDays,[{date,count:2,state:'warning'}])
+  assert.equal(result.rows[0].events,undefined)
+  assert.equal(result.nextOffset,null)
+  const cell={mode:'tasks',rowId,date,jobId,limit:1}
+  const first=await callMcpTool('get_inspection_evidence',cell,ctx)
+  assert.equal(first.total,2)
+  assert.equal(first.nextOffset,1)
+  assert.equal(first.events[0].id,'e2')
+  const next=await callMcpTool('get_inspection_evidence',{...cell,offset:first.nextOffset},ctx)
+  assert.equal(next.nextOffset,null)
+  assert.equal(next.events[0].href,event.href)
+  assert.equal(next.events[0].taskId,taskId)
+  assert.equal(next.events[0].sizeKind,'processed')
+  assert.doesNotMatch(JSON.stringify(next),/sensitive|rawLog/)
+  const noData=await callMcpTool('get_inspection_evidence',{...cell,date:'2026-12-07'},ctx)
+  assert.equal(noData.state,'unknown')
+  assert.equal(noData.row.id,rowId)
+  const chosen = {status:['failed','warning'],hide:['empty','successOnly']}
+  const matched = await callMcpTool('inspect_protection',{mode:'tasks',jobId,...chosen},ctx)
+  assert.deepEqual(matched.rows[0].observedDays,[{date,count:2,state:'warning'}])
+  assert.deepEqual(matched.rows[0].outcomeCounts,{success:1,warning:1})
+  const query = new URL(ctx.paths.at(-1),'http://local').searchParams
+  assert.deepEqual(query.getAll('status'), chosen.status)
+  assert.deepEqual(query.getAll('hide'), chosen.hide)
+  const failed = await callMcpTool('inspect_protection',{mode:'tasks',status:'failed'},ctx)
+  assert.equal(failed.total,0)
+  const filteredEvidence = await callMcpTool('get_inspection_evidence',{...cell,...chosen,offset:1},ctx)
+  assert.equal(filteredEvidence.events[0].id,'e1')
+  for(const args of [{mode:'points',days:90},{mode:'points',status:'warning'},{mode:'tasks',hide:'bad'},{mode:'jobs',status:[]},{mode:'jobs',status:'retained'}])
+    await assert.rejects(callMcpTool('inspect_protection',args,ctx),{code:'invalid_arguments'})
+  for(const name of ['inspect_protection','get_inspection_evidence']) {
+    assert.ok(!listMcpTools(['vbm','one']).some(tool=>tool.name===name))
+    await assert.rejects(callMcpTool(name,{},fixture(['vbm'],()=>assert.fail())),{code:'unknown_tool'})
+  }
+  await assert.rejects(callMcpTool('get_inspection_evidence',{...cell,date:'2026-02-30'},ctx),{code:'invalid_arguments'})
+  await assert.rejects(callMcpTool('get_inspection_evidence',{...cell,days:90},ctx),{code:'invalid_arguments'})
+  const path=ctx.paths[0]
+  assert.equal(isMcpReadPath('vbr',path.replace('days=7','days=90')),false)
+  assert.equal(isMcpReadPath('vbm',path),false)
+  for (const extra of ['&refresh=true','&format=page','&sourceId=elsewhere','&eventLimit=100','&limit=1','&status=bad','&hide=maybe','&status='])
+    assert.equal(isMcpReadPath('vbr',path+extra),false,extra)
+  assert.equal(isMcpReadPath('vbr',path.replace('mode=tasks','mode=points')+'&hide=empty'),false)
+})
+
+test('inspection summaries keep a usable next offset when a dense 30-day page exceeds the MCP byte budget',()=>{
+  const {inspectionMcpSummary}=require('../lib/protection-inspection/mcp')
+  const {inspectionDates}=require('../lib/protection-inspection/model')
+  const asOf='2026-12-09T07:00:00Z',dates=inspectionDates(asOf,30)
+  const rows=Array.from({length:50},(_,i)=>({id:String(i),name:'VM '+i,type:'VM',complete:true,jobs:[],
+    events:dates.map(at=>({id:at,at:at+'T07:00:00Z',status:'retained'}))}))
+  const out=inspectionMcpSummary({mode:'points',asOf,days:30,dates,inventoryComplete:true,warnings:[],rows,total:125,offset:50,nextOffset:100})
+  assert.ok(out.rows.length>0 && out.rows.length<50)
+  assert.equal(out.nextOffset,50+out.rows.length)
+  assert.equal(out.rows[0].observedDays.length,30)
+})
 
 test('discovery, invocation and the transport all enforce the granted platforms and exact routes', async()=>{
   assert.deepEqual(listMcpTools([]),[])
@@ -79,6 +156,38 @@ test('session tool uses scoped investigation routes and verifies the returned id
   assert.deepEqual(vb.events.items,[{type:'Warning'}])
   assert.deepEqual(vbr.tasks.items,[])
   await assert.rejects(callMcpTool('get_session',{platform:'vbr',sessionId:id},ctx),{code:'source_unavailable'})
+})
+
+test('VB365 missed counts and paginated workload details use the same observation',async()=>{
+  const asOf='2026-12-08T07:46:17.422Z'
+  const rows=['one','two','three','four'].map(id=>({id,status:'overdue',jobs:[]}))
+  rows.push({id:'undetermined',status:'unknown',jobs:[]})
+  let summary={updatedAt:asOf,value:{overdue:4,awaitingFirst:0,unknown:1,complete:false}}
+  const ctx=fixture(['vbm'],path=>{
+    if(path==='/api/vbm/pulse-summary') return {missed:{updatedAt:'2026-12-07T23:00:00Z',value:{overdue:7}}}
+    if(path==='/api/vbm/pulse-workloads?summary=true') {
+      if(!summary) throw Error('workloads unavailable')
+      return summary
+    }
+    if(path==='/api/vbm/pulse-workloads') return {asOf,rows,complete:false}
+    return {}
+  })
+  const overview=async()=>(await callMcpTool('get_protection_overview',{platform:'vbm'},ctx)).sources[0]
+  const totals=await overview()
+  const list=offset=>callMcpTool('list_workloads',{platform:'vbm',status:'overdue',offset,limit:2},ctx)
+  const first=await list(0), second=await list(first.nextOffset)
+  assert.equal(totals.missedUpdatedAt,first.asOf)
+  assert.equal(totals.missed.overdue,first.matchingLoaded)
+  assert.equal(totals.missed.overdue,first.items.length+second.items.length)
+  assert.equal(totals.missed.complete,false)
+  summary={updatedAt:asOf,value:{overdue:0,awaitingFirst:0,unknown:0,complete:true}}
+  assert.equal((await overview()).missed.overdue,0)
+  summary=null
+  const unavailable=await overview()
+  assert.equal(unavailable.missed,null)
+  assert.equal(unavailable.missedUpdatedAt,null)
+  for(const query of ['?summary=false','?summary=true&refresh=true','?summary=true&summary=true'])
+    assert.equal(isMcpReadPath('vbm','/api/vbm/pulse-workloads'+query),false)
 })
 
 test('per-source Pulse preserves partial and unavailable history and the other platform response',async()=>{

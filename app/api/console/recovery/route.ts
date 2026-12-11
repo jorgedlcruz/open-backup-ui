@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import {createHash} from 'node:crypto'
 import path from 'node:path'
 import {cookies} from 'next/headers'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { cloudCategoryId, pulseSectionForCategory, vbrLabels, vbmLabels } from './pulse-filters'
 import { cloudProvider, cloudResourceTypes, protectedType, providerLabel } from '../protected-data/cloud-types'
 import { normalizeVbrPlatform } from '../vbr/platform'

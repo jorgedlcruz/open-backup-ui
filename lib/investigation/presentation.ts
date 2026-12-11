@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { enumLabel, type Translator } from '../i18n/presentation'
 import { vbrError } from '../i18n/vbr-errors'
 import { time, validId, type Session } from './model'

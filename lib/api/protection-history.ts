@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { applicationRequest } from './application-request'
 import { veeamApi } from './veeam-client'
 import { unsupportedVbmObjects, type HistoryDays, type HistoryMode, type HistoryResult, type HistorySource } from '../overview/history'

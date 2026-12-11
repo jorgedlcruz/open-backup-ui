@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export const viewerPath: '/vbr-viewer'
 export const viewerCookie: 'obui_vbr_viewer'
 export function viewerOrigin(operator:URL,configured?:string):URL|null

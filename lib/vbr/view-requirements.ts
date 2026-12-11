@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { vbrRevisions } from './version-response'
 
 export type VbrRevision = (typeof vbrRevisions)[number]
@@ -18,9 +18,12 @@ export function supportsVbrRevision(actual: VbrRevision, minimum: VbrRevision) {
 const routeMinimums: Record<string, VbrRevision> = {
   '/vbr/jobs/cloud-policies': '1.3-rev3',
   '/vbr/jobs/native': '1.3-rev3',
+  '/vbr/jobs/new/proxmox': '1.3-rev3',
+  '/vbr/infrastructure/proxies/new/proxmox': '1.3-rev3',
   '/vbr/inventory/active-directory': '1.3-rev3',
   '/vbr/inventory/providers': '1.3-rev3',
   '/vbr/inventory/register/openstack': '1.3-rev3',
+  '/vbr/inventory/register/proxmox': '1.3-rev3',
   '/vbr/inventory/register/virtuozzo': '1.3-rev3',
   '/vbr/inventory/register/unstructured': '1.3-rev1',
   '/settings/identity/users': '1.3-rev1',

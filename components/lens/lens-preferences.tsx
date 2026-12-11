@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react'
 import {useI18n} from '@/components/providers/i18n-provider'
 import {useRouter} from 'next/navigation'
@@ -26,4 +26,4 @@ export function LensPreferences({initialDefault,children}:{initialDefault:LensId
   }
   return <Context.Provider value={{defaultView,saving,error,message,save}}>{children}</Context.Provider>
 }
-export function useLensPreference(){const value=useContext(Context);if(!value)throw new Error('Lens views require their preference provider.');return value}
+export function useOptionalLensPreference(){return useContext(Context)}

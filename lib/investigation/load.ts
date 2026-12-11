@@ -1,9 +1,9 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 import type { VbrReader,VbrRevision } from '../server/vbr-read'
 import { readOperationsCollection } from '../operations/load'
 import { TopologyRequestError } from '../topology/load'
-import { investigationJobSchema, investigationSessionSchema, taskSchema, logSchema, validId, type LegacyReadRevision, revisionForBuild, linkedAttempts, newestFirst, time, type Evidence, type Logs, type Session, type HistoryRange, type JobInvestigation, type SessionInvestigation, type TaskInvestigation, type RetryChain } from './model'
+import { investigationJobSchema, investigationSessionSchema, taskSchema, logSchema, validId, belongsToScopedTaskList, type LegacyReadRevision, revisionForBuild, linkedAttempts, newestFirst, time, type Evidence, type Logs, type Session, type HistoryRange, type JobInvestigation, type SessionInvestigation, type TaskInvestigation, type RetryChain } from './model'
 
 type Read = (path: string) => Promise<unknown>
 function reason(error: unknown) {
@@ -88,7 +88,7 @@ export async function loadSessionInvestigation(raw: VbrReader, sourceName: strin
     optional(readOperationsCollection(read, `/api/v1/sessions/${encodeURIComponent(sessionId)}/taskSessions`, taskSchema)),
     loadLogs(read, `/api/v1/sessions/${encodeURIComponent(sessionId)}/logs`), loadChain(read, session),
   ])
-  const tasks = scope(taskRecords, t => t.sessionId === sessionId)
+  const tasks = scope(taskRecords, task => belongsToScopedTaskList(session, task))
   const historyProgress = chain.data.find(row => row.id === sessionId && row.jobId === session.jobId)?.progress
   const fromHistory = !session.progress && !!historyProgress
   return { session: fromHistory ? { ...session, progress: historyProgress } : session, tasks, logs, chain, sourceName,

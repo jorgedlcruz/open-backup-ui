@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const {test}=require('node:test')
@@ -19,6 +19,56 @@ const revision=load('../lib/vbr/version-response.ts',{}, {})
 const cookieModule=load('../lib/utils/cookie-manager.ts',{}, {})
 const binding=load('../lib/server/vbr-browser-token.ts',{'../utils/cookie-manager':cookieModule},{})
 const fakeResponse=()=>Response.json({access_token:'fixture',expires_in:1000})
+
+test('Inventory and Managed Servers use only public inventory for an application and retain native enrichment for a saved operator',async()=>{
+  const source={id:'selected',platform:'vbr',host:'fixture.invalid',port:9419,protocol:'https',username:'fixture',password:'fixture-secret'}
+  const publicReads=[],privateReads=[]
+  const crypto=require('node:crypto')
+  const explorer=load('../lib/server/vbr-explorer.ts',{
+    'node:crypto':crypto,'node:https':{},'../recovery/error':{},'./vbr-proxmox-service':{},
+  },{})
+  const reader=load('../lib/server/vbr-read.ts',{
+    'next/server':{NextResponse:Response},'next/headers':{cookies:async()=>({get:key=>key==='veeam_source_id'?{value:source.id}:undefined})},
+    '@/lib/server/config-store':{configStore:{getById:()=>source}},'@/lib/server/token-manager':{tokenManager:{getToken:async()=>source.authMethod+'-token'}},
+    './vbr-browser-token':binding,'@/lib/topology/load':{TopologyRequestError:Error},'node:crypto':crypto,
+    './read-cache-scope':{readCacheScope:()=>source.authMethod},'../virtual-infrastructure/model':{},
+    './vbr-explorer':{...explorer,explorerConnection:()=>{
+      assert.equal(source.authMethod,'password')
+      return {send:async path=>{privateReads.push(path);return ['ProxmoxNode']}}
+    }},
+    '../vbr/revision':{sourceRevision:async()=>'1.3-rev3'},'../vbr/version-response':revision,
+    '../vbr/compatible-fetch':{fetchVbrCompatible:async(url,init)=>{
+      publicReads.push(init.headers.Authorization)
+      return Response.json(['public-host'])
+    }},
+  },{AbortController,setTimeout,clearTimeout})
+  const summaryPath='/private-api/v1/vbrinfo/summary',statesPath='/private-api/v1/backupInfrastructure/managedServers/states'
+  const catalog=load('../app/api/vbr/inventory-catalog/route.ts',{
+    '@/lib/server/vbr-read':reader,'@/lib/inventory-catalog/cache':{catalogScope:()=>source.authMethod,
+      inventoryCatalogCache:{read:async(scope,readTypes,build)=>build(readTypes?await readTypes():null)}},
+    '@/lib/inventory-catalog/extension-catalog':{readRegisteredServerTypes:send=>send(summaryPath)},
+    '@/lib/inventory-catalog/load':{loadCatalog:async(read,name,scope,rev,signal,refresh,types)=>({public:await read('/api/v1/backupInfrastructure/managedServers'),types})},
+    '@/lib/inventory-catalog/native-icons':{availableInventoryIcons:async()=>[]},
+  },{})
+  const managed=load('../app/api/vbr/managed-servers/route.ts',{
+    '@/lib/server/vbr-read':reader,'@/lib/managed-servers/load':{loadServerInventory:async(read,name,now,send)=>({
+      public:await read('/api/v1/backupInfrastructure/managedServers'),types:send?await send(statesPath):null,
+    })},
+  },{})
+  for(const authMethod of ['application','password']){
+    source.authMethod=authMethod
+    for(const handler of [catalog,managed]){
+      const request=new Request('https://oui.invalid/api/vbr/inventory')
+      const response=await handler.GET(Object.assign(request,{nextUrl:new URL(request.url)}))
+      assert.equal(response.status,200)
+      const result=await response.json()
+      assert.deepEqual(result.public,['public-host'])
+      assert.deepEqual(result.types,authMethod==='application'?null:['ProxmoxNode'])
+    }
+  }
+  assert.deepEqual(publicReads,['Bearer application-token','Bearer application-token','Bearer password-token','Bearer password-token'])
+  assert.deepEqual(privateReads,[summaryPath,statesPath])
+})
 
 test('saved VBR sources acquire and renew one token using the common v13 revision',async()=>{
   const source={id:'a',username:'user',password:'example',port:9419,platform:'vbr',host:'fixture.invalid',protocol:'https'}

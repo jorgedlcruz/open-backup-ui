@@ -1,8 +1,10 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 /** One registry drives the sidebar, Lens tiles, routes, and landing preference. */
 export const lenses = [
   { id: 'overview', title: 'Overview', category: 'Estate health', description: 'Your protection picture, priorities, and next move.', href: '/vbr/lens/overview' },
   { id: 'operations', title: 'Job Operations', category: 'Daily operations', description: 'Follow active runs and investigate exceptions.', href: '/vbr/lens/operations' },
+  { id: 'protection-inspection', title: 'Workload Atlas', category: 'Daily operations', description: 'Inspect daily restore points and workload sessions.', href: '/vbr/lens/protection-inspection' },
+  { id: 'job-inspection', title: 'Job Atlas', category: 'Daily operations', description: 'Inspect daily runs and results by job.', href: '/vbr/lens/job-inspection' },
   { id: 'capacity', title: 'Capacity Watch', category: 'Storage health', description: 'Find storage pressure and protect your headroom.', href: '/vbr/lens/capacity' },
   { id: 'forecast', title: 'Capacity Forecast', category: 'Storage planning', description: 'Explore retention, backup growth, and tomorrow’s storage demand.', href: '/vbr/lens/forecast' },
   { id: 'deployment', title: 'Deployment insights', category: 'Resource planning', description: 'Compare job schedules, proxy waits, and transport speeds.', href: '/vbr/lens/deployment' },

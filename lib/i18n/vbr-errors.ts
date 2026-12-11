@@ -1,5 +1,11 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { Translator } from './presentation'
+
+export function proxmoxError(t: Translator, message: string) {
+  const rejected = /^The Proxmox VE plug-in rejected the request \(HTTP (\d{3})\)\.$/.exec(message)
+  if (rejected) return t('The Proxmox VE plug-in rejected the request (HTTP {status}).', { status: rejected[1] })
+  return t(vbrError(t, message))
+}
 
 /** Exact application-authored errors only; upstream diagnostics pass through unchanged. */
 export function vbrError(t: Translator, value: string): string {

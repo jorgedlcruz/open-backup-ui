@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // VBR web extensions declare their own inventory entries. The public REST API reports backup object and job platforms independently.
 export const pluginPlatforms=[
   {key:'aws',extension:'AWS',name:'Amazon Web Services',servers:['VbForAws'],platform:'AWS',job:'CloudBackupAWS'},
@@ -27,7 +27,7 @@ export function managedPlatform(key:string|undefined) {return key && Object.hasO
 
 
 export function pluginSetupHref(platform:string, canRegister:boolean) {
-  if (canRegister && ['openstack','virtuozzo'].includes(platform)) return '/vbr/inventory/register/'+platform
+  if (canRegister && ['openstack','virtuozzo','proxmox'].includes(platform)) return '/vbr/inventory/register/'+platform
   if (canRegister && ['aws','azure','gcp'].includes(platform)) return '/vbr/inventory/providers/'+platform+'/setup'
   return '/vbr/inventory/platforms/'+platform
 }

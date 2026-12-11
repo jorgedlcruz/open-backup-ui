@@ -1,14 +1,15 @@
 'use client'
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import Link from 'next/link'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, Check, Database, Server } from 'lucide-react'
+import { ArrowLeft, BriefcaseBusiness, Check, Database, Network, Server } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import builder from '@/components/job-builder/builder.module.css'
 import styles from './inventory-wizard.module.css'
 
 type WizardProps = {
   title: string
+  parent?: 'inventory' | 'jobs' | 'proxies'
   description?: string
   sourceName?: string
   sourceDetail?: string
@@ -24,12 +25,17 @@ type WizardProps = {
 }
 
 export function InventoryWizard({
-  title, description, sourceName, sourceDetail, cancelHref = '/vbr/inventory', cancelDisabled,
+  title, parent = 'inventory', description, sourceName, sourceDetail, cancelHref = '/vbr/inventory', cancelDisabled,
   steps, step, onStepChange, locked, summaryTitle, summaryRows, children,
 }: WizardProps) {
   const { t, formatNumber } = useI18n()
   const content = useRef<HTMLDivElement>(null)
   const previousStep = useRef(step)
+  const section = {
+    inventory: { href: '/vbr/inventory', label: 'Inventory', icon: Database },
+    jobs: { href: '/vbr/jobs', label: 'Jobs & policies', icon: BriefcaseBusiness },
+    proxies: { href: '/vbr/infrastructure/proxies', label: 'Proxies & workers', icon: Network },
+  }[parent]
 
   useEffect(() => {
     if (previousStep.current === step) return
@@ -42,11 +48,12 @@ export function InventoryWizard({
   }, [step])
 
   return (
-    <div className={`${builder.page} ${styles.page}`}>
+    <div className={`${builder.page} ${styles.page} ${steps.length <= 3 ? styles.compact : ''}`}>
       <header className={builder.header}>
         <div>
-          <Link className={`${builder.eyebrow} ${styles.inventoryLink}`} href="/vbr/inventory">
-            <Database size={14} aria-hidden="true" />{t('Inventory')}
+          <Link className={`${builder.eyebrow} ${styles.inventoryLink}`} href={section.href}>
+            <section.icon size={14} aria-hidden />
+            {t(section.label)}
           </Link>
           <h1>{title}</h1>
           {description && <p>{description}</p>}
@@ -63,7 +70,7 @@ export function InventoryWizard({
         </div>
       )}
       <div className={styles.workspace}>
-        <nav aria-label={t('Progress')} className={styles.rail}>
+        {steps.length>1 && <nav aria-label={t('Progress')} className={styles.rail}>
           <ol>
             {steps.map(({ label, hint }, index) => {
               const complete = index < step
@@ -82,7 +89,7 @@ export function InventoryWizard({
               )
             })}
           </ol>
-        </nav>
+        </nav>}
         <div ref={content} className={styles.content} role="region" tabIndex={-1} aria-label={steps[step]?.label || title}>
           {children}
         </div>

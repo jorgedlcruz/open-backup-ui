@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { Suspense } from 'react'
 import { Microsoft365RecoveryCenter } from '@/components/vbm-recovery/center'
 import { getRequestI18n } from '@/lib/i18n/server'

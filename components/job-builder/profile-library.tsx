@@ -1,17 +1,18 @@
 "use client"
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 
 import { Trans , useI18n } from '@/components/providers/i18n-provider'
 import { useRef,useState } from 'react'
 import Link from 'next/link'
 import { BookOpen,Plus,Upload,Download,Copy,Save,Loader2,ArrowUpRight,RefreshCw } from 'lucide-react'
-import { defaults,profileKinds,kindLabels,profileInput,compileRetention,compileSchedule,type ProfileInput,type Profile,type ProfileKind } from '@/lib/job-builder/model'
+import { defaults,universalDefaults,profileKinds,kindLabels,profileInput,compileRetention,compileSchedule,type ProfileInput,type Profile,type ProfileKind } from '@/lib/job-builder/model'
+import { UniversalRetentionEditor } from './universal-policy'
 import { Field,RetentionEditor,GuestEditor,ScheduleEditor } from './policy-editors'
 import { useBuilderResources,message,downloadJson } from './resources'
 import { usePolicyPresentation } from './presentation'
 import s from './builder.module.css'
 
-const blank=(kind:ProfileKind):ProfileInput=>({kind,name:'',description:'',settings:structuredClone(defaults[kind])} as ProfileInput)
+const blank=(kind:ProfileKind):ProfileInput=>({kind,name:'',description:'',settings:structuredClone(kind==='universalRetention'?universalDefaults:defaults[kind])} as ProfileInput)
 export function ProfileLibrary() {
   const { t, t: uiText, formatNumber, formatDate } = useI18n()
   const { summary: profileSummary, validationIssue, diagnostic, decodeProfileImport } = usePolicyPresentation()
@@ -37,7 +38,7 @@ export function ProfileLibrary() {
   }
   const filtered=profiles.filter(p=>(filter==='all'||p.kind===filter)&&`${p.name} ${p.description}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
   const json=draft.kind==='retention'?compileRetention(draft.settings):draft.kind==='schedule'?compileSchedule(draft.settings):draft.settings;
-  return <div className={s.page}><header className={s.header}><div><div className={s.eyebrow}><BookOpen size={14}/>{t("Reusable protection settings")}</div><h1><Trans>{"Policy Profiles"}</Trans></h1><p>{t("Define it once. Apply a copy to any new VMware or Hyper-V job.")}</p></div><div className={s.actions}><button className={s.button} onClick={()=>file.current?.click()} disabled={loading||saving}><Upload size={14}/>{t("Import JSON")}</button><Link className={s.primary} href="/vbr/jobs/create">{t("Create a job")}<ArrowUpRight size={14}/></Link></div></header>
+  return <div className={s.page}><header className={s.header}><div><div className={s.eyebrow}><BookOpen size={14}/>{t("Reusable protection settings")}</div><h1><Trans>{"Policy Profiles"}</Trans></h1><p>{t("Choose reusable settings for VMware, Hyper-V and Universal Hypervisor API jobs.")}</p></div><div className={s.actions}><button className={s.button} onClick={()=>file.current?.click()} disabled={loading||saving}><Upload size={14}/>{t("Import JSON")}</button><Link className={s.primary} href={draft.kind==='universalRetention'?'/vbr/jobs/new/proxmox':'/vbr/jobs/create'}>{t("Create a job")}<ArrowUpRight size={14}/></Link></div></header>
     <input ref={file} type="file" accept=".json,application/json" className={s.hidden} aria-label={t("Import policy JSON")} onChange={e=>void importFile(e.target.files?.[0])}/>
     {loading?<div className={s.loading}><Loader2 className={s.spinner} size={18}/>{t("Loading this source’s policy profiles…")}</div>:error?<div role="alert" className={s.error}>{diagnostic(error)}<button className={s.button} onClick={refresh}><Trans>{"Retry"}</Trans></button></div>:options&&<>
       <div className={s.source}><i className={s.dot}/><b>{options.sourceName}</b><span>{t("Profiles belong to this source")}</span><button className={s.button} onClick={refresh} disabled={saving}><RefreshCw size={13}/><Trans>{"Refresh"}</Trans></button></div>
@@ -47,9 +48,9 @@ export function ProfileLibrary() {
         <section className={s.panel} aria-label={t("Profile editor")}><div className={s.panelHead}><div><h2>{record?t("Edit profile"):t("New profile")}</h2><p>{t("Changes apply when you use this profile in a new job.")}</p></div>{record&&<button className={s.button} onClick={()=>{set({...draft,name:t('{name} copy',{name:draft.name})});setRecord(null)}}><Copy size={14}/>{t("Duplicate")}</button>}</div><div className={s.panelBody}>
           <div className={s.fields}><Field label={t("Category")}><select value={draft.kind} disabled={!!record||saving} onChange={e=>fresh(e.target.value as ProfileKind)}>{profileKinds.map(k=><option key={k} value={k}>{t(kindLabels[k])}</option>)}</select></Field><Field label={t("Profile name")}><input maxLength={100} placeholder={t("e.g. Production · 30 days")} value={draft.name} onChange={e=>set({...draft,name:e.target.value})}/></Field></div>
           <Field label={t("Description")}><textarea maxLength={500} placeholder={t("When should this policy be used?")} value={draft.description} onChange={e=>set({...draft,description:e.target.value})}/></Field>
-          {draft.kind==='retention'?<RetentionEditor value={draft.settings} onChange={settings=>set({...draft,settings})}/>:draft.kind==='guest'?<GuestEditor value={draft.settings} credentials={options.credentials} onChange={settings=>set({...draft,settings})}/>:<ScheduleEditor value={draft.settings} onChange={settings=>set({...draft,settings})}/>}
+          {draft.kind==='universalRetention'?<UniversalRetentionEditor value={draft.settings} onChange={settings=>set({...draft,settings})}/>:draft.kind==='retention'?<RetentionEditor value={draft.settings} onChange={settings=>set({...draft,settings})}/>:draft.kind==='guest'?<GuestEditor value={draft.settings} credentials={options.credentials} onChange={settings=>set({...draft,settings})}/>:<ScheduleEditor value={draft.settings} onChange={settings=>set({...draft,settings})}/>}
           {draft.kind==='guest'&&(draft.settings.applicationAware||draft.settings.indexing)&&!options.credentials.some(c=>c.id===draft.settings.credentialId)&&<div className={s.notice}>{t("Select a credential from this source before using the profile.")}</div>}
-          <details className={s.policyPreview}><summary className={s.link}>{draft.kind==='guest'?t("Profile JSON"):t("Native API fragment")}</summary><pre className={`${s.code} ${s.section}`}>{JSON.stringify(json,null,2)}</pre></details>
+          <details className={s.policyPreview}><summary className={s.link}>{(draft.kind==='guest'||draft.kind==='universalRetention')?t("Profile JSON"):t("Native API fragment")}</summary><pre className={`${s.code} ${s.section}`}>{JSON.stringify(json,null,2)}</pre></details>
           {failure&&<div className={s.error} role="alert">{diagnostic(failure)}</div>}{feedback&&<div className={s.success} role="status">{feedback}</div>}
           <div className={s.saveBar}><button className={s.button} disabled={!profileInput.safeParse(draft).success} onClick={()=>downloadJson(`${draft.name.replace(/[^a-z0-9-]/gi,'-')||'profile'}.json`,{schemaVersion:1,profile:profileInput.parse(draft)})}><Download size={14}/>{t("Export JSON")}</button><button className={s.primary} disabled={saving||!!profileError} onClick={()=>void save()}>{saving?<Loader2 size={14} className={s.spinner}/>:<Save size={14}/>}{t("Save profile")}</button></div>
         </div></section></div></>}

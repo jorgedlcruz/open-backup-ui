@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { CredentialSource, Provider } from './model'
 
 export type StoredAi = { provider: string; modelName?: string; apiKey?: string; encryptedApiKey?: string }

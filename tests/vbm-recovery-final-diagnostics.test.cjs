@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript')
 const component=process.env.VBM_SESSION_COMPONENT_FILE||path.join(__dirname,'../components/vbm-recovery/session.tsx')

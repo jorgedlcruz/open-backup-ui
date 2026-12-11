@@ -1,5 +1,7 @@
-// Open Backup UI v1.4.0
-import { fetchVbrCompatible } from '../../../../../lib/vbr/compatible-fetch'
+// Open Backup UI v1.5.0
+import { fetchVbrCompatible, resolveForEndpoint } from '../../../../../lib/vbr/compatible-fetch'
+import { readCacheScope } from '../../../../../lib/server/read-cache-scope'
+import { isSameApplicationOrigin } from '../../../../../lib/server/request-origin'
 // API Route for Individual Veeam Backup Job Operations
 // This route proxies requests to the Veeam API for specific job operations
 
@@ -8,6 +10,53 @@ import { cookies } from 'next/headers';
 import { vbrProxyConnection } from '@/lib/server/vbr-proxy-connection';
 import { withVbrRead } from '@/lib/server/vbr-read';
 import { validId } from '@/lib/investigation/model';
+
+const unconfirmedStart = 'VBR could not confirm the start request. Check Sessions before trying again.'
+const startsInFlight = new Set<string>()
+
+async function startJob(request: NextRequest, baseUrl: string, token: string, id: string, payload: unknown) {
+  const fail = (error: string, status: number, uncertain = false) => NextResponse.json({error, uncertain}, {status})
+  if (!isSameApplicationOrigin(request)) return fail('VBR rejected the start request.', 403)
+  if (!validId(id)) return fail('Invalid job identifier.', 400)
+
+  const url = new URL(`/api/v1/jobs/${id.toLowerCase()}/start`, baseUrl)
+  const authorization = `Bearer ${token}`
+  const key = readCacheScope(url.href, authorization)
+  if (startsInFlight.has(key)) return fail('A start request is already in progress. Check Sessions before trying again.', 409)
+  startsInFlight.add(key)
+  try {
+    // Negotiate on serverInfo before the write. Rev1 can launch a platform job and
+    // then return 500 when it tries to serialize the resulting session type.
+    const revision = await resolveForEndpoint(url, authorization, request.signal).catch(() => undefined)
+    if (!revision || request.signal.aborted) return fail('VBR could not verify its API version. The start request was not sent.', 503)
+
+    // A timeout, redirect or failed response can follow an accepted start. Never replay it.
+    const response = await fetch(url, {
+      method: 'POST', redirect: 'error', cache: 'no-store',
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
+      headers: {Authorization: authorization, Accept: 'application/json', 'Content-Type': 'application/json', 'x-api-version': revision},
+      body: payload === undefined || payload === null ? undefined : JSON.stringify(payload),
+    })
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {})
+      if (response.status >= 500 || response.status === 408) return fail(unconfirmedStart, 502, true)
+      return fail(response.status === 403 ? 'This account cannot start this job.' : 'VBR rejected the start request.', response.status)
+    }
+    if (response.status === 204) return NextResponse.json({success: true})
+    const session = await response.json()
+    if (!session || typeof session.id !== 'string' || typeof session.jobId !== 'string' || session.jobId.toLowerCase() !== id.toLowerCase()) {
+      return fail(unconfirmedStart, 502, true)
+    }
+    // Agent policies and storage copy jobs may start workers without a parent session.
+    if (session.id === '00000000-0000-0000-0000-000000000000') return NextResponse.json({success: true})
+    if (!validId(session.id)) return fail(unconfirmedStart, 502, true)
+    return NextResponse.json({success: true, sessionId: session.id})
+  } catch {
+    return fail(unconfirmedStart, 502, true)
+  } finally {
+    startsInFlight.delete(key)
+  }
+}
 
 export async function GET(
   request: NextRequest,
@@ -107,6 +156,8 @@ export async function POST(
         { status: 400 }
       );
     }
+
+    if (action === 'start') return startJob(request, baseUrl, token, id, requestPayload)
 
     const url = `${baseUrl}/api/v1/jobs/${id}/${action}`;
     let response = await fetchVbrCompatible(url, {

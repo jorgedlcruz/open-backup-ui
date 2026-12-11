@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 const {test}=require('node:test'),assert=require('node:assert/strict')
 const fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm'),path=require('node:path')
 function load(file,extras={}) {
@@ -66,6 +66,14 @@ test('network failures are recoverable and aborts remain aborts',async()=>{
   await assert.rejects(m.applicationRequest('/api/config/sources'),e=>e.kind==='network' && /Saved connections have not been changed/.test(e.message))
   const c=new AbortController();c.abort()
   await assert.rejects(m.applicationRequest('/api/config/sources',{signal:c.signal}),e=>e===failure)
+})
+test('application errors preserve confirmed pre-write failures and unconfirmed writes separately',async()=>{
+  for(const flag of [true,false,undefined]) {
+    const body=flag===undefined?{error:'Gateway error'}:{error:'Registration failed',uncertain:flag}
+    const m=requestModule(async()=>Response.json(body,{status:502}))
+    await assert.rejects(m.applicationRequest('/api/vbr/inventory-catalog/register/proxmox'),error=>
+      error instanceof m.ApplicationRequestError && error.status===502 && error.uncertain===flag)
+  }
 })
 test('external targets are rejected before any credentials or request are sent',async()=>{
   let count=0;const m=requestModule(async()=>{count++;return Response.json({})})

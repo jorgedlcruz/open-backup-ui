@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import type { SearchKind, SearchResult } from './model'
 
 export type RecentResult = Pick<SearchResult, 'key' | 'name' | 'type'>

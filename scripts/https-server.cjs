@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 // Optional production TLS terminator. Next continues to run as a normal server
 // on an ephemeral loopback port; the generated standalone server is supported.
 const fs = require('node:fs')

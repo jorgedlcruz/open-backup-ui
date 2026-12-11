@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { historyWindow, type HistoryDays, type HistoryMode } from './history'
 import type { HistoryDetailPage } from './history-detail-pages'
 import type { VbrHistoryEligibility } from './vbr-history-eligibility'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { DAY, MINUTE } from './schedule'
 
 export type Interval={start:number;end:number}

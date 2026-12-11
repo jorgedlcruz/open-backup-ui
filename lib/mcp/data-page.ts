@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 export const object = (input: unknown): Record<string, unknown> =>
   input !== null && typeof input === 'object' && !Array.isArray(input) ? input as Record<string,unknown> : {}
 
@@ -35,7 +35,7 @@ export function collection(raw: unknown, path: string, singleton = false, comple
   return {rows: rows ?? [], available, complete: available && (typeof marker === 'boolean' ? marker : !incomplete)}
 }
 
-export function page<T extends Record<string,unknown>>(records: unknown[], args: PageArgs, select: (r:unknown)=>T, matches: (r:unknown)=>boolean = ()=>true) {
+export function page<R, T extends Record<string,unknown>>(records: R[], args: PageArgs, select: (r:R)=>T, matches: (r:R)=>boolean = ()=>true) {
   const items: T[] = []
   const search = args.search?.trim().toLowerCase()
   let total = 0

@@ -1,4 +1,4 @@
-// Open Backup UI v1.4.0
+// Open Backup UI v1.5.0
 import { z } from 'zod'
 import { datasets, type McpPlatform } from './data-views'
 import { extraDatasets } from './data-extra'
@@ -6,6 +6,8 @@ import { collection, field, page, project, type PageArgs } from './data-page'
 import { outcomeRate } from '../overview/outcome-rate'
 import { assessWorkload } from '../resilience/model'
 import { capacityTrend } from '../forecast/model'
+import { inspectionRowExclusions, inspectionSessionStatuses, inspectionWindows } from '../protection-inspection/model'
+import { parseInspectionDays, inspectionRowFilters } from '../protection-inspection/query'
 
 export type { McpPlatform } from './data-views'
 export type McpReadRequest = { path: string }
@@ -28,14 +30,23 @@ const range = z.union([z.literal(7),z.literal(30)]).default(7)
 const offset = z.number().int().min(0).max(1000000).default(0)
 const limit = z.number().int().min(1).max(50).default(20)
 const paging = {offset,limit,search:z.string().max(128).optional()}
+const inspectionMode = z.enum(['points','tasks','jobs'])
+const inspectionDays = z.literal(inspectionWindows).default(7)
+const filterText = (max:number) => z.string().min(1).max(max).regex(/^[^\u0000-\u001f\u007f]+$/u)
+const inspectionPath = '/api/vbr/protection-inspection'
 const alarmId = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 const alarmRanges = ['24h','7d','30d','90d'] as const
 const backupPlatforms = ['vbr','vbm'] as const
 type BackupPlatform = typeof backupPlatforms[number]
 const allDatasets = [...datasets, ...extraDatasets]
 
-const queryPath = (path:string, values:Record<string,string|number>) =>
-  path+'?'+new URLSearchParams(Object.entries(values).map(([k,v])=>[k,String(v)])).toString()
+function queryPath(path:string, values:Record<string,string|number|string[]>) {
+  const query = new URLSearchParams()
+  for (const [key,value] of Object.entries(values)) {
+    for (const item of Array.isArray(value) ? value : [value]) query.append(key,String(item))
+  }
+  return path+'?'+query.toString()
+}
 
 // Transport checks the exact same route boundaries again immediately before issuing a read.
 // Every query shape here has a fixed set of fields, including optional alarm template IDs.
@@ -66,12 +77,32 @@ export function isMcpReadPath(platform:McpPlatform, path:string):boolean {
   if (platform==='vro') return route==='/api/vro/plans' && shape('start','limit') && integer('start',1000000) && integer('limit',50) && Number(params.get('limit'))>0
   if (platform!=='vbr' && platform!=='vbm') return false
   const prefix='/api/'+platform
+  if (platform==='vbm' && route===prefix+'/pulse-workloads' && query) return shape('summary') && valid('summary',['true'])
   if (route===prefix+'/pulse-summary' || route===prefix+'/pulse-workloads') return !query
   if (route===prefix+(platform==='vbr'?'/activity/protection-history':'/protection-history'))
     return shape('days','mode') && valid('days',['1','7','14','30']) && valid('mode',['jobs','objects'])
   if (route===prefix+(platform==='vbr'?'/protected-data':'/protected-operations') && shape('view')) return params.get('view')==='overview'
   const detail=(kind:string)=>new RegExp('^'+prefix+'/investigation/'+kind+'/'+uuidPattern+'$','i').test(route)
   if (platform==='vbr') {
+    if (route===inspectionPath) {
+      const common = ['format','mode','days','offset','limit']
+      if (!valid('mode',inspectionMode.options) || parseInspectionDays(params.get('days')) === undefined ||
+          !integer('offset',1000000) || !integer('limit',50) || Number(params.get('limit'))<1) return false
+      if (!inspectionRowFilters(params,params.get('mode'))) return false
+      const singleKeys = keys.filter(key => key !== 'status' && key !== 'hide')
+      const inspectionShape = (...expected:string[]) => singleKeys.length === expected.length && expected.every(key => params.has(key))
+      if (params.has('job') && !filterText(256).safeParse(params.get('job')).success) return false
+      if (valid('format',['summary'])) {
+        const optional = ['search','job','type'].filter(key=>params.has(key))
+        return inspectionShape(...common,...optional) && ['search','type'].every(key=>
+          !params.has(key) || filterText(128).safeParse(params.get(key)).success)
+      }
+      return valid('format',['evidence']) &&
+        inspectionShape(...common,'rowId','evidenceDay','eventOffset','eventLimit',...(params.has('job')?['job']:[])) &&
+        params.get('offset')==='0' && params.get('limit')==='1' &&
+        filterText(256).safeParse(params.get('rowId')).success && z.iso.date().safeParse(params.get('evidenceDay')).success &&
+        integer('eventOffset',1000000) && integer('eventLimit',50) && Number(params.get('eventLimit'))>0
+    }
     if (new RegExp('^/api/vbr/workloads/'+uuidPattern+'$','i').test(route)) return !query
     if (route===prefix+'/operations') return shape('range') && valid('range',['7d','30d'])
     if (detail('jobs')) return shape('range') && valid('range',['7d','30d'])
@@ -121,9 +152,10 @@ async function pulse(ctx:McpContext, p:BackupPlatform, window:number, unit:'jobs
   const inventoryPath=prefix+(p==='vbr'?'/protected-data':'/protected-operations')+'?view=overview'
   const historyPath=prefix+(p==='vbr'?'/activity/protection-history':'/protection-history')
   // A missing cold-cache section must not discard usable evidence from the same source.
-  const [inventory, liveHistory] = await Promise.all([
+  const [inventory, liveHistory, missed] = await Promise.all([
     field(saved,'inventory.value') ?? read(ctx,p,inventoryPath).catch(()=>null),
     history ? null : read(ctx,p,queryPath(historyPath,{days:window,mode:unit})).catch(()=>null),
+    p==='vbm' ? read(ctx,p,prefix+'/pulse-workloads?summary=true').catch(()=>null) : field(saved,'missed'),
   ])
   let daily, historyCoverage
   if (history) {
@@ -135,7 +167,7 @@ async function pulse(ctx:McpContext, p:BackupPlatform, window:number, unit:'jobs
     daily=outcomes(data.rows,row=>String(field(row,'outcome')),row=>field(row,'startedAt')).map(({day,success,warning,failed,other})=>({day,'counts.success':success,'counts.warning':warning,'counts.failed':failed,'counts.other':other}))
     historyCoverage={available:data.available,complete:data.complete}
   }
-  const savedMissed=field(saved,'missed.value')
+  const missedValue=field(missed,'value')
   const workloadGroups=entries(inventory,'groups','id label platform count',{offset:0,limit:50})
   const counts=collection(inventory,'groups').rows.map(group=>field(group,'count'))
   const totalWorkloads=workloadGroups.available && counts.every(count=>typeof count==='number') ?
@@ -153,7 +185,8 @@ async function pulse(ctx:McpContext, p:BackupPlatform, window:number, unit:'jobs
   const timestamp=(key:string) => typeof field(saved,key)==='string' ? String(field(saved,key)).slice(0,64) : null
   return {platform:p,inventoryUpdatedAt:timestamp('inventory.updatedAt'), historyUpdatedAt:timestamp(historyKey+'.updatedAt'),
     workloads:{...workloadGroups,totalWorkloads},
-    missed:savedMissed?project(savedMissed,'overdue awaitingFirst unknown complete'):null,missedUpdatedAt:timestamp('missed.updatedAt'),
+    missed:missedValue?project(missedValue,'overdue awaitingFirst unknown complete'):null,
+    missedUpdatedAt:project(missed,'updatedAt').updatedAt ?? null,
     history:{...historyCoverage,days:window,mode:unit,totals:historyCoverage.available?totals:null,
       succeededOrWarningPercent:historyCoverage.available?outcomeRate(totals):null,daily:rows}}
 }
@@ -245,7 +278,10 @@ function availableTools(sources:readonly McpPlatform[]) {
       return {platform:view.platform,dataset:view.name,...project(raw,'fetchedAt'),...result}
     }))
   }
-  if (sources.includes('vbr')) addVbrAssessments(tools)
+  if (sources.includes('vbr')) {
+    addVbrAssessments(tools)
+    addInspectionTools(tools)
+  }
   if (sources.includes('one')) addOneTools(tools)
   if (sources.includes('vro')) {
     tools.push(define('list_recovery_plans','Veeam Recovery Orchestrator plans, readiness checks, last tests and upcoming schedules.',z.strictObject({offset,limit}),async(args,ctx)=>{
@@ -290,6 +326,30 @@ function addVbrAssessments(tools:Tool[]) {
       growthGBPerDay:trend.slope,daysTo80Percent:trend.daysTo80,
       projectedUsedBytes:trend.values.length ? trend.values[trend.values.length-1].bytes : null}
   }))
+}
+
+function addInspectionTools(tools:Tool[]) {
+  const status = z.enum(inspectionSessionStatuses), hide = z.enum(inspectionRowExclusions)
+  const common = {mode:inspectionMode, days:inspectionDays, jobId:filterText(256).optional(),
+    status:z.union([status,z.array(status).min(1).max(inspectionSessionStatuses.length)]).optional(),
+    hide:z.union([hide,z.array(hide).min(1).max(inspectionRowExclusions.length)]).optional()}
+  const sessionsOnly = (args:{mode:string;status?:unknown;hide?:unknown}) => args.mode !== 'points' || (!args.status && !args.hide)
+  tools.push(define('inspect_protection',
+    'Read the daily VBR grid for 7 or 30 UTC days. In Workload Atlas, use points for retained restore points or tasks for per-workload backup sessions. In Job Atlas, use jobs for job runs. Search row names or filter by exact job ID and type. In tasks and jobs, status selects rows with any matching observed outcome and keeps their other runs. hide=empty requires an observed success, warning, failure or running session. hide=successOnly hides fully observed success-only rows. Using both requires a warning, failure or running session. Rows list observed days only. Missing evidence is possible on incompleteDates, or throughout an incomplete window if those dates are unavailable. Use nextOffset for more rows.',
+    z.strictObject({...common, search:filterText(128).optional(), type:filterText(128).optional(), offset, limit}).refine(sessionsOnly),
+    async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
+      format:'summary', mode:args.mode, days:args.days, offset:args.offset, limit:args.limit,
+      ...(args.search && {search:args.search}), ...(args.jobId && {job:args.jobId}), ...(args.type && {type:args.type}),
+      ...(args.status && {status:args.status}), ...(args.hide && {hide:args.hide}),
+    }))))
+  tools.push(define('get_inspection_evidence',
+    'Read the evidence behind one day in Workload Atlas or Job Atlas. Pass its exact row ID, UTC date, mode, window and optional job and row filters from inspect_protection. Returns all observed outcomes for that day and job selection with times, exact IDs, sizes and drill-down links. unconfirmedMatches lists native tasks whose workload identity is ambiguous, outside the confirmed totals. Use the respective nextOffset to page either list.',
+    z.strictObject({...common, rowId:filterText(256), date:z.iso.date(), offset, limit:limit.default(10)}).refine(sessionsOnly),
+    async(args,ctx)=>read(ctx,'vbr',queryPath(inspectionPath,{
+      format:'evidence', mode:args.mode, days:args.days, offset:0, limit:1, rowId:args.rowId, evidenceDay:args.date,
+      eventOffset:args.offset, eventLimit:args.limit, ...(args.jobId && {job:args.jobId}),
+      ...(args.status && {status:args.status}), ...(args.hide && {hide:args.hide}),
+    }))))
 }
 
 function addOneTools(tools:Tool[]) {
