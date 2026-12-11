@@ -46,7 +46,8 @@ function WorkerForm({options, reload}: {options: WorkerOptions; reload: () => vo
   const { t } = useI18n()
   const query = useSearchParams()
   const workerParam = query.get('worker')
-  const existing = query.get('source') === options.sourceKey && workerParam && options.workers.find(row => row.id.toLowerCase() === workerParam.toLowerCase())
+  const existing = query.get('source') === options.sourceKey && validId(workerParam)
+    ? options.workers.find(row => row.id.toLowerCase() === workerParam.toLowerCase()) : undefined
   const [created, setCreated] = useState<Created>()
   const [hostId, setHost] = useState(options.hosts.length === 1 ? options.hosts[0].id : '')
   const [hostVersion, retryHost] = useState(0)
@@ -145,7 +146,8 @@ function WorkerForm({options, reload}: {options: WorkerOptions; reload: () => vo
   return <InventoryWizard title={t(attending && !created ? 'Test Proxmox VE worker' : 'New Proxmox VE worker')} parent="proxies"
     cancelHref={proxiesHref} cancelDisabled={busy} sourceName={options.sourceName} steps={attending ? [] : ['Placement','Network','Review'].map(label=>({label:t(label)}))}
     step={step} onStepChange={move} locked={busy || uncertain} summaryTitle={chosen ? chosen.name : draft?.name || 'Proxmox VE'} summaryRows={rows}>
-    {chosen ? <WorkerTestPanel key={chosen.id} sourceKey={options.sourceKey} workerId={chosen.id} name={chosen.name} created={!!created} initialSessionId={created?.sessionId}/>
+    {chosen ? <WorkerTestPanel key={chosen.id} sourceKey={options.sourceKey} workerId={chosen.id} name={chosen.name} created={!!created}
+      initialSessionId={created?.sessionId} lastTestSessionId={existing?.lastTestSessionId}/>
     : attending ? <InventoryStepPanel title={t('Test worker')}><p role="alert">{t('This worker is unavailable on the selected backup server.')}</p>
       <InventoryWizardActions><Link href={proxiesHref} className={s.button}>{t('Proxies & workers')}</Link><button type="button" className={s.primary} onClick={reload}>{t('Refresh')}</button></InventoryWizardActions>
     </InventoryStepPanel> : <>

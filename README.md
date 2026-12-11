@@ -117,6 +117,8 @@ Verify the SSH host key, then discover the cluster. Review each node's certifica
 
 **Run a Proxmox VE job.** Choose **Start** in the job's actions menu. Open **Investigate job** to see the outcome and the log for each VM. If the start response is unconfirmed, check the session history before starting again. If a run reports `No available worker was found`, open **Proxies & workers**, verify the worker placement and check its test result before rerunning the job.
 
+If the worker test reports a failure uploading the image to disabled storage `local`, check the Proxmox storage used for the installation image and cloud-init snippets. The worker wizard selects storage for the VM disks. Veeam documents the ISO and Snippets requirements and how to configure a different staging datastore. [Veeam KB4906](https://www.veeam.com/kb4906)
+
 **Reading an inspection cell.** Each column is one UTC day. In **Restore points**, a count is the number of points VBR still retains for that workload. An empty day can follow retention expiry or a day without a scheduled run. In **Workload sessions**, the cell uses the individual object's task result. In **Job Inspection**, it uses the job run result. When several runs share a day, the cell shows the most severe result. Hover for a preview or select the cell to see every observed record. A question mark means VBR supplied insufficient evidence to determine whether there were any records.
 
 ### Microsoft 365 backup

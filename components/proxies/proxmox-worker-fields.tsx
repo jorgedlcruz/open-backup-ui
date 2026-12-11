@@ -7,7 +7,7 @@ import s from '@/components/job-builder/builder.module.css'
 export type WorkerChoice = {id: string; name: string; freeBytes?: number}
 export type WorkerOptions = {
   sourceKey: string; sourceName: string; hosts: WorkerChoice[]
-  workers: {id: string; name: string; hostName?: string; status?: string}[]
+  workers: {id: string; name: string; hostName?: string; status?: string; lastTestSessionId?: string}[]
 }
 export type HostOptions = {
   sourceKey: string; storages: WorkerChoice[]; networks: WorkerChoice[]

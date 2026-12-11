@@ -24,6 +24,7 @@ export const workerAction=z.union([create,z.object({sourceKey,action:z.literal('
 export const workerId=id
 export const workerTasks=tasks
 const worker=z.object({id,name:text.nullish(),status:z.string().nullish(),state:z.string().nullish(),
+  lastTestSession:z.object({id:z.unknown().optional()}).nullish(),
   configuration:z.object({name:text,clusterName:z.string().nullish()}).nullish(),clusterName:z.string().nullish()})
 const host=z.object({id,name:text,address:z.string().optional(),state:z.string()})
 const storage=z.object({id:text,name:text,freeSpace:z.number().nonnegative().nullish()})
@@ -48,7 +49,9 @@ export async function listWorkers(service:ProxmoxService) {
   return rows.map(w=>{
     const name=w.configuration?.name || w.name
     if (!name) throw problem('VBR returned an unexpected Proxmox worker response.',502)
-    return {id:w.id,name,hostName:w.configuration?.clusterName??w.clusterName??undefined,status:w.status??w.state??undefined}
+    const lastTestId=id.safeParse(w.lastTestSession?.id)
+    return {id:w.id,name,hostName:w.configuration?.clusterName??w.clusterName??undefined,status:w.status??w.state??undefined,
+      ...(lastTestId.success?{lastTestSessionId:lastTestId.data}:{})}
   })
 }
 export async function workerHosts(service:ProxmoxService) {
@@ -108,6 +111,17 @@ export async function submitWorker(value:z.infer<typeof workerAction>,service:Pr
   } finally { inFlight.delete(key) }
 }
 
+function diagnosticLine(value: unknown): string | undefined {
+  if (typeof value !== 'string') return
+  const line = value.split(/[\r\n\u0085\u2028\u2029]/, 1)[0].trim()
+  // Forward the event title only. Commands, credentials, URLs, dumps and stack frames can contain secrets.
+  if (!line || /[\x00-\x1f\x7f<>]/.test(line) ||
+      /(?:password|passwd|passphrase|secret|token|authorization|credential|bearer|connection\s*string|api[ _-]?key|private[ _-]?key|begin [\w ]+key|:\/\/|\bat \S+\(|\b(?:ssh|sudo|curl|powershell|cmd\.exe)\s+[-/]|[a-z\d+/=_-]{48,})/i.test(line)) return
+  return line.slice(0, 512)
+}
+
+const progressEvent = z.object({severity:z.string(),message:z.unknown()})
+
 export async function workerTestSession(service:ProxmoxService,sessionId:string,read:(path:string)=>Promise<unknown>) {
   let raw:unknown
   try {raw=await service.workerSession(sessionId)}
@@ -116,9 +130,26 @@ export async function workerTestSession(service:ProxmoxService,sessionId:string,
     // Some platform versions return a VBR host-session ID for the native session viewer.
     raw=await read('/api/v1/sessions/'+sessionId)
   }
-  const value=z.object({id,state:text,result:z.union([z.string(),z.object({result:z.string(),message:z.string().nullish()})]).nullish()}).parse(raw)
+  const value=z.object({id,state:text,status:z.string().nullish(),sessionType:z.string().nullish(),
+    result:z.union([z.string(),z.object({result:z.string(),message:z.string().nullish()})]).nullish(),
+    progressState:z.object({events:z.array(z.unknown()).nullish()}).nullish()}).parse(raw)
   if (value.id.toLowerCase()!==sessionId.toLowerCase()) throw problem('VBR returned a different worker test session.',502)
-  const result=typeof value.result==='string'?value.result:value.result?.result
-  const message=typeof value.result==='object'?value.result?.message?.slice(0,512):undefined
-  return {id:value.id,state:value.state,result,message,terminal:['Finished','Stopped','Canceled','Cancelled','Failed'].includes(value.state)}
+  const rawResult=typeof value.result==='string'?value.result:value.result?.result
+  const failed=[rawResult,value.state,value.status].some(entry=>/^(?:error|failed)$/i.test(entry??''))
+  const result=failed?'Failed':rawResult
+  let message=typeof value.result==='object'?diagnosticLine(value.result?.message):undefined
+  if (value.sessionType==='TestWorker' && (failed || result?.toLowerCase()==='warning')) {
+    let lastWarning: string | undefined
+    const events=value.progressState?.events??[]
+    for (let i=events.length-1;i>=0;i--) {
+      const event=progressEvent.safeParse(events[i])
+      if (!event.success || !/^(?:error|warning)$/i.test(event.data.severity)) continue
+      const line=diagnosticLine(event.data.message)
+      if (!line) continue
+      if (event.data.severity.toLowerCase()==='error') {message=line;break}
+      lastWarning??=line
+    }
+    message??=lastWarning
+  }
+  return {id:value.id,state:value.state,result,message,terminal:/^(?:Finished|Stopped|Canceled|Cancelled|Failed|Error)$/i.test(value.state)}
 }

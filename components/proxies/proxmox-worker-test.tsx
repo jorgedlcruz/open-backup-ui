@@ -28,12 +28,17 @@ export function storeTab(key: string, value: string | null) {
 export const testKey = (sourceKey: string, workerId: string) => 'proxmox-worker-test:' + sourceKey + ':' + workerId
 type TestStatus = {id: string; state: string; result?: string; message?: string; terminal: boolean}
 
-export function WorkerTestPanel({sourceKey, workerId, name, created, initialSessionId}: {
-  sourceKey: string; workerId: string; name: string; created: boolean; initialSessionId?: string
+export function WorkerTestPanel({sourceKey, workerId, name, created, initialSessionId, lastTestSessionId}: {
+  sourceKey: string; workerId: string; name: string; created: boolean; initialSessionId?: string; lastTestSessionId?: string
 }) {
   const { t } = useI18n()
   const tabKey = testKey(sourceKey,workerId)
-  const [track, setTrack] = useState(() => initialSessionId || readTab(tabKey) || '')
+  const [track, setTrack] = useState(() => {
+    if (validId(initialSessionId)) return initialSessionId
+    const local = readTab(tabKey)
+    if (local === 'pending' || validId(local)) return local
+    return validId(lastTestSessionId) ? lastTestSessionId : ''
+  })
   const [snapshot, setSnapshot] = useState<TestStatus>()
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
@@ -95,10 +100,11 @@ export function WorkerTestPanel({sourceKey, workerId, name, created, initialSess
     } finally { lock.current = false; if (mounted.current) setBusy(false) }
   }
   const result = snapshot?.result?.toLowerCase()
+  const failed = [result, snapshot?.state.toLowerCase()].some(value => value === 'error' || value === 'failed')
   const title = snapshot?.terminal
-    ? result === 'success' ? 'Worker test passed' : result === 'failed' || snapshot.state.toLowerCase() === 'failed' ? 'Worker test failed' : 'Worker test finished'
+    ? failed ? 'Worker test failed' : result === 'success' ? 'Worker test passed' : 'Worker test finished'
     : id ? 'Testing worker' : created ? 'Worker created' : 'Test worker'
-  return <InventoryStepPanel title={t(title)} icon={snapshot?.terminal ? result === 'success' ? <CircleCheck size={18}/> : <CircleAlert size={18}/> : <Activity size={18}/>}>
+  return <InventoryStepPanel title={t(title)} icon={snapshot?.terminal ? title === 'Worker test passed' ? <CircleCheck size={18}/> : <CircleAlert size={18}/> : <Activity size={18}/>}>
     <p><strong>{name}</strong></p>
     {id && <div className={s.reviewItem} role="status">
       <h3>{t('Test session')}</h3><p>{id}</p>

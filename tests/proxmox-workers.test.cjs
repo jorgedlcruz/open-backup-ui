@@ -73,6 +73,36 @@ test('test polling binds to the exact receipt and falls back to core sessions on
   service.workerSession=async()=>{throw new VbrRecoveryError('Denied',403)}
   await assert.rejects(api.workerTestSession(service,sessionId,read),e=>e.status===403);assert.equal(reads,1)
 })
+test('a fresh worker list exposes its last recorded test and drops absent or invalid session IDs',async()=>{
+  const {service}=fixture()
+  service.workers=async()=>page([sessionId,uuid(0).replace('4000-8000','0000-0000'),undefined].map((id,index)=>({
+    id:uuid(index+1),name:'Worker '+index,lastTestSession:id?{id,status:'Failed'}:null,
+  })))
+  const workers=await api.listWorkers(service)
+  assert.deepEqual(workers.map(w=>w.lastTestSessionId),[sessionId,undefined,undefined])
+})
+test('native worker errors retain a safe actionable event without exporting VBR diagnostic context',async()=>{
+  const {service}=fixture()
+  const diagnostic='Failed to upload the worker image to the disabled storage local'
+  const session={id:sessionId,sessionType:'TestWorker',state:'Finished',status:'Failed',result:'Error',progressState:{events:[
+    {severity:'Error',message:'Earlier error'},
+    {severity:'Error',message:diagnostic+'\nStack trace: hidden',context:{authorization:'hidden'}},
+    {severity:'Warning',message:'Secondary warning'},
+    {severity:'Error',message:'Error fetching https://server.example/?key=hidden'},
+    {severity:'Error',message:'Authorization: Bearer hidden'},
+    {severity:'Information',message:'Finished',context:{details:'hidden'}},
+  ]}}
+  service.workerSession=async()=>session
+  const read=()=>{throw Error('Unexpected core lookup')}
+  assert.deepEqual(await api.workerTestSession(service,sessionId,read),{id:sessionId,state:'Finished',result:'Failed',message:diagnostic,terminal:true})
+  session.status='Warning';session.result='Warning';session.progressState.events.splice(0,2)
+  assert.equal((await api.workerTestSession(service,sessionId,read)).message,'Secondary warning')
+  session.sessionType='BackupVm'
+  assert.equal((await api.workerTestSession(service,sessionId,read)).message,undefined)
+  session.state='Error';session.result='None'
+  const errorState=await api.workerTestSession(service,sessionId,read)
+  assert.equal(errorState.result,'Failed');assert.equal(errorState.terminal,true)
+})
 test('worker deployment transport uses the source plug-in grant once, and never repeats an unconfirmed mutation',async()=>{
   const calls=[];const origin=new URL('https://vbr.example'),extensionId=uuid(9)
   const service=await openProxmoxService(origin,async()=>({data:[{type:'Proxmox',instanceId:extensionId,uri:'/extension/'+extensionId}]}),
