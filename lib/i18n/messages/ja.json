@@ -6402,5 +6402,14 @@
   "Bottlenecks": "ボトルネック",
   "Find missed service levels and inspect policy compliance.": "未達成のサービスレベルを特定し、ポリシーの遵守状況を確認します。",
   "Track daily predictions by region and policy.": "リージョン別、ポリシー別の予測を日単位で追跡します。",
-  "Review worker capacity and processing delays.": "ワーカーの容量と処理の遅延を確認します。"
+  "Review worker capacity and processing delays.": "ワーカーの容量と処理の遅延を確認します。",
+  "Select a day or open an individual run.": "日付を選択するか、個別の実行結果を開いてください。",
+  "Session filters": "セッションフィルター",
+  "Schedule and retention": "スケジュールと保持期間",
+  "Schedule times follow the policy configuration.": "実行時刻はポリシーの設定に従います。",
+  "Target repositories": "ターゲットリポジトリ",
+  "Current service level": "現在のサービスレベル",
+  "Policy configuration": "ポリシー設定",
+  "Search log messages or resources": "ログメッセージまたはリソースを検索",
+  "Search workloads or regions": "ワークロードまたはリージョンを検索"
 }

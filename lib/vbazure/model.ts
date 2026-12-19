@@ -28,6 +28,16 @@ export type AzureObject = {
   protection: AzureProtection[]
   lastBackup?: string
   sizeBytes?: number
+  osType?: string
+  vmSize?: string
+  parentName?: string
+  retained?: {
+    count: number
+    corrupted: number
+    byKind: Partial<Record<AzureProtection, number>>
+    gfs: string[]
+    latest?: import('./object-points').AzureRestorePoint
+  }
   points: AzureEvent[]
   tasks: AzureEvent[]
   pointsComplete: boolean

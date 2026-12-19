@@ -12,6 +12,7 @@ import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { costCategories, costKeys, costSummary, type AzureCosts, type AzureCostPolicy, type CostCategory } from '@/lib/vbazure/costs'
 import { CostMap } from './cost-map'
+import { hrefFor } from '@/lib/vbazure/links'
 import ops from '@/components/operations/operations.module.css'
 import styles from './cost.module.css'
 
@@ -130,9 +131,8 @@ export function CostPredictions({ estimates, initialRegion, initialCurrency }: A
               <th>{annual ? 'Annual' : 'Monthly'} total</th></tr></thead>
             <tbody>{entries.slice(current * pageSize, (current + 1) * pageSize).map(({ policy, row }) =>
               <tr key={policy.id + ':' + row.id}>
-                <td><Link href={row.objectId ? '/vbazure/objects?object=' + encodeURIComponent(row.objectId)
-                  : '/vbazure/objects?q=' + encodeURIComponent(row.name)}>{row.name}</Link><small>{policy.type}</small></td>
-                <td><Link href={'/vbazure/jobs?policy=' + encodeURIComponent(policy.id)}>{policy.name}</Link><small>{policy.mode}</small></td>
+                <td><Link href={hrefFor('objects',row.objectId ? {object:row.objectId} : {q:row.name})}>{row.name}</Link><small>{policy.type}</small></td>
+                <td><Link href={hrefFor('jobs',{policy:policy.id})}>{policy.name}</Link><small>{policy.mode}</small></td>
                 <td><button type="button" onClick={() => selectRegion(row.region)}>{row.region}</button></td>
                 {categories.map(key => <td key={key}>{money(row.costs[key])}</td>)}
                 <td><strong>{money(row.total)}</strong></td>

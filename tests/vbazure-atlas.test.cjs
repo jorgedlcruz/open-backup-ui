@@ -8,6 +8,7 @@ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
 }).outputText, file)
 
 const { azureAtlasSnapshot, azureAtlasPage } = require('../lib/vbazure/atlas.ts')
+const { hrefFor, sessionHref, legacyAzureDetail } = require('../lib/vbazure/links.ts')
 const { inspectionReport, inspectionCsv } = require('../lib/protection-inspection/export.ts')
 const { inspectionDayComplete } = require('../lib/protection-inspection/model.ts')
 const empty = { region: [], protection: [], pointState: [] }
@@ -40,12 +41,13 @@ test('Object Atlas scopes individual restore points by policy and protection and
   const [point] = report.rows[0].cells[6].events
   assert.equal(point.id, 'archive')
   assert.equal(point.jobName, 'Gold')
-  assert.equal(point.jobHref, origin + '/vbazure/jobs?policy=sla')
-  assert.equal(point.href, origin + '/vbazure/sessions?session=s2')
-  assert.equal(point.pointHref, origin + '/vbazure/objects?object=virtualMachines%3Aid1&point=archive')
+  assert.equal(report.rows[0].href, origin + '/vbazure/objects/virtualMachines%3Aid1')
+  assert.equal(point.jobHref, origin + '/vbazure/jobs/sla?session=s2')
+  assert.equal(point.href, origin + '/vbazure/jobs/sla?session=s2&object=virtualMachines%3Aid1')
+  assert.equal(point.pointHref, origin + '/vbazure/objects/virtualMachines%3Aid1?point=archive')
   const csv = inspectionCsv(report)
   assert.match(csv, /West US 3/)
-  assert.match(csv, /vbazure\/jobs\?policy=sla/)
+  assert.match(csv, /vbazure\/jobs\/sla\?session=s2/)
   assert.doesNotMatch(csv, /\/vbr\//)
 })
 
@@ -64,9 +66,26 @@ test('Object Atlas preserves incomplete days, historical policy membership and o
   assert.equal(failed.total, 1)
   assert.equal(failed.rows[0].events.length, 2)
   assert.equal(failed.rows[0].events[0].taskId, 'task1')
+  assert.equal(failed.rows[0].events[0].href,'/vbazure/jobs/classic?session=s1&object=virtualMachines%3Aid1&attempt=task1')
   const backups = azureAtlasSnapshot(inventory, 'tasks', 7, { ...empty, protection: ['Backup'] })
   assert.equal(azureAtlasPage(backups, { ...empty, status: ['failed'] }, 0, 25).total, 0)
   assert.equal(azureAtlasPage(backups, { ...empty, hide: ['empty', 'successOnly'] }, 0, 25).total, 0)
+})
+
+test('Azure record links, legacy bookmarks and list filters retain distinct destinations',()=>{
+  const query = value=>new URLSearchParams(value)
+  const data = {...inventory,objects:[{...item,resourceId:'id1'}],sessions:[{id:'s2',policyId:'sla'}]}
+  assert.equal(legacyAzureDetail('objects',query('object=id1&point=a%2Bb'),data),'/vbazure/objects/virtualMachines%3Aid1?point=a%2Bb')
+  assert.equal(legacyAzureDetail('objects',query('object=virtualMachines%3Aid1')),'/vbazure/objects/virtualMachines%3Aid1')
+  assert.equal(legacyAzureDetail('jobs',query('policy=sla&session=s2&object=virtualMachines%3Aid1')),'/vbazure/jobs/sla?session=s2&object=virtualMachines%3Aid1')
+  assert.equal(legacyAzureDetail('sessions',query('session=s2&days=30'),data),'/vbazure/jobs/sla?session=s2&days=30')
+  assert.equal(legacyAzureDetail('sessions',query('session=deleted'),data),undefined)
+  assert.equal(sessionHref('deleted'),'/vbazure/sessions?session=deleted')
+  assert.equal(legacyAzureDetail('objects',query('policy=sla'),data),undefined)
+  assert.equal(hrefFor('objects',{policy:'sla'}),'/vbazure/objects?policy=sla')
+  assert.equal(hrefFor('sessions',{policy:'sla',days:'7'}),'/vbazure/sessions?policy=sla&days=7')
+  assert.equal(hrefFor('atlas',{object:item.id}),'/vbazure/atlas?object=virtualMachines%3Aid1')
+  assert.equal(hrefFor('jobs',{region:'UK West'}),'/vbazure/jobs?region=UK+West')
 })
 
 test('No retained points includes corrupted-only days and excludes incomplete history and mixed results', () => {

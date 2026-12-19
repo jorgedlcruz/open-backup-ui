@@ -4,21 +4,22 @@ import {
   type InspectionFilters, type InspectionRow, type InspectionSnapshot,
 } from '../protection-inspection/model'
 import type { AzureEvent, AzureInventory } from './model'
+import { hrefFor, sessionHref } from './links'
 
 export type AtlasMode = 'points' | 'tasks'
 export type AtlasFilters = InspectionFilters & { protection: string[]; region: string[]; pointState: string[] }
 
-function scopedEvent(event: AzureEvent, mode: AtlasMode, objectHref: string, names: Map<string, string>): InspectionEvent {
-  const policy = event.policyId
+function scopedEvent(event: AzureEvent, mode: AtlasMode, object: string, names: Map<string, string>): InspectionEvent {
+  const policy = event.policyId && names.has(event.policyId) ? event.policyId : undefined
   const point = mode === 'points'
   return {
     id: event.id, at: event.at, status: event.status,
-    jobId: policy, jobName: policy && names.get(policy),
-    jobHref: policy && names.has(policy) ? '/vbazure/jobs?policy=' + encodeURIComponent(policy) : undefined,
+    jobId: event.policyId, jobName: policy && names.get(policy),
+    jobHref: policy && (event.sessionId ? sessionHref(event.sessionId,policy) : hrefFor('jobs',{policy})),
     sessionId: event.sessionId,
-    href: event.sessionId ? '/vbazure/sessions?session=' + encodeURIComponent(event.sessionId) : undefined,
+    href: event.sessionId ? sessionHref(event.sessionId,policy,{object,attempt:point ? undefined : event.id}) : undefined,
     taskId: point ? undefined : event.id,
-    pointHref: point ? objectHref + '&point=' + encodeURIComponent(event.id) : undefined,
+    pointHref: point ? hrefFor('objects',{object,point:event.id}) : undefined,
     kind: [...new Set([event.kind, event.pointType, event.tier, event.message === 'Corrupted' && 'Corrupted'].filter(Boolean))].join(' · '),
     sizeBytes: event.sizeBytes,
     sizeKind: point && event.sizeBytes != null ? 'stored' : undefined,
@@ -32,7 +33,7 @@ export function azureAtlasSnapshot(inventory: AzureInventory, mode: AtlasMode, d
   const rows: InspectionRow[] = []
   for (const item of inventory.objects) {
     if (region.length && !region.includes(item.region || 'Unknown')) continue
-    const href = '/vbazure/objects?object=' + encodeURIComponent(item.id)
+    const href = hrefFor('objects',{object:item.id})
     const source = mode === 'points' ? item.points : item.tasks
     const events = source.filter(event => dates.has(event.at.slice(0, 10)) && (!protection.length || protection.includes(event.kind)))
     if (protection.length && !events.length && !item.protection.some(kind => protection.includes(kind))) continue
@@ -43,7 +44,7 @@ export function azureAtlasSnapshot(inventory: AzureInventory, mode: AtlasMode, d
       id: item.id, name: item.name, type: item.type, objectRef: item.region || 'Unknown', href,
       complete: mode === 'points' ? item.pointsComplete : item.tasksComplete,
       jobs: Array.from(ids, id => ({ id, name: names.get(id) ?? 'Unknown job' })),
-      events: events.map(event => scopedEvent(event, mode, href, names)),
+      events: events.map(event => scopedEvent(event, mode, item.id, names)),
     })
   }
   return {

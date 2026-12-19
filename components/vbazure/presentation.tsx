@@ -48,6 +48,4 @@ export function InventoryWarnings({data}:{data:AzureInventory}) {
     <ul>{data.warnings.map(text=><li key={text}>{text}</li>)}</ul></details> : null
 }
 
-export function hrefFor(view:'jobs'|'sessions'|'objects'|'atlas', params: Record<string, string>) {
-  return '/vbazure/' + view + '?' + new URLSearchParams(params)
-}
+export { hrefFor, sessionHref } from '@/lib/vbazure/links'

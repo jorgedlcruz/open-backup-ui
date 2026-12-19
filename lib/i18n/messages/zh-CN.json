@@ -6402,5 +6402,14 @@
   "Bottlenecks": "瓶颈",
   "Find missed service levels and inspect policy compliance.": "查找未达标的服务级别并检查策略合规性。",
   "Track daily predictions by region and policy.": "按区域和策略跟踪每日预测。",
-  "Review worker capacity and processing delays.": "查看工作节点容量和处理延迟。"
+  "Review worker capacity and processing delays.": "查看工作节点容量和处理延迟。",
+  "Select a day or open an individual run.": "选择日期或打开单次运行记录。",
+  "Session filters": "会话筛选器",
+  "Schedule and retention": "计划和保留设置",
+  "Schedule times follow the policy configuration.": "计划时间由策略配置决定。",
+  "Target repositories": "目标存储库",
+  "Current service level": "当前服务级别",
+  "Policy configuration": "策略配置",
+  "Search log messages or resources": "搜索日志消息或资源",
+  "Search workloads or regions": "搜索工作负载或区域"
 }

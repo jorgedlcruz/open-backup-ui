@@ -6402,5 +6402,14 @@
   "Bottlenecks": "Colli di bottiglia",
   "Find missed service levels and inspect policy compliance.": "Individua gli obiettivi mancati e verifica la conformità dei criteri.",
   "Track daily predictions by region and policy.": "Segui le previsioni giornaliere per area e criterio.",
-  "Review worker capacity and processing delays.": "Verifica la capacità dei worker e i ritardi di elaborazione."
+  "Review worker capacity and processing delays.": "Verifica la capacità dei worker e i ritardi di elaborazione.",
+  "Select a day or open an individual run.": "Seleziona un giorno o apri una singola esecuzione.",
+  "Session filters": "Filtri delle sessioni",
+  "Schedule and retention": "Pianificazione e conservazione",
+  "Schedule times follow the policy configuration.": "Gli orari seguono la configurazione della policy.",
+  "Target repositories": "Repository di destinazione",
+  "Current service level": "Livello di servizio attuale",
+  "Policy configuration": "Configurazione della policy",
+  "Search log messages or resources": "Cerca messaggi di registro o risorse",
+  "Search workloads or regions": "Cerca carichi di lavoro o aree geografiche"
 }

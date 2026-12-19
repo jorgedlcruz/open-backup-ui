@@ -20,6 +20,8 @@ export type AzureClient = {
 
 const estimates = /^\/(?:policies\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible)|policy\/slaBased\/virtualMachines)\/estimateCost(?:\/export)?$/
 const reads = [
+  /^\/accounts\/(?:azure\/service|standard\/names)$/,
+  /^\/cloudInfrastructure\/(?:virtualMachineSizes|virtualNetworks|networkSecurityGroups|sqlServers)$/,
   /^\/(?:system\/(?:about|serverInfo|status|time)|license(?:\/resources)?|overview\/[a-zA-Z]+|operations\/[\w-]+)$/,
   /^\/(?:cloudInfrastructure\/(?:regions|subscriptions|resourceGroups|tenants)|repositories|virtualMachines|databases|fileShares|cosmosDb|postgresFlexibleServers|workers)(?:\/[\w-]+)?$/,
   /^\/(?:policies\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible)|policy\/slaBased\/virtualMachines)(?:\/[\w-]+)?(?:\/(?:selectedItems|regions|excludedItems|excludedDiskItems|protectedItems))?$/,
@@ -46,7 +48,7 @@ function sourceScope(source: VBRSource) {
   return readCacheScope('vbazure/' + vbrOrigin(source), '', source)
 }
 
-/** Explicit IDs are for a server-owned widget binding. Interactive views follow the browser selection. */
+/** Explicit IDs are for server-owned collection. Interactive views follow the browser selection. */
 export async function azureClient(sourceId?: string): Promise<AzureClient> {
   const selected = sourceId ?? azureSelection(await cookies(), configStore.getAll())
   if (!selected) throw new AzureSourceError('Reconnect the Azure appliance in Data sources.', 401)
@@ -91,4 +93,23 @@ export async function azureClient(sourceId?: string): Promise<AzureClient> {
   // History belongs to this appliance and account, including across password rotations.
   const historyScope = readCacheScope('vbazure/history/' + origin, '', { id, username: source.username })
   return { id, name: source.name || source.host, scope, historyScope, request }
+}
+
+// Deliberately separate from reporting. Even a failed connection after sending a
+// restore might have started work on the appliance. Never retry the POST here.
+const recoveryRoute = /^\/restorePoints\/(virtualMachines|fileShares|sql|postgresFlexible|cosmosDb\/repository|vnets)\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\/(restoreVirtualMachine|restoreDisk|restoreFile|restoreDb|retrieveData|restore)$/i
+
+export async function submitAzureRecovery(client: AzureClient, spec: {path:string; body:Record<string,unknown>}) {
+  if (!recoveryRoute.test(spec.path)) throw new AzureSourceError('Invalid Azure recovery operation.',400)
+  const token = await tokenManager.getToken(client.id)
+  const source = configStore.getById(client.id)
+  if (!token || source?.platform !== 'vbazure' || source.protocol !== 'https' || sourceScope(source) !== client.scope) {
+    throw new AzureSourceError('The appliance connection changed. Reopen the recovery wizard.',409)
+  }
+  const url = new URL('/api/v10' + spec.path, vbrOrigin(source))
+  return fetch(url, {
+    method:'POST', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(90_000),
+    headers:{Authorization:'Bearer '+token, Accept:'application/json', 'Content-Type':'application/json'},
+    body:JSON.stringify(spec.body),
+  })
 }

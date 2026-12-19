@@ -9,7 +9,7 @@ export const azureViews = [
   {id:'explorer', href:'/vbazure/cost-explorer', title:'Cost Explorer', icon:ChartNoAxesCombined, detail:'Track daily predictions by region and policy.'},
   {id:'workers', href:'/vbazure/workers', title:'Worker Insights', icon:Server, detail:'Review worker capacity and processing delays.'},
   {id:'jobs', href:'/vbazure/jobs', title:'Jobs & Policies', icon:BriefcaseBusiness, detail:'Inspect classic jobs, SLA policies and their latest results.'},
-  {id:'objects', href:'/vbazure/objects', title:'Protected Objects', icon:ShieldCheck, detail:'Find snapshots, backups and archives by resource.'},
+  {id:'objects', href:'/vbazure/objects', title:'Protected Data', icon:ShieldCheck, detail:'Explore restore points and recover a protected resource.'},
   {id:'sessions', href:'/vbazure/sessions', title:'Sessions', icon:Activity, detail:'Trace a policy run to its object tasks and log.'},
 ] as const
 export type AzureView = typeof azureViews[number]['id']

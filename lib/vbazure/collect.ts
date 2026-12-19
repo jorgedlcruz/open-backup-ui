@@ -6,7 +6,7 @@ type Row = Record<string, unknown>
 type Page = { items: Row[]; complete: boolean }
 type ReadOptions = { days?: 7 | 30; history?: boolean; readCompleted?: AzureRead }
 type Family = { key: string; type: string; pointId: string; points: string[] }
-const families: Family[] = [
+export const families: Family[] = [
   { key: 'virtualMachines', type: 'Virtual machine', pointId: 'resourceHashId', points: ['virtualMachines'] },
   { key: 'sql', type: 'Azure SQL', pointId: 'databaseId', points: ['sql'] },
   { key: 'fileShares', type: 'File share', pointId: 'fileShareId', points: ['fileShares'] },
@@ -163,6 +163,8 @@ function makeObject(data: Row, family: Family): AzureObject {
     subscription, region: text(data.regionName) || text(record(data.region).name),
     resourceGroup: text(record(data.resourceGroup).name) || text(data.resourceGroupName),
     lastBackup: instant(data.lastBackup) ?? instant(data.latestBackup), sizeBytes,
+    osType: text(data.osType) || undefined, vmSize: text(data.vmSize) || undefined,
+    parentName: text(record(data.sqlServer).name) || text(record(data.storageAccount).name) || undefined,
     points: [], tasks: [], policyIds: [], protection: [], pointsComplete: true, tasksComplete: false,
   }
 }
@@ -226,7 +228,7 @@ function toSession(row: Row, names: Map<string, string>): AzureSession | undefin
   }
 }
 
-function pointKind(data: Row): AzureProtection {
+export function pointKind(data: Row): AzureProtection {
   if (data.type === 'Continuous') return 'Continuous'
   if (/Snapshot/.test(text(data.backupDestination))) return 'Snapshot'
   if (data.accessTier === 'Archive') return 'Archive'
@@ -354,6 +356,7 @@ type Group = Awaited<ReturnType<typeof collectFamily>>
 async function collectPoints(read: AzureRead, group: Group, sessions: Map<string, AzureSession>, start: string, warn: (message: string) => void) {
   const { family, objects, resources } = group
   if (!objects.size) return
+  for (const item of objects.values()) item.retained = {count:0, corrupted:0, byKind:{}, gfs:[]}
   const seen = new Set<string>()
   for (const endpoint of family.points) {
     const page = await readAzurePages(read, '/restorePoints/' + endpoint)
@@ -373,21 +376,40 @@ async function collectPoints(read: AzureRead, group: Group, sessions: Map<string
         warn(family.type + ' restore points include records without an ID or date.')
         continue
       }
-      const key = item.id + ':' + id
+      const key = item.id + ':' + id.toLowerCase()
       if (seen.has(key)) continue
       seen.add(key)
       const sessionId = text(row.jobSessionId) || undefined
       const session = sessionId ? sessions.get(sessionId) : undefined
       const kind = pointKind(row)
       const corrupted = row.isCorrupted === true || row.state === 'Corrupted'
-      if (!corrupted) addKind(item.protection, kind)
-      if (at < start) continue
-      item.points.push({
+      const event: AzureEvent = {
         id, at, kind, sessionId, policyId: session?.policyId, status: corrupted ? 'failed' : 'retained',
         message: corrupted ? 'Corrupted' : undefined,
         pointType: text(row.type) || undefined, tier: text(row.accessTier) || undefined,
         sizeBytes: number(row.backupSizeBytes) ?? number(row.sizeInBytes), immutableTill: instant(row.immutableTill),
-      })
+      }
+      // Each bulk feed contains the entire retained chain. Preserve its totals
+      // and latest usable generation without shipping older rows to Atlas.
+      const retained = item.retained!
+      if (corrupted) retained.corrupted++
+      else {
+        addKind(item.protection, kind)
+        retained.count++
+        retained.byKind[kind] = (retained.byKind[kind] ?? 0) + 1
+        const gfs = text(row.gfsFlags).split(',').map(s=>s.trim()).filter(s=>s && s !== 'None')
+        for (const flag of gfs) if (!retained.gfs.includes(flag)) retained.gfs.push(flag)
+        if (!retained.latest || at > retained.latest.at) {
+          retained.latest = {
+            ...event, gfs, corrupted, source: endpoint as NonNullable<typeof retained.latest>['source'],
+            state: text(row.state) || undefined, destination: text(row.backupDestination) || undefined,
+            retrieval: text(row.dataRetrievalStatus) || undefined, retrievedUntil: instant(row.retrievedDataExpirationDate),
+            hasOsDisk: typeof row.hasOsDisk === 'boolean' ? row.hasOsDisk : undefined,
+            indexed: typeof row.indexed === 'boolean' ? row.indexed : undefined,
+          }
+        }
+      }
+      if (at >= start) item.points.push(event)
     }
   }
 }

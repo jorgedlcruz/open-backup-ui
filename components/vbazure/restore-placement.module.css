@@ -1,0 +1,19 @@
+/* Open Backup UI v1.6.0 */
+.placement { min-width:0; margin-block:12px 18px; container-type:inline-size; }
+.fields { row-gap:14px; }
+.fields > * { margin-bottom:0; }
+.picker { display:flex; align-items:center; min-width:0; gap:8px; text-align:left; }
+.picker > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.picker svg { color:var(--muted-foreground); flex-shrink:0; }
+.picker:disabled { opacity:.65; cursor:default; }
+.picker:not(:disabled):hover, .picker[data-state=open] { border-color:var(--primary); }
+.picker[data-invalid=true] { border-color:var(--ops-warning); }
+.picker > small { color:var(--ops-active); font-weight:550; }
+.popover { width:min(max(280px,var(--radix-popover-trigger-width)),calc(100vw - 30px)); padding:0; }
+.list { max-height:min(260px,calc(var(--radix-popover-content-available-height) - 44px)); padding:4px; scrollbar-width:thin; }
+.option { display:flex; justify-content:space-between; gap:8px; cursor:pointer; font-size:13px; }
+.option span { overflow-wrap:anywhere; }
+.option small { display:block; color:var(--muted-foreground); }
+.option svg { color:var(--primary); }
+.help { display:flex; gap:7px; align-items:center; margin-top:12px; font-size:11px; color:var(--muted-foreground); line-height:1.6; }
+@container(max-width:490px) { .fields { grid-template-columns:minmax(0,1fr); } }

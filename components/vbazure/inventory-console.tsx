@@ -1,23 +1,27 @@
 'use client'
 // Open Backup UI v1.6.0
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
-import { Activity, Archive, Camera, CircleCheck, CircleX, Clock, DatabaseBackup, ShieldCheck, Timer, TriangleAlert } from 'lucide-react'
+import { redirect, useSearchParams } from 'next/navigation'
+import { Activity, CircleCheck, CircleX, Clock, DatabaseBackup, History, Timer, TriangleAlert } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Objects } from './object-inventory'
+import { RecoverySessions } from './recovery-sessions'
 import { Notice } from '@/components/investigation/shared'
 import { DataLoading } from '@/components/ui/data-loading'
 import type { AzureInventory, AzureStatus } from '@/lib/vbazure/model'
+import { legacyAzureDetail, sessionHref } from '@/lib/vbazure/links'
 import { AzureHeader } from './azure-header'
 import { InventoryTable, updateQuery } from './inventory-table'
 import { InventoryDrawer } from './inventory-drawer'
 import { useAzureInventory } from './use-inventory'
-import { bytes, duration, hrefFor, InventoryWarnings, labels, Metric, number, Protection, stamp, Status } from './presentation'
+import { duration, hrefFor, InventoryWarnings, labels, Metric, number, Protection, stamp, Status } from './presentation'
 import ops from '@/components/operations/operations.module.css'
 import styles from './azure.module.css'
 
 type View = 'jobs' | 'objects' | 'sessions'
 const statusLabel = (value:string) => labels[value as AzureStatus] ?? value
-const openRecord = (name:string, key:string, id:string) =>
-  <button type="button" className={styles.titleLink} onClick={()=>updateQuery({[key]:id})}>{name}</button>
+const openRecord = (name:string, href:string) =>
+  <Link className={styles.titleLink} href={href} prefetch={false}>{name}</Link>
 
 function Jobs({data}:{data:AzureInventory}) {
   const policies = data.policies
@@ -43,7 +47,7 @@ function Jobs({data}:{data:AzureInventory}) {
         {key:'region',label:'Region',values:p=>p.regions},
       ]}
       columns={[
-        {id:'job',label:'Job or policy',value:p=>p.name,render:p=><>{openRecord(p.name,'policy',p.id)}<span className={styles.secondary}>{p.type}</span></>},
+        {id:'job',label:'Job or policy',value:p=>p.name,render:p=><>{openRecord(p.name,hrefFor('jobs',{policy:p.id}))}<span className={styles.secondary}>{p.type}</span></>},
         {id:'mode',label:'Mode',value:p=>p.mode,render:p=><>{p.mode}<span className={styles.secondary}>{p.templateName}</span></>},
         {id:'protection',label:'Protection',value:p=>p.protection.join(', '),render:p=><Protection kinds={p.protection}/>},
         {id:'objects',label:'Objects',value:p=>p.objectCount,render:p=><Link className={styles.headerLink} href={hrefFor('objects',{policy:p.id})}>{number(p.objectCount)}</Link>},
@@ -55,46 +59,10 @@ function Jobs({data}:{data:AzureInventory}) {
   </>
 }
 
-function Objects({data}:{data:AzureInventory}) {
-  const names = new Map(data.policies.map(p=>[p.id,p.name]))
-  const policyName = (id:string) => names.get(id) ?? 'Unknown policy'
-  const objects = data.objects
-  return <>
-    <div className={ops.metrics}>
-      <Metric title="Protected objects" icon={ShieldCheck} value={objects.length} note={new Set(objects.map(o=>o.region).filter(Boolean)).size+' regions'} href="/vbazure/objects"/>
-      {(['Snapshot','Backup','Archive'] as const).map((kind,index)=>
-        <Metric key={kind} title={['Snapshots','Backups','Archives'][index]} icon={[Camera,DatabaseBackup,Archive][index]}
-          value={objects.filter(o=>o.protection.includes(kind)).length} note="Objects with retained points"
-          href={hrefFor('objects',{protection:kind})}/>)}
-    </div>
-    <InventoryTable name="objects" title="Protected objects" rows={objects}
-      subtitle="One row per resource. An object can have more than one type of protection."
-      placeholder="Search objects, policies, regions or resource groups"
-      search={o=>[o.name,o.resourceGroup,o.subscription,o.region,o.type,o.resourceId,...o.policyIds.map(policyName)]}
-      fields={[
-        {key:'protection',label:'Protection type',values:o=>o.protection},
-        {key:'type',label:'Object type',values:o=>[o.type]},
-        {key:'policy',label:'Job or policy',values:o=>o.policyIds,display:policyName},
-        {key:'region',label:'Region',values:o=>[o.region]},
-        {key:'subscription',label:'Subscription',values:o=>[o.subscription]},
-        {key:'group',label:'Resource group',values:o=>[o.resourceGroup]},
-      ]}
-      columns={[
-        {id:'object',label:'Object name',value:o=>o.name,render:o=><>{openRecord(o.name,'object',o.id)}<span className={styles.secondary}>{o.type}</span></>},
-        {id:'region',label:'Region',value:o=>o.region||'—'},
-        {id:'group',label:'Resource group',value:o=>o.resourceGroup,render:o=><>{o.resourceGroup||'—'}<span className={styles.secondary}>{o.subscription}</span></>},
-        {id:'kind',label:'Protection',value:o=>o.protection.join(', '),render:o=><Protection kinds={o.protection}/>},
-        {id:'policy',label:'Jobs & policies',value:o=>o.policyIds.map(policyName).join(', '),render:o=>o.policyIds.length ? o.policyIds.map(id=><Link key={id} className={styles.headerLink} href={hrefFor('jobs',{policy:id})}>{policyName(id)}</Link>) : '—'},
-        {id:'size',label:'Source size',value:o=>o.sizeBytes,render:o=>bytes(o.sizeBytes)},
-        {id:'latest',label:'Latest point (UTC)',value:o=>o.points[0]?.at,kind:'date',render:o=><time>{stamp(o.points[0]?.at)}</time>},
-        {id:'points',label:'Points · 30d',value:o=>o.points.length,render:o=><Link className={styles.headerLink} href={hrefFor('atlas',{object:o.id,days:'30'})}>{o.pointsComplete?number(o.points.length):o.points.length ? o.points.length+'+' : 'Unknown'}</Link>},
-      ]}/>
-  </>
-}
-
 function Sessions({data, days}:{data:AzureInventory; days:7 | 30}) {
   const rows = data.sessions
   const names = new Map(rows.map(row=>[row.policyId, row.name]))
+  const policies = new Set(data.policies.map(row=>row.id))
   const counts = (status:AzureStatus) => rows.filter(s=>s.status === status).length
   return <>
     <div className={ops.metrics}>
@@ -116,7 +84,9 @@ function Sessions({data, days}:{data:AzureInventory; days:7 | 30}) {
         {key:'date',label:'Date (UTC)',values:r=>[r.at.slice(0,10)]},
       ]}
       columns={[
-        {id:'name',label:'Job or policy',value:r=>r.name,render:r=><>{openRecord(r.name,'session',r.id)}<span className={styles.secondary}>{r.type}</span></>},
+        {id:'name',label:'Job or policy',value:r=>r.name,render:r=><>{openRecord(r.name,
+          sessionHref(r.id,r.policyId && policies.has(r.policyId) ? r.policyId : undefined,{days:String(days)}))}
+          <span className={styles.secondary}>{r.type}</span></>},
         {id:'kind',label:'Protection',value:r=>r.kind,render:r=><Protection kinds={[r.kind]}/>},
         {id:'status',label:'Result',value:r=>r.status,render:r=><Status status={r.status}/>},
         {id:'start',label:'Started (UTC)',kind:'date',value:r=>r.at,render:r=><time>{stamp(r.at)}</time>},
@@ -129,12 +99,23 @@ function Sessions({data, days}:{data:AzureInventory; days:7 | 30}) {
 
 export function InventoryConsole({view}:{view:View}) {
   const query = useSearchParams()
+  if (view==='sessions' && query.get('view')==='recovery') return <RecoverySessions/>
+  return <Inventory view={view}/>
+}
+
+function Inventory({view}:{view:View}) {
+  const query = useSearchParams()
   const days = view === 'sessions' && query.get('days') === '7' ? 7 : 30
   const { data, asOf, sourceName, loading, error, refresh } = useAzureInventory({days})
+  const legacy = legacyAzureDetail(view,query,data)
+  if (legacy) redirect(legacy)
   const selection = query.get(({jobs:'policy',objects:'object',sessions:'session'})[view])
   const List = {jobs:Jobs, objects:Objects, sessions:Sessions}[view]
   return <div className={ops.console}>
-    <AzureHeader view={view} asOf={asOf} sourceName={sourceName} refreshing={loading} onRefresh={refresh}/>
+    <AzureHeader view={view} asOf={asOf} sourceName={sourceName} refreshing={loading} onRefresh={refresh}
+      actions={view==='sessions' && <Button size="sm" variant="outline" asChild>
+        <Link href="/vbazure/sessions?view=recovery"><History/>Recovery sessions</Link>
+      </Button>}/>
     {error && <Notice error>{error} <Link href="/settings/data-sources" className="underline">Data Sources</Link></Notice>}
     {!data && loading && <DataLoading status="Reading Azure policies and protected resources…"/>}
     {data && <>

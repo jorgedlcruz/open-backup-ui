@@ -1,0 +1,57 @@
+/* Open Backup UI v1.6.0 */
+.back { margin-bottom:15px; width:fit-content }
+.stat { cursor:default }
+.stat:hover { border-color:var(--border) }
+.summary {
+  display:grid; grid-template-columns:1fr 1.3fr 1fr; background:var(--card);
+  margin-bottom:20px; padding:18px 0; font-size:var(--ops-small,12px); line-height:1.55;
+}
+.summary > div { padding:0 20px; min-width:0; overflow-wrap:anywhere }
+.summary > div + div { border-left:1px solid var(--border) }
+.summary h2 { font-size:var(--ops-small,12px); color:var(--muted-foreground); margin:0 0 8px; font-weight:500 }
+.kind,.views,.views button,.counts,.counts button,.restore,.lock { display:flex; align-items:center; gap:7px }
+.kind,.restore,.views button { cursor:pointer; font-size:var(--ops-small,12px); border-radius:var(--ops-control-radius,6px); font-weight:500 }
+.kind { border:1px solid var(--border); padding:5px 9px; font-variant-numeric:tabular-nums }
+.kind strong { font-weight:650 }
+.kind:hover,.views button:hover { background:color-mix(in srgb,var(--ops-accent) 9%,transparent) }
+.job + .job { margin-top:6px }
+.pair { display:contents }
+.types { display:flex; gap:5px 14px; align-items:center; flex-wrap:wrap }
+.types a { display:inline-flex; gap:5px; align-items:center; border-radius:5px; padding:3px 5px; background:color-mix(in srgb,var(--ops-chart-active) 6%,transparent) }
+.types a:hover { background:color-mix(in srgb,var(--ops-chart-active) 14%,transparent) }
+.types strong { font-size:11px; font-weight:600; font-variant-numeric:tabular-nums }
+.views { padding:3px; gap:2px; border-radius:8px; background:color-mix(in srgb,var(--muted-foreground) 9%,transparent) }
+.views button { padding:6px 10px; font-weight:500; color:var(--muted-foreground) }
+.views button[aria-pressed=true] { background:var(--popover); box-shadow:0 1px 4px #0002; color:var(--foreground) }
+.counts { padding:12px 20px; min-height:42px; color:var(--muted-foreground); justify-content:space-between; flex-wrap:wrap; font-size:var(--ops-small,12px) }
+.counts button { color:var(--ops-accent); font-weight:600; cursor:pointer }
+.points td:first-child { white-space:nowrap; min-width:155px }
+.points td:nth-child(4) { white-space:nowrap }
+.points td:nth-child(7) { min-width:145px; max-width:270px }
+.restore { color:var(--ops-accent); width:fit-content; white-space:nowrap }
+.restore:hover { text-decoration:underline }
+.lock { margin-top:3px; font-size:11px; color:var(--ops-success) }
+.calendar { padding:0 20px 20px; font-size:var(--ops-small,12px) }
+.calendar select { background:var(--popover); border:1px solid var(--border); border-radius:6px; padding:6px 8px; color:var(--foreground) }
+.days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin-top:10px; font-variant-numeric:tabular-nums }
+.days > span { color:var(--muted-foreground); text-align:center; padding:6px }
+.days button {
+  text-align:left; display:flex; align-items:flex-start; justify-content:space-between; min-height:64px;
+  gap:6px; flex-wrap:wrap; background:color-mix(in srgb,var(--ops-chart-active) 9%,transparent);
+  border:1px solid transparent; border-radius:6px; padding:9px; cursor:pointer;
+}
+.days button:not(:disabled):hover { border-color:var(--ops-accent) }
+.days button:disabled { background:transparent; border-color:var(--border); color:var(--muted-foreground); cursor:default }
+.days button span { display:grid; text-align:right; align-self:end }
+.days strong { font-size:17px; font-weight:600; color:var(--ops-active) }
+.days b { color:var(--ops-danger) }
+@media(max-width:940px) {
+  .summary { grid-template-columns:1fr; gap:16px }
+  .summary > div + div { border-left:none }
+}
+@media(max-width:620px) {
+  .days { gap:2px }
+  .days button { padding:3px; display:grid; font-size:10px; overflow-wrap:anywhere; min-height:48px }
+  .days strong { font-size:13px }
+  .calendar { padding:0 10px 10px }
+}

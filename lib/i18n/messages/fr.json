@@ -6402,5 +6402,14 @@
   "Bottlenecks": "Goulots d’étranglement",
   "Find missed service levels and inspect policy compliance.": "Repérez les objectifs manqués et vérifiez la conformité des stratégies.",
   "Track daily predictions by region and policy.": "Suivez les prévisions quotidiennes par région et stratégie.",
-  "Review worker capacity and processing delays.": "Vérifiez la capacité des workers et les délais de traitement."
+  "Review worker capacity and processing delays.": "Vérifiez la capacité des workers et les délais de traitement.",
+  "Select a day or open an individual run.": "Sélectionnez un jour ou ouvrez une exécution précise.",
+  "Session filters": "Filtres de session",
+  "Schedule and retention": "Planification et rétention",
+  "Schedule times follow the policy configuration.": "Les horaires suivent la configuration de la stratégie.",
+  "Target repositories": "Dépôts cibles",
+  "Current service level": "Niveau de service actuel",
+  "Policy configuration": "Configuration de la stratégie",
+  "Search log messages or resources": "Rechercher des messages de journal ou des ressources",
+  "Search workloads or regions": "Rechercher des charges de travail ou des régions"
 }

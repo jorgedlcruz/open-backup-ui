@@ -2,6 +2,7 @@
 
 ## 1.6.0 (unreleased)
 
+- Added full Azure policy investigations with run history, workload results and logs. Protected Data now includes full retained history and a recovery wizard with placement, confirmation and session monitoring.
 - Added a standalone Veeam Backup for Microsoft Azure connection with its own overview, classic jobs and SLA policies, protected objects and session logs.
 - Added Object Atlas for 7 or 30 days of retained points and individual Azure object sessions, with protection, resource, region and policy filters.
 - Added Backup Cost Predictions with monthly and annual estimates by workload region, policy and object, plus four Azure sources in Kiosk Builder.

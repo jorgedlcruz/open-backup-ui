@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { regionAnchor } from '@/lib/vbazure/cost-regions'
 import { costTotalsByCurrency } from '@/lib/vbazure/costs'
 import type { AzureInventory, AzureSession, AzureStatus } from '@/lib/vbazure/model'
+import { sessionHref } from '@/lib/vbazure/links'
 import { AzureHeader } from './azure-header'
 import { bytes, duration, hrefFor, InventoryWarnings, labels, Metric, number, Protection, stamp, Status } from './presentation'
 import { useAzureCosts } from './use-costs'
@@ -136,6 +137,7 @@ function LatestSessions({ inventory, days, date, reset }: {
   const { formatDate } = useI18n()
   const first = inspectionDates(inventory.asOf, days)[0]
   const recent = inventory.sessions.filter(session => date ? session.at.startsWith(date) : session.at >= first).slice(0, 4)
+  const runHref = (row:AzureSession) => sessionHref(row.id, inventory.policies.find(p=>p.id===row.policyId)?.id,{days:String(days)})
   const label = date && formatDate(date, { month: 'short', day: 'numeric', timeZone: 'UTC' })
   return <Panel title={label ? 'Sessions on ' + label : 'Latest sessions'}
     action={<div className={ui.tags}>
@@ -146,11 +148,11 @@ function LatestSessions({ inventory, days, date, reset }: {
       : <div className={ops.tableScroll}><table className={cn(ops.table, ui.grid, styles.compact)}>
         <thead><tr><th>Policy</th><th>Start (UTC)</th><th>Duration</th><th>Result</th></tr></thead>
         <tbody>{recent.map(row => <tr key={row.id}>
-          <td><Link href={hrefFor('sessions', { session: row.id })} className={ui.titleLink}>{row.name}</Link>
+          <td><Link href={runHref(row)} className={ui.titleLink}>{row.name}</Link>
             <div className={ui.secondary}><Protection kinds={[row.kind]} /></div></td>
           <td><time dateTime={row.at}>{stamp(row.at)}</time></td>
           <td>{duration(row.at, row.end)}</td>
-          <td><Link href={hrefFor('sessions', { session: row.id })} aria-label={'View ' + row.name + ' session'}><Status status={row.status} /></Link></td>
+          <td><Link href={runHref(row)} aria-label={'View ' + row.name + ' session'}><Status status={row.status} /></Link></td>
         </tr>)}</tbody>
       </table></div>}
   </Panel>
@@ -169,7 +171,7 @@ function AtlasPreview({ inventory }: { inventory: AzureInventory }) {
           <div className={styles.tiles}><span>Object</span>{dates.map(date => <span key={date}>
             {formatDate(date, { day: 'numeric', timeZone: 'UTC' })}</span>)}</div>
           {inventory.objects.slice(0, 4).map(item => <Link key={item.id} className={styles.tiles} title={item.name}
-            href={hrefFor('atlas', { object: item.id })}>
+            href={hrefFor('objects', { object: item.id })}>
             <strong>{item.name}</strong>
             {dates.map(date => {
               const events = item.points.filter(event => event.at.startsWith(date))

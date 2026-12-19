@@ -27,12 +27,13 @@ export const navigationLabels: Record<string,string> = {
   '/vro':'Recovery Plans', '/k10':'Overview',
   '/vbazure':'Overview', '/vbazure/atlas':'Object Atlas', '/vbazure/costs':'Backup Cost Predictions',
   '/vbazure/sla':'SLA Radar', '/vbazure/cost-explorer':'Cost Explorer', '/vbazure/workers':'Worker Insights',
-  '/vbazure/jobs':'Jobs & Policies', '/vbazure/objects':'Protected Objects', '/vbazure/sessions':'Sessions',
+  '/vbazure/jobs':'Jobs & Policies', '/vbazure/objects':'Protected Data', '/vbazure/sessions':'Sessions',
 }
 export type Breadcrumb = { label:string; href?:string; reference?:string }
 type Section = 'vbr'|'vbm'|'vbazure'|'analytics'|'administration'|'vro'|'k10'
 const defaults:Record<Section,string>={vbr:'Veeam Backup & Replication',vbm:'Veeam Backup for Microsoft 365',vbazure:'Veeam Backup for Microsoft Azure',analytics:'Veeam ONE',administration:'Administration',vro:'Veeam Recovery Orchestrator',k10:'Kasten K10'}
 const detailLabels:Record<string,string>={
+  '/vbazure/jobs':'Job Investigation','/vbazure/objects':'Restore Points',
   '/vbr/security-compliance':'Security check', '/vbr/inventory/active-directory':'Forest details',
   '/vbr/activity':'Session Investigation',
   '/vbr/recovery-center':'Recovery session',
@@ -59,6 +60,7 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
   if(!defaults[section])return []
   const trail:Breadcrumb[]=[{label:sectionNames[section] || defaults[section]}]
   const parent=(href:string)=>({label:navigationLabels[href],href})
+  if(path==='/vbazure/restore')return [...trail,parent('/vbazure/objects'),{label:'Start restore'}]
   const lens=lenses.find(item=>item.href===path)
   if(lens)return [...trail,parent('/vbr/lens'),{label:lens.title}]
   if(path==='/vbr/lens/deployment/bottlenecks')return [...trail,parent('/vbr/lens'),{label:'Deployment insights',href:'/vbr/lens/deployment'},{label:'Bottleneck sessions'}]

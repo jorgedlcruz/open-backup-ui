@@ -10,6 +10,7 @@ import { applicationRequest } from '@/lib/api/application-request'
 import type { AzureSessionDetail } from '@/lib/vbazure/collect-session'
 import type { AzureInventory, AzureObject, AzurePolicy, AzureSession } from '@/lib/vbazure/model'
 import { updateQuery } from './inventory-table'
+import { sessionHref } from '@/lib/vbazure/links'
 import { bytes, duration, hrefFor, number, Protection, stamp, Status } from './presentation'
 import styles from './azure.module.css'
 
@@ -49,7 +50,7 @@ function PolicyDetail({policy, data}:{policy:AzurePolicy; data:AzureInventory}) 
         <Link className={styles.headerLink} href={hrefFor('sessions',{policy:policy.id})}>All sessions <ArrowUpRight size={14}/></Link>
       </div>
       {!runs.length && <p className={styles.secondary}>No runs reported in the last 30 UTC days.</p>}
-      {runs.slice(0,limit).map(session=><Link key={session.id} className={styles.record} href={hrefFor('sessions',{session:session.id})}>
+      {runs.slice(0,limit).map(session=><Link key={session.id} className={styles.record} href={sessionHref(session.id,policy.id)}>
         <div><strong className={styles.titleLink}>{session.kind}</strong>
           <span className={styles.secondary}>{stamp(session.at)} UTC · {duration(session.at,session.end)}</span>
         </div>
@@ -98,7 +99,7 @@ function ObjectDetail({item, data, point}:{item:AzureObject; data:AzureInventory
           <strong>{stamp(row.at)} UTC</strong>
           <span className={styles.secondary}>{[row.kind,row.pointType,row.tier,row.message,job?.name].filter(Boolean).join(' · ')}</span>
           {row.immutableTill && <span className={styles.secondary}>Immutable through {stamp(row.immutableTill)} UTC</span>}
-          {row.sessionId && <Link className={styles.headerLink} href={hrefFor('sessions',{session:row.sessionId})}>View session <ArrowUpRight size={13}/></Link>}
+          {row.sessionId && <Link className={styles.headerLink} href={sessionHref(row.sessionId,job?.id,{object:item.id})}>View session <ArrowUpRight size={13}/></Link>}
         </div>
         <span>{bytes(row.sizeBytes)}</span>
       </div>
@@ -116,7 +117,7 @@ function SessionDetail({session, data}:{session:AzureSession; data:AzureInventor
   return <>
     <dl className={styles.info}>
       <dt>Result</dt><dd><Status status={session.status}/></dd>
-      <dt>Policy</dt><dd>{job ? <Link href={hrefFor('jobs',{policy:job.id})}>{job.name}</Link> : session.name}</dd>
+      <dt>Policy</dt><dd>{job ? <Link href={sessionHref(session.id,job.id)}>{job.name}</Link> : session.name}</dd>
       <dt>Started (UTC)</dt><dd>{stamp(session.at)}</dd>
       <dt>Duration</dt><dd>{duration(session.at, session.end)}</dd>
       <dt>Session ID</dt><dd>{session.id}</dd>

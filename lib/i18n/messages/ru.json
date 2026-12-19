@@ -6402,5 +6402,14 @@
   "Bottlenecks": "Узкие места",
   "Find missed service levels and inspect policy compliance.": "Найдите нарушения SLA и проверьте соблюдение политик.",
   "Track daily predictions by region and policy.": "Отслеживайте ежедневные прогнозы по регионам и политикам.",
-  "Review worker capacity and processing delays.": "Проверьте ресурсы рабочих узлов и задержки обработки."
+  "Review worker capacity and processing delays.": "Проверьте ресурсы рабочих узлов и задержки обработки.",
+  "Select a day or open an individual run.": "Выберите день или откройте отдельный запуск.",
+  "Session filters": "Фильтры сеансов",
+  "Schedule and retention": "Расписание и хранение",
+  "Schedule times follow the policy configuration.": "Время запуска определяется настройками политики.",
+  "Target repositories": "Целевые репозитории",
+  "Current service level": "Текущий уровень обслуживания",
+  "Policy configuration": "Настройки политики",
+  "Search log messages or resources": "Поиск сообщений журнала или ресурсов",
+  "Search workloads or regions": "Поиск рабочих нагрузок или регионов"
 }

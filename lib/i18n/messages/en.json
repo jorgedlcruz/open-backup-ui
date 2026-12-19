@@ -6402,5 +6402,14 @@
   "Bottlenecks": "Bottlenecks",
   "Find missed service levels and inspect policy compliance.": "Find missed service levels and inspect policy compliance.",
   "Track daily predictions by region and policy.": "Track daily predictions by region and policy.",
-  "Review worker capacity and processing delays.": "Review worker capacity and processing delays."
+  "Review worker capacity and processing delays.": "Review worker capacity and processing delays.",
+  "Select a day or open an individual run.": "Select a day or open an individual run.",
+  "Session filters": "Session filters",
+  "Schedule and retention": "Schedule and retention",
+  "Schedule times follow the policy configuration.": "Schedule times follow the policy configuration.",
+  "Target repositories": "Target repositories",
+  "Current service level": "Current service level",
+  "Policy configuration": "Policy configuration",
+  "Search log messages or resources": "Search log messages or resources",
+  "Search workloads or regions": "Search workloads or regions"
 }

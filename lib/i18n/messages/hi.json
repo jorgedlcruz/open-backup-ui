@@ -6402,5 +6402,14 @@
   "Bottlenecks": "बाधाएँ",
   "Find missed service levels and inspect policy compliance.": "छूटे हुए सेवा लक्ष्य खोजें और नीति अनुपालन जाँचें।",
   "Track daily predictions by region and policy.": "क्षेत्र और नीति के अनुसार दैनिक पूर्वानुमान देखें।",
-  "Review worker capacity and processing delays.": "वर्कर की क्षमता और प्रोसेसिंग में देरी की जाँच करें।"
+  "Review worker capacity and processing delays.": "वर्कर की क्षमता और प्रोसेसिंग में देरी की जाँच करें।",
+  "Select a day or open an individual run.": "कोई दिन चुनें या किसी एक रन का विवरण खोलें।",
+  "Session filters": "सत्र फ़िल्टर",
+  "Schedule and retention": "शेड्यूल और रिटेंशन",
+  "Schedule times follow the policy configuration.": "शेड्यूल का समय पॉलिसी की सेटिंग के अनुसार तय होता है।",
+  "Target repositories": "लक्ष्य रिपॉज़िटरी",
+  "Current service level": "वर्तमान सेवा स्तर",
+  "Policy configuration": "पॉलिसी कॉन्फ़िगरेशन",
+  "Search log messages or resources": "लॉग संदेश या संसाधन खोजें",
+  "Search workloads or regions": "वर्कलोड या क्षेत्र खोजें"
 }

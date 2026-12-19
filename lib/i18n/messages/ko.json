@@ -6402,5 +6402,14 @@
   "Bottlenecks": "병목 현상",
   "Find missed service levels and inspect policy compliance.": "달성하지 못한 서비스 수준과 정책 준수 상태를 확인합니다.",
   "Track daily predictions by region and policy.": "지역별 및 정책별 일일 예측을 추적합니다.",
-  "Review worker capacity and processing delays.": "작업자 용량과 처리 지연을 확인합니다."
+  "Review worker capacity and processing delays.": "작업자 용량과 처리 지연을 확인합니다.",
+  "Select a day or open an individual run.": "날짜를 선택하거나 개별 실행 내역을 여세요.",
+  "Session filters": "세션 필터",
+  "Schedule and retention": "일정 및 보존",
+  "Schedule times follow the policy configuration.": "실행 시간은 정책 설정을 따릅니다.",
+  "Target repositories": "대상 리포지토리",
+  "Current service level": "현재 서비스 수준",
+  "Policy configuration": "정책 구성",
+  "Search log messages or resources": "로그 메시지 또는 리소스 검색",
+  "Search workloads or regions": "워크로드 또는 지역 검색"
 }
