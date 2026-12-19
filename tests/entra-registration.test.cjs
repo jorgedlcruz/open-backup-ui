@@ -42,6 +42,7 @@ class ShareError extends Error {
 }
 const bodyReader = mocked('../lib/server/kiosk-http.ts', {
   'next/server':response,'./config-store':{},'./request-origin':origin,
+  '../data-sources/model':require('../lib/data-sources/model.ts'),
   '../labs/model':require('../lib/labs/model.ts'),'../labs/sharing':{},'./kiosk-shares':{ShareError},
 })
 function request(opts = {}) {

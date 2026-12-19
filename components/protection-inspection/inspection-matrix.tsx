@@ -22,6 +22,8 @@ const stateNames: Record<State, string> = {
 const shortTime: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', timeZone: 'UTC', hourCycle: 'h23' }
 const fullDate: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }
 const workloadIcons = new Map([
+  ['Virtual machine', Box], ['File share', Folder], ['Virtual network', Network],
+  ['Cosmos DB', Database], ['Azure SQL', Database], ['PostgreSQL', Database],
   ['VM', Box], ['Directory', Folder], ['Amazon EFS', Folder], ['Amazon VPC', Network], ['Amazon RDS', Database], ['Amazon DynamoDB', Database],
   ['Windows agent computer', Server], ['Linux agent computer', Server], ['Microsoft Entra ID tenant', Shield],
 ])
@@ -31,6 +33,7 @@ function stateName(state: State, mode: InspectionMode) {
 }
 
 function jobRunLink(event: InspectionEvent, mode: InspectionMode) {
+  if (event.jobHref) return event.jobHref
   if (mode !== 'tasks') return event.href
   if (event.jobId && event.jobSessionId) {
     return '/vbr/jobs/' + encodeURIComponent(event.jobId) + '?' + new URLSearchParams({ session: event.jobSessionId })
@@ -65,6 +68,7 @@ function countText(mode: InspectionMode, count: number, t: ReturnType<typeof use
 function EventRecord({ event, mode }: { event: InspectionEvent; mode: InspectionMode }) {
   const { t, formatDate } = useI18n()
   const jobHref = jobRunLink(event, mode)
+  const showSession = event.href && (mode === 'tasks' || !event.jobName || event.jobHref)
   return <article className={styles.event}>
     <header><time dateTime={event.at}><Clock3 aria-hidden />{formatDate(event.at, { ...shortTime, second: '2-digit' })} UTC</time>
       <span className={styles.stateMark} data-state={event.status}><StateMark state={event.status} />{t(stateNames[event.status])}</span></header>
@@ -73,15 +77,15 @@ function EventRecord({ event, mode }: { event: InspectionEvent; mode: Inspection
       {event.kind && <><dt>{t('Type')}</dt><dd>{inspectionTypeLabel(t, event.kind)}</dd></>}
       <dt>{t(sizeLabel(event))}</dt><dd>{event.sizeBytes == null ? t('Not reported') : formatBytes(event.sizeBytes)}</dd>
     </dl>
-    {((event.href && (mode === 'tasks' || !event.jobName)) || event.pointHref) && <div className={styles.eventLinks}>
-      {event.href && (mode === 'tasks' || !event.jobName) && <Link href={event.href}>{mode === 'tasks' ? t('Open workload session') : t('View session')}<ArrowUpRight size={13} aria-hidden /></Link>}
+    {(showSession || event.pointHref) && <div className={styles.eventLinks}>
+      {showSession && event.href && <Link href={event.href}>{mode === 'tasks' ? t('Open workload session') : t('View session')}<ArrowUpRight size={13} aria-hidden /></Link>}
       {event.pointHref && <Link href={event.pointHref}>{t('View restore point')}<ArrowUpRight size={13} aria-hidden /></Link>}
     </div>}
     <details className={styles.recordId}><summary><ChevronRight size={13} aria-hidden />{t('Record ID')}</summary><code>{event.id}</code></details>
   </article>
 }
 
-function Detail({ selected, mode }: { selected: Selection; mode: InspectionMode }) {
+function Detail({ selected, mode, platform }: { selected: Selection; mode: InspectionMode; platform?: InspectionPage['platform'] }) {
   const { t, formatDate } = useI18n()
   const [visibleCount, setVisibleCount] = useState(25)
   const [visibleUnassigned, setVisibleUnassigned] = useState(5)
@@ -95,7 +99,7 @@ function Detail({ selected, mode }: { selected: Selection; mode: InspectionMode 
   </SheetHeader><div className={styles.detailBody}>
     {!selected.complete && events.length > 0 && !unassigned && <p className={styles.partial}><TriangleAlert size={15} aria-hidden />{t('Some records may be missing.')}</p>}
     {!events.length && !unassigned && <div className={styles.emptyDay}><CalendarDays aria-hidden size={23} /><strong>{t(stateName(state, mode))}</strong>
-      {state === 'unknown' && <p>{t('VBR did not return complete evidence for this day.')}</p>}</div>}
+      {state === 'unknown' && <p>{platform === 'vbazure' ? t('The Azure appliance returned incomplete records for this day.') : t('VBR did not return complete evidence for this day.')}</p>}</div>}
     {unassigned && events.length > 0 && <h3 className={styles.evidenceHeading}>{t('Confirmed workload sessions')}</h3>}
     {events.slice(0, visibleCount).map(event => <EventRecord key={event.id} event={event} mode={mode} />)}
     {events.length > visibleCount && <Button variant="outline" size="sm" onClick={() => setVisibleCount(count => count + 25)}>{t('Show more')}</Button>}
@@ -188,7 +192,7 @@ const Grid = memo(function Grid({ page, summary, inspect, preview, dismiss, hint
   }), [page.rows, dates, unresolvedByCell])
   const legend = useMemo(() => {
     const present = new Set(rows.flatMap(({ cells }) => cells.map(cell => cell.state)))
-    const ordered: State[] = page.mode === 'points' ? ['retained', 'empty', 'unknown'] : ['success', 'warning', 'failed', 'running', 'other', 'empty', 'unknown']
+    const ordered: State[] = page.mode === 'points' ? ['retained', 'failed', 'empty', 'unknown'] : ['success', 'warning', 'failed', 'running', 'other', 'empty', 'unknown']
     return ordered.filter(state => present.has(state))
   }, [page.mode, rows])
   const today = new Date().toISOString().slice(0, 10)
@@ -304,7 +308,7 @@ export function InspectionMatrix({ page, summary }: { page: InspectionPage; summ
         e.preventDefault()
         sheet.current?.querySelector<HTMLElement>('[data-slot="sheet-title"]')?.focus({ preventScroll: true })
       }} onCloseAutoFocus={e => { e.preventDefault(); trigger.current?.focus({ preventScroll: true }); handlers.dismiss() }}>
-        {selected && <Detail key={selected.row.id + selected.date} selected={selected} mode={page.mode} />}
+        {selected && <Detail key={selected.row.id + selected.date} selected={selected} mode={page.mode} platform={page.platform} />}
       </SheetContent>
     </Sheet>
   </>

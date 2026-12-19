@@ -9,6 +9,7 @@ import { RotateCcw } from "lucide-react"
 const sectionLabels: Record<SectionKey, string> = {
     vbr: "Veeam Backup & Replication",
     vbm: "Veeam Backup for Microsoft 365",
+    vbazure: "Veeam Backup for Microsoft Azure",
     vro: "Veeam Recovery Orchestrator",
     analytics: "Veeam ONE",
     k10: "Kasten K10",
@@ -16,7 +17,7 @@ const sectionLabels: Record<SectionKey, string> = {
     documentation: "Documentation"
 }
 
-const sectionOrder: SectionKey[] = ["vbr", "vbm", "vro", "analytics", "k10", "administration", "documentation"]
+const sectionOrder: SectionKey[] = ["vbr", "vbm", "vbazure", "vro", "analytics", "k10", "administration", "documentation"]
 
 export function SectionNamesEditor() {
     const { sectionNames, setSectionName, resetSectionName, resetSectionNames, getDefaultName } = useSectionNames()

@@ -18,7 +18,7 @@ const IMPLICIT_PROPS = {
   'components/operations/filter-facet': { FilterFacet: ['title'], FilterGroup: ['title'], FilterSelect: ['label'] },
   'components/operations/filter-fields': { FilterCondition: ['label'] },
 }
-const PRODUCTS = new Set(['Open Backup UI', 'Veeam', 'Veeam Backup & Replication', 'Veeam Backup for Microsoft 365', 'Veeam ONE', 'Veeam Recovery Orchestrator', 'Recovery Orchestrator', 'VBR', 'VBM', 'VRO', 'Microsoft 365', 'Microsoft Azure', 'VMware', 'Hyper-V', 'Nutanix AHV', 'Kasten K10', 'Amazon S3', 'Azure', 'AWS', 'OpenAI', 'Anthropic', 'Ollama', 'Google Gemini'])
+const PRODUCTS = new Set(['Open Backup UI', 'Veeam', 'Veeam Backup & Replication', 'Veeam Backup for Microsoft 365', 'Veeam Backup for Microsoft Azure', 'Veeam ONE', 'Veeam Recovery Orchestrator', 'Recovery Orchestrator', 'VBR', 'VBM', 'VRO', 'Microsoft 365', 'Microsoft Azure', 'VMware', 'Hyper-V', 'Nutanix AHV', 'Kasten K10', 'Amazon S3', 'Azure', 'AWS', 'OpenAI', 'Anthropic', 'Ollama', 'Google Gemini'])
 
 function readable(value) {
   const text = value.replace(/\s+/g, ' ').trim()

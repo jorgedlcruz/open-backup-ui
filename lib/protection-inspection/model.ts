@@ -15,6 +15,8 @@ export type InspectionEvent = {
   status: InspectionStatus
   jobId?: string
   jobName?: string
+  /** A source-specific policy link, when different from its session link. */
+  jobHref?: string
   sessionId?: string
   /** Public job run for a workload task, which can run inside a different child session. */
   jobSessionId?: string
@@ -38,6 +40,7 @@ export type InspectionRow = {
   events: InspectionEvent[]
 }
 export type InspectionSnapshot = {
+  platform?: 'vbr' | 'vbazure'
   mode: InspectionMode
   days: InspectionDays
   asOf: string

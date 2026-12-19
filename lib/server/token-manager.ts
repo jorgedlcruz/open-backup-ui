@@ -35,6 +35,13 @@ const authConfigs = {
             'x-api-version': vbrLoginRevision
         }
     },
+    vbazure: {
+        authPath: '/api/oauth2/token',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Accept': 'application/json'
+        }
+    },
     vb365: {
         authPath: '/v7/Token',
         headers: {
@@ -121,7 +128,7 @@ export const tokenManager = {
     },
 
     /**
-     * Internal method to perform login against VBR or VB365 API
+     * Internal method to perform login against a managed API.
      */
     async authenticate(sourceId: string): Promise<string | null> {
         const source = configStore.getById(sourceId);
@@ -143,7 +150,7 @@ export const tokenManager = {
         const login = Symbol();
         logins.set(sourceId,login);
         try {
-            console.log(`[TokenManager] Logging into ${loginUrl} as ${source.username} (platform: ${platform})`);
+            if (platform === 'vbazure' && source.protocol !== 'https') return null;
 
             // Standard OAuth2 Password Grant
             const body = new URLSearchParams();

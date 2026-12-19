@@ -29,6 +29,10 @@ const sourceIcons = {
   m365Licenses: ContactRound,
   m365Protection: Users,
   m365Jobs: ListChecks,
+  azureLicenses: KeyRound,
+  azureObjects: Boxes,
+  azureProtection: ShieldCheck,
+  azurePolicies: ListChecks,
 } satisfies Record<SourceId, LucideIcon>
 
 // Lucide's Donut represents food. Use a segmented ring in the same 24px grid

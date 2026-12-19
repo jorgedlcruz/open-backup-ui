@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, Pie, PieChart, PolarAngleAxis, PolarGrid, Radar, RadarChart, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from 'recharts'
 import { AlertCircle, ArrowDownUp, Database, X } from 'lucide-react'
-import { categoryColor, isM365Source, metricOperation, palettes, type Dataset, type Field, type RecordRow, type Widget } from '@/lib/labs/model'
+import { categoryColor, isAzureSource, isM365Source, metricOperation, palettes, type Dataset, type Field, type RecordRow, type Widget } from '@/lib/labs/model'
 import { prepareWidget, type GridNode, type Presentation } from '@/lib/labs/presentation'
 import { defaultColumns } from '@/lib/labs/catalog'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -41,8 +41,8 @@ export function WidgetView({ widget, data, prepared, readOnly = false, refreshin
   const model = presentation.chart, displayed = presentation.rows
   const colors = palettes[widget.palette]
   const field = (key: string) => presentation.fields.find(f => f.key === key)
-  // Microsoft 365 aggregate rows use fixed display categories, including in published charts.
-  const hasFixedCategories = isM365Source(widget.source)
+  // Aggregate appliance rows use fixed display categories, including in published charts.
+  const hasFixedCategories = isM365Source(widget.source) || isAzureSource(widget.source)
   const aggregateLabel = (name: string) => hasFixedCategories ? t(name) : name
   const value = (v: unknown, key: string) => typeof v === 'string' && (key === 'name' || key === 'status') ? aggregateLabel(v) : formatValue(v, field(key), locale)
   const measure = (key: string) => widget.metricNames[key]?.trim() || t(key === 'count' ? 'Record count' : field(key)?.label ?? key)

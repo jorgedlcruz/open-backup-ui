@@ -9,6 +9,16 @@ See what is protected, investigate failures, plan storage and recover data from 
 > [!IMPORTANT]
 > This is an independent, community-maintained project, not an official or vendor-supported product. It is provided as-is, without support obligations or SLAs. Test in a lab and review access controls before connecting production systems. Vendor names are used for identification only.
 
+## New in the v1.6.0 preview
+
+**Veeam Backup for Microsoft Azure** runs as an independent data source. Choose the Azure appliance on **Connect**, enter its HTTPS address and sign in with an appliance account. You can use it without configuring VBR.
+
+- **Object Atlas** shows retained restore points and individual object sessions over 7 or 30 days. Filter by resource type, protection, policy or region. Open a day to inspect its evidence.
+- **Backup Cost Predictions** maps the appliance's monthly estimates to workload regions. Select a region or policy to see which objects and protection types drive the cost.
+- **Jobs & Policies**, **Protected Objects** and **Sessions** connect classic and SLA-based schedules to their resources, results and logs. Add Azure licensing and protection metrics in **Kiosk Builder**.
+
+[Read about the Azure views and how estimates are calculated](docs/releases/v1.6.0.md)
+
 ## Highlights from v1.5.0
 
 ### Workload Atlas and Job Atlas

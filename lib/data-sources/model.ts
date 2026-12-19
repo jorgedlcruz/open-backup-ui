@@ -1,14 +1,25 @@
 // Open Backup UI v1.6.0
 import { z } from 'zod'
 
-export const platformSchema = z.enum(['vbr', 'vb365', 'vro', 'one', 'kasten'])
+export const platformSchema = z.enum(['vbr', 'vb365', 'vbazure', 'vro', 'one', 'kasten'])
 export type Platform = z.infer<typeof platformSchema>
 export const sessionKeys: Record<Platform, { id: string; token: string }> = {
   vbr: { id: 'veeam_source_id', token: 'veeam_vbr_token' },
   vb365: { id: 'veeam_vb365_source_id', token: 'veeam_vb365_token' },
+  vbazure: { id: 'veeam_vbazure_source_id', token: 'veeam_vbazure_token' },
   vro: { id: 'veeam_vro_source_id', token: 'veeam_vro_token' },
   one: { id: 'veeam_one_source_id', token: 'veeam_one_token' },
   kasten: { id: 'veeam_kasten_source_id', token: 'kasten_token' },
+}
+
+export const azureDisconnected = 'veeam_vbazure_disconnected'
+/** A fresh operator browser can use the default appliance. An explicit disconnect takes precedence. */
+export function azureSelection(
+  jar: { get(name: string): { value: string } | undefined },
+  saved: readonly { platform: string; id: string; hasCredentials?: boolean }[],
+) {
+  if (jar.get(azureDisconnected)?.value) return null
+  return jar.get(sessionKeys.vbazure.id)?.value || saved.find(source => source.platform === 'vbazure' && source.hasCredentials)?.id || 'env-vbazure'
 }
 
 /** Navigation availability only. Each API validates the selected connection before serving data. */
@@ -25,6 +36,7 @@ export function workspaceConnections(
   return {
     vbr: configured('vbr', env.VEEAM_API_URL || env.VBR_API_URL),
     vb365: configured('vb365', env.VBM_API_URL),
+    vbazure: !cookies.get(azureDisconnected)?.value && configured('vbazure', env.VBAZURE_API_URL),
     vro: configured('vro', env.VRO_API_URL),
     one: configured('one', env.VEEAM_ONE_API_URL),
   }
@@ -33,6 +45,7 @@ export function workspaceConnections(
 export const platforms: Record<Platform, { name: string; port: number; api: string | null; home: string }> = {
   vbr: { name: 'Veeam Backup & Replication', port: 9419, api: '1.3-rev0–1.3-rev3', home: '/vbr/lens' },
   vb365: { name: 'Microsoft 365', port: 4443, api: 'v8', home: '/vbm/dashboard' },
+  vbazure: { name: 'Veeam Backup for Microsoft Azure', port: 443, api: 'v10', home: '/vbazure' },
   vro: { name: 'Recovery Orchestrator', port: 9081, api: 'v7.21', home: '/vro' },
   one: { name: 'Veeam ONE', port: 1239, api: 'v2.3', home: '/analytics/alarms' },
   kasten: { name: 'Kasten K10', port: 443, api: null, home: '/k10' },
@@ -43,6 +56,19 @@ export function endpoint(value: string) {
   const url = new URL(value.trim())
   if (!['https:', 'http:'].includes(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '')) throw Error('Use an HTTP or HTTPS server URL with a port and no path, credentials or query string.')
   return { url: url.origin, host: url.hostname, port: Number(url.port || (url.protocol === 'https:' ? 443 : 80)), protocol: url.protocol.slice(0, -1) }
+}
+
+/** Accept the appliance's overview URL as well as its hostname and REST port. */
+export function azureEndpoint(value: string, port: string) {
+  const address = value.trim()
+  const url = new URL(/^https?:\/\//i.test(address) ? address : 'https://' + address)
+  const number = Number(port)
+  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search ||
+    !Number.isInteger(number) || number < 1 || number > 65535) {
+    throw Error('Enter a hostname or IP address and a port between 1 and 65535.')
+  }
+  if (!url.port || number !== 443) url.port = String(number)
+  return url.origin
 }
 const endpointSchema=z.string().min(1).max(2048).transform((value,ctx)=>{try{return endpoint(value)}catch{ctx.addIssue({code:'custom',message:'Enter a server URL without credentials, path or query parameters.'});return z.NEVER}})
 export const sourceInput = z.object({ type: platformSchema, name: z.string().trim().max(200), url: endpointSchema }).strict()

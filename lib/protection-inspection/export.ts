@@ -3,8 +3,9 @@ import { inspectionCell, inspectionDayComplete, type InspectionEvent, type Inspe
 
 type Report = ReturnType<typeof inspectionReport>
 export function inspectionReport(page: InspectionPage, filters: InspectionFilters, rows: InspectionRow[], appOrigin?: string) {
-  const link = (href?: string) => appOrigin && href?.startsWith('/vbr/') ? new URL(href, appOrigin).href : href
+  const link = (href?: string) => appOrigin && href && /^\/(?:vbr|vbazure)\//.test(href) ? new URL(href, appOrigin).href : href
   return {
+    platform: page.platform,
     mode: page.mode, asOf: page.asOf, evidenceFrom: page.evidenceFrom, timezone: 'UTC', days: page.days, dates: page.dates,
     filters, inventoryComplete: page.inventoryComplete, warnings: page.warnings, total: rows.length,
     unconfirmedTasks: page.unassignedTasks?.map(({candidateIds, event}) => ({
@@ -15,7 +16,7 @@ export function inspectionReport(page: InspectionPage, filters: InspectionFilter
       for (const event of events) {
         const day = event.at.slice(0, 10)
         const records = byDay.get(day)
-        const evidence = { ...event, href: link(event.href), pointHref: link(event.pointHref) }
+        const evidence = { ...event, href: link(event.href), pointHref: link(event.pointHref), jobHref: link(event.jobHref) }
         if (records) records.push(evidence)
         else byDay.set(day, [evidence])
       }
@@ -35,16 +36,19 @@ function csvCell(value: string | number | undefined) {
 }
 
 export function inspectionCsv(report: Report) {
+  const azure = report.platform === 'vbazure'
   const lines = [['Mode', 'Observed at (UTC)', 'Inventory complete', 'Row ID', 'Name', 'Object or job type', 'Object or job link',
     'Oldest source observation (UTC)', 'Row evidence complete', 'Date (UTC)', 'Day status', 'Observed records', 'Record ID', 'Time (UTC)', 'Record type', 'Result',
-    'Job ID', 'Job name', 'Session ID', 'Task ID', 'Size (bytes)', 'Size measurement', 'Session link', 'Restore point link', 'Day evidence complete', 'Candidate workload IDs', 'Job session ID'].map(csvCell).join(',')]
+    'Job ID', 'Job name', 'Session ID', 'Task ID', 'Size (bytes)', 'Size measurement', 'Session link', 'Restore point link', 'Day evidence complete', 'Candidate workload IDs', 'Job session ID',
+    ...(azure ? ['Region', 'Policy link'] : [])].map(csvCell).join(',')]
   for (const row of report.rows) {
     for (const cell of row.cells) {
       const prefix = [report.mode, report.asOf, String(report.inventoryComplete), row.id, row.name, row.type, row.href,
         report.evidenceFrom, String(row.complete), cell.date, cell.state, cell.state === 'unknown' ? undefined : cell.count]
       for (const event of cell.events.length ? cell.events : [undefined]) {
         lines.push([...prefix, event?.id, event?.at, event?.kind, event?.status, event?.jobId, event?.jobName, event?.sessionId,
-          event?.taskId, event?.sizeBytes, event?.sizeKind, event?.href, event?.pointHref, String(cell.complete), '', event?.jobSessionId].map(csvCell).join(','))
+          event?.taskId, event?.sizeBytes, event?.sizeKind, event?.href, event?.pointHref, String(cell.complete), '', event?.jobSessionId,
+          ...(azure ? [row.objectRef, event?.jobHref] : [])].map(csvCell).join(','))
       }
     }
   }
@@ -99,7 +103,8 @@ export async function downloadInspection(firstPage: InspectionPage, filters: Ins
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  const filename = report.mode === 'jobs' ? 'job-atlas' : `workload-atlas-${report.mode}`
+  const filename = report.platform === 'vbazure' ? `azure-object-atlas-${report.mode}`
+    : report.mode === 'jobs' ? 'job-atlas' : `workload-atlas-${report.mode}`
   link.download = `${filename}-${report.dates[0]}-to-${report.dates.at(-1)}.${format}`
   document.body.append(link)
   try { link.click() } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000) }

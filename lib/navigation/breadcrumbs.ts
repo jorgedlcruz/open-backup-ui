@@ -25,10 +25,12 @@ export const navigationLabels: Record<string,string> = {
   '/settings/ai-settings':'AI Integrations', '/settings/mcp':'MCP', '/settings/telemetry':'Telemetry',
   '/settings/identity/users':'Users', '/settings/identity/roles':'Roles', '/settings/identity/applications':'Applications',
   '/vro':'Recovery Plans', '/k10':'Overview',
+  '/vbazure':'Overview', '/vbazure/atlas':'Object Atlas', '/vbazure/costs':'Backup Cost Predictions',
+  '/vbazure/jobs':'Jobs & Policies', '/vbazure/objects':'Protected Objects', '/vbazure/sessions':'Sessions',
 }
 export type Breadcrumb = { label:string; href?:string; reference?:string }
-type Section = 'vbr'|'vbm'|'analytics'|'administration'|'vro'|'k10'
-const defaults:Record<Section,string>={vbr:'Veeam Backup & Replication',vbm:'Veeam Backup for Microsoft 365',analytics:'Veeam ONE',administration:'Administration',vro:'Veeam Recovery Orchestrator',k10:'Kasten K10'}
+type Section = 'vbr'|'vbm'|'vbazure'|'analytics'|'administration'|'vro'|'k10'
+const defaults:Record<Section,string>={vbr:'Veeam Backup & Replication',vbm:'Veeam Backup for Microsoft 365',vbazure:'Veeam Backup for Microsoft Azure',analytics:'Veeam ONE',administration:'Administration',vro:'Veeam Recovery Orchestrator',k10:'Kasten K10'}
 const detailLabels:Record<string,string>={
   '/vbr/security-compliance':'Security check', '/vbr/inventory/active-directory':'Forest details',
   '/vbr/activity':'Session Investigation',

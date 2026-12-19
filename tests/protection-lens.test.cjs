@@ -84,9 +84,9 @@ test('malformed and foreign-origin preference changes do not set cookies',async(
  for(const headers of [{origin:'https://foreign.test'},{'sec-fetch-site':'cross-site'}]){const h=preferenceHarness();assert.equal((await h.exports.PUT(h.request({defaultView:'capacity'},headers))).status,403);assert.equal(h.saved.length,0)}
 })
 test('missing or invalid saved preferences read as Overview',async()=>{for(const value of [undefined,'invalid']){const h=preferenceHarness(value);assert.equal((await h.exports.GET()).body.defaultView,'overview')}})
-async function redirectFrom(file,values={},env={},args){
+async function redirectFrom(file,values={},env={},args,saved=[]){
  const exports={};let target
- const deps={'next/headers':{cookies:async()=>({get:name=>values[name]?{value:values[name]}:undefined})},'next/navigation':{redirect:url=>{target=url;throw Error('redirect')}},'@/lib/lens/navigation':navigation,'@/lib/data-sources/model':require('../lib/data-sources/model.ts')}
+ const deps={'next/headers':{cookies:async()=>({get:name=>values[name]?{value:values[name]}:undefined})},'next/navigation':{redirect:url=>{target=url;throw Error('redirect')}},'@/lib/lens/navigation':navigation,'@/lib/data-sources/model':require('../lib/data-sources/model.ts'),'@/lib/server/config-store':{configStore:{getAll:()=>saved}}}
  vm.runInNewContext(compile(file),{exports,require:name=>deps[name],process:{env}})
  await exports.default(args).catch(e=>{if(e.message!=='redirect')throw e});return target
 }
@@ -94,6 +94,14 @@ test('sign-in landing enters Lens for VBR and preserves other platform fallbacks
  assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{veeam_source_id:'source'}),'/vbr/lens')
  assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{veeam_vb365_token:'token'}),'/vbm/dashboard')
  assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{veeam_vb365_source_id:'managed-m365'}),'/vbm/dashboard')
+ assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{veeam_vbazure_source_id:'appliance'}),'/vbazure')
+ assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{}, {VBAZURE_API_URL:'https://appliance.example'}),'/vbazure')
+ assert.equal(await redirectFrom('app/page.tsx',{veeam_vbazure_source_id:'appliance'}),'/dashboard')
+ const saved = [{ platform:'vbazure', hasCredentials:true }]
+ assert.equal(await redirectFrom('app/page.tsx',{}, {}, undefined, saved),'/dashboard')
+ assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{}, {}, undefined, saved),'/vbazure')
+ assert.equal(await redirectFrom('app/page.tsx',{veeam_vbazure_disconnected:'1'}, {}, undefined, saved),'/connect')
+ assert.equal(await redirectFrom('app/page.tsx',{}, {}, undefined, [{ platform:'vbazure', hasCredentials:false }]),'/connect')
  assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{}, {VBR_API_URL:'https://backup.example'}),'/vbr/lens')
  assert.equal(await redirectFrom('app/page.tsx',{veeam_vb365_source_id:'managed-m365'}),'/dashboard')
  assert.equal(await redirectFrom('app/(app)/dashboard/page.tsx',{}),'/connect')

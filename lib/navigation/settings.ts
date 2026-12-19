@@ -8,7 +8,7 @@ export function settingsReturnPath(value: string | null) {
   try {
     const origin = 'https://workspace.invalid'
     const url = new URL(value, origin)
-    if (url.origin === origin && /^\/(overview|dashboard|vbr|vbm|vro|analytics|labs|k10)(?:\/|$)/.test(url.pathname)) {
+    if (url.origin === origin && /^\/(overview|dashboard|vbr|vbm|vbazure|vro|analytics|labs|k10)(?:\/|$)/.test(url.pathname)) {
       return url.pathname + url.search + url.hash
     }
   } catch { /* Invalid or obsolete session data. */ }

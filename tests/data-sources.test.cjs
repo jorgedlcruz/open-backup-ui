@@ -9,8 +9,9 @@ const now=Date.parse('2026-10-23T20:00:00Z'),reply=(status,data)=>({status,ok:st
 test('workspace navigation recognizes saved, selected and legacy connections independently for each product',()=>{
   const jar=values=>({get:name=>values[name] ? {value:values[name]} : undefined})
   assert.deepEqual(m.workspaceConnections(jar({veeam_vbr_token:'first chunk','veeam_vbr_token.1':'last chunk',veeam_vb365_source_id:'tenant'}),{}),
-    {vbr:true,vb365:true,vro:false,one:false})
-  assert.deepEqual(m.workspaceConnections(jar({}),{},[{platform:'vb365'}]),{vbr:false,vb365:true,vro:false,one:false})
+    {vbr:true,vb365:true,vbazure:false,vro:false,one:false})
+  assert.deepEqual(m.workspaceConnections(jar({}),{},[{platform:'vb365'}]),{vbr:false,vb365:true,vbazure:false,vro:false,one:false})
+  assert.deepEqual(m.workspaceConnections(jar({veeam_vbazure_source_id:'az'}),{}),{vbr:false,vb365:false,vbazure:true,vro:false,one:false})
   assert.equal(m.workspaceConnections(jar({veeam_vbr_token_url:'https://backup.example'}),{}).vbr,false)
   assert.equal(m.workspaceConnections(jar({}),{VBR_API_URL:'https://backup.example'}).vbr,true)
 })
@@ -113,6 +114,84 @@ function harness(options={}) {
   const request=(body={},query='')=>({headers:new Headers({origin:options.origin || 'http://localhost:3000'}),nextUrl:new URL(`http://localhost:3000/api/administration/data-sources${query}`),signal:new AbortController().signal,json:async()=>body})
   return {exports,request,records,cookies,saved,deleted,forgot,remembered,calls,jar}
 }
+test('Azure reporting stays on the selected appliance and retries one expired token',async()=>{
+  const azure = { id: 'appliance', platform: 'vbazure', protocol: 'https', host: 'appliance.test', port: 443, username: 'operator', password: 'fixture-secret', hasCredentials: true }
+  const records = new Map([[azure.id, azure], ['vbr', { ...azure, id: 'vbr', platform: 'vbr' }]])
+  const calls = [], exports = {}
+  let browserSelections = 0, token = 'expired', refreshes = 0, fresh = false
+  const dependencies = {
+    'next/headers': { cookies: async () => { browserSelections++; return { get: key => !fresh && key === m.sessionKeys.vbazure.id ? { value: azure.id } : undefined } } },
+    '../data-sources/model': m,
+    './config-store': { configStore: { getById: id => records.get(id), getAll: () => [...records.values()] }, vbrOrigin: source => new URL(source.protocol + '://' + source.host + ':' + source.port).origin },
+    './read-cache-scope': require('../lib/server/read-cache-scope.ts'),
+    './token-manager': { tokenManager: {
+      getToken: async id => { assert.equal(id, azure.id); return token }, peek: () => ({ accessToken: token }),
+      refreshToken: async () => { refreshes++; token = 'renewed'; return token },
+    } },
+  }
+  const context = { exports, URL, AbortSignal, require: key => dependencies[key],
+    fetch: async (url, init) => {
+      calls.push({ url: String(url), ...init })
+      return reply(init.headers.Authorization === 'Bearer expired' ? 401 : 200, {})
+    },
+  }
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(require.resolve('../lib/server/vbazure.ts'), 'utf8'),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, context)
+  const pinned = await exports.azureClient(azure.id)
+  assert.equal(browserSelections, 0)
+  const client = await exports.azureClient()
+  assert.equal(client.scope, pinned.scope)
+  assert.equal(browserSelections, 1)
+  fresh = true
+  assert.equal((await exports.azureClient()).id, azure.id)
+  await assert.rejects(exports.azureClient('vbr'), { status: 401 })
+  assert.equal((await client.request('/api/v10/jobSessions?Limit=50')).status, 200)
+  assert.equal(refreshes, 1); assert.equal(calls.length, 2)
+  assert.ok(calls.every(call => call.url === 'https://appliance.test/api/v10/jobSessions?Limit=50' && call.redirect === 'error'))
+  await client.request('/policy/slaBased/virtualMachines/estimateCost?Limit=500', { method: 'POST', body: { policy: 'example' } })
+  assert.equal(calls[2].headers.Authorization, 'Bearer renewed'); assert.equal(calls[2].body, '{"policy":"example"}')
+  for (const path of ['https://other.test/overview', '/policies/sql/startEnabled', '/policy/slaBased/virtualMachines/example/start', '/api/v10/../oauth2/token']) {
+    await assert.rejects(client.request(path), { status: 400 })
+  }
+  await assert.rejects(client.request('/policies/virtualMachines', { method: 'POST' }), { status: 400 })
+  records.set(azure.id, { ...azure, host: 'replacement.test' })
+  await assert.rejects(pinned.request('/license'), { status: 409 })
+  assert.equal(calls.length, 3)
+})
+test('Azure appliance accepts the web console URL, uses its v10 product probe and keeps OAuth server-side',async()=>{
+  assert.equal(m.azureEndpoint('https://AZURE.test/#/home/overview','443'),'https://azure.test')
+  assert.equal(m.azureEndpoint('azure.test:8443','443'),'https://azure.test:8443')
+  assert.throws(()=>m.azureEndpoint('http://azure.test','443'))
+  assert.throws(()=>m.azureEndpoint('https://operator:secret@azure.test','443'))
+  const h=harness({sources:[],cookies:{},fetch:async url=>url.pathname==='/api/oauth2/token'
+    ? reply(200,{access_token:'fixture-token',expires_in:600}) : reply(200,{serverVersion:'10.1'})})
+  const input={url:'https://azure.test',name:'Azure appliance',username:'operator',password:'fixture-secret'}
+  const result=await h.exports.connectAzure(h.request(input))
+  assert.equal(result.status,200)
+  assert.equal(h.calls[0].url,'https://azure.test/api/oauth2/token')
+  assert.equal(h.calls[0].body.get('grant_type'),'password')
+  assert.equal(h.calls[0].headers['x-api-version'],undefined)
+  assert.equal(h.saved[0].platform,'vbazure')
+  assert.equal(h.cookies.get('veeam_vbazure_source_id'),result.body.sourceId)
+  assert.equal(h.cookies.has('veeam_source_id'),false)
+  assert.doesNotMatch(JSON.stringify([...h.cookies,result.body]),/fixture-secret|fixture-token/)
+  const check=await h.exports.readSources(h.request({},'?check=1'))
+  assert.equal(check.body.sources[0].health.authentication,'verified')
+  assert.equal(check.body.sources[0].health.productVersion,'10.1')
+  assert.equal(h.calls[1].url,'https://azure.test/api/v10/system/about')
+  assert.equal((await h.exports.connectAzure(h.request(input))).status,409)
+  assert.equal(h.calls.length,2)
+  h.cookies.clear()
+  assert.equal(h.exports.catalog(h.jar)[0].selected,true)
+  await h.exports.mutateSource(h.request({}), 'disconnect', result.body.sourceId)
+  assert.equal(h.exports.catalog(h.jar)[0].selected,false)
+  assert.equal(m.azureSelection(h.jar,h.saved),null)
+  await h.exports.mutateSource(h.request({}), 'connect', result.body.sourceId)
+  assert.equal(h.exports.catalog(h.jar)[0].selected,true)
+  const bad=harness({sources:[],cookies:{},fetch:async()=>reply(401,{})})
+  assert.equal((await bad.exports.connectAzure(bad.request(input))).status,401)
+  assert.equal(bad.saved.length,0)
+})
 test('catalog binds selection to the exact source rather than every source of a platform',()=>{const h=harness(),rows=h.exports.catalog(h.jar);assert.equal(rows[0].selected,true);assert.equal(rows[1].selected,false);assert.equal(rows[0].name,'Primary');assert.doesNotMatch(JSON.stringify(rows),/stored-secret|other-secret/)})
 test('environment credentials are independent and duplicate endpoints appear only once',()=>{const h=harness({sources:[{id:'source-a',platform:'vbr',host:'host.test',port:9419,protocol:'https',username:'a',password:'secret'},{id:'env-vbr',platform:'vbr',host:'host.test',port:9419,protocol:'https',username:'a',password:'secret'},{id:'env-vb365',platform:'vb365',host:'m365.test',port:4443,protocol:'https',username:'b'}]});const rows=h.exports.catalog(h.jar);assert.equal(rows.length,2);assert.equal(rows.find(row=>row.type==='vb365').hasCredentials,false)})
 test('legacy cookie selection requires the same endpoint and alias normalization',()=>{const h=harness({sources:[{id:'one-a',platform:'veeam-one',host:'one.test',port:1239,protocol:'https',username:'a'}],cookies:{veeam_one_token:'secret',veeam_one_token_url:'https://one.test:1239'}});assert.equal(h.exports.catalog(h.jar)[0].selected,true);assert.equal(h.exports.catalog(h.jar)[0].type,'one')})

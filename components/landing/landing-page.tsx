@@ -9,6 +9,8 @@ import { FeatureCarousel } from "@/components/landing/feature-carousel"
 import {
     Server,
     Cloud,
+    CloudCog,
+    Settings2,
     RefreshCw,
     BarChart2,
     Database,
@@ -37,12 +39,14 @@ import { cn } from "@/lib/utils"
 import { isTelemetryDisabled, enableTelemetry, disableTelemetry, STORAGE_KEY, TELEMETRY_PREFERENCE_EVENT } from "@/lib/telemetry"
 import { toast } from "sonner"
 import { sourceMessage } from '@/lib/data-sources/presentation'
+import { azureEndpoint } from '@/lib/data-sources/model'
 import { notifyJobSourceChanged } from '@/lib/job-builder/source-change'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
 
 const platformIcons: Record<PlatformType, React.ReactNode> = {
     vbr: <Server className="h-6 w-6" />,
     vb365: <Cloud className="h-6 w-6" />,
+    vbazure: <CloudCog className="h-6 w-6" />,
     vro: <RefreshCw className="h-6 w-6" />,
     "veeam-one": <BarChart2 className="h-6 w-6" />,
     one: <BarChart2 className="h-6 w-6" />,
@@ -61,6 +65,7 @@ interface AuthState {
 const defaultPorts: Record<PlatformType, string> = {
     vbr: "9419",
     vb365: "4443",
+    vbazure: "443",
     vro: "9081",
     "veeam-one": "1239",
     one: "1239",
@@ -69,7 +74,7 @@ const defaultPorts: Record<PlatformType, string> = {
 
 const addPlatforms = (Object.keys(platformInfo) as PlatformType[]).filter(type => type !== 'one')
 
-export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
+export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:boolean; connectAzure?:boolean}) {
     const { t } = useI18n()
     const { dataSources, addDataSource, removeDataSource, updateDataSource, reloadSources, isLoading, loadError } = useDataSources()
     const [connectionErrors, setConnectionErrors] = useState<Record<string, { message: string; needsCredentials: boolean } | undefined>>({})
@@ -92,14 +97,14 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
     }, [])
 
     // UI State
-    const [viewMode, setViewMode] = useState<"list" | "add">("list")
+    const [viewMode, setViewMode] = useState<"list" | "add">(connectAzure ? "add" : "list")
     const [authDialogOpen, setAuthDialogOpen] = useState(false)
     const [editDialogOpen, setEditDialogOpen] = useState(false)
 
     // Add Form State
-    const [newSourceType, setNewSourceType] = useState<PlatformType>("vbr")
+    const [newSourceType, setNewSourceType] = useState<PlatformType>(connectAzure ? "vbazure" : "vbr")
     const [newSourceHostname, setNewSourceHostname] = useState("")
-    const [newSourcePort, setNewSourcePort] = useState(defaultPorts.vbr)
+    const [newSourcePort, setNewSourcePort] = useState(defaultPorts[newSourceType])
     const [newSourceName, setNewSourceName] = useState("")
 
     // Edit Form State
@@ -123,12 +128,14 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
     const applicationCredentials = canChooseMethod && authMethod === 'application'
 
     const configuredPlatforms = new Set<PlatformType>(dataSources.map(source => source.type === 'one' ? 'veeam-one' : source.type))
-    const firstAvailable = addPlatforms.find(type => !configuredPlatforms.has(type))
-    const canAddSource = !isLoading && !loadError && !configuredPlatforms.has(newSourceType)
+    const canAddPlatform = (type: PlatformType) => type === 'vbazure' || !configuredPlatforms.has(type)
+    const firstAvailable = addPlatforms.find(canAddPlatform)
+    const canAddSource = !isLoading && !loadError && canAddPlatform(newSourceType)
 
     function openAddForm() {
         if (!firstAvailable || isLoading || loadError) return
         setNewSourceType(firstAvailable)
+        setNewSourcePort(defaultPorts[firstAvailable])
         setViewMode("add")
     }
 
@@ -145,13 +152,21 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
             .replace(/^https?:\/\//, '') // Remove protocol if user typed it
             .replace(/\/$/, '') // Remove trailing slash
 
-        const fullUrl = `https://${hostname}:${newSourcePort}`
-
-        addDataSource(newSourceType, fullUrl, newSourceName.trim() || undefined)
+        let fullUrl = `https://${hostname}:${newSourcePort}`
+        if (newSourceType === 'vbazure') {
+            try { fullUrl = azureEndpoint(newSourceHostname, newSourcePort) }
+            catch { toast.error(t('Enter a hostname or IP address and a port between 1 and 65535.')); return }
+            if (dataSources.some(row => row.type === 'vbazure' && row.url === fullUrl)) {
+                toast.error(t('This platform and endpoint are already configured.'))
+                return
+            }
+        }
+        const added = addDataSource(newSourceType, fullUrl, newSourceName.trim() || undefined)
         setNewSourceHostname("")
-        setNewSourcePort(defaultPorts.vbr)
+        setNewSourcePort(defaultPorts[newSourceType])
         setNewSourceName("")
         setViewMode("list")
+        if (added.type === 'vbazure') openAuthDialog(added.id)
     }
 
     const handleEditSource = () => {
@@ -161,7 +176,11 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
             .replace(/^https?:\/\//, '')
             .replace(/\/$/, '')
 
-        const fullUrl = `https://${hostname}:${editPort}`
+        let fullUrl = `https://${hostname}:${editPort}`
+        if (editingSource.type === 'vbazure') {
+            try { fullUrl = azureEndpoint(editHostname, editPort) }
+            catch { toast.error(t('Enter a hostname or IP address and a port between 1 and 65535.')); return }
+        }
 
         updateDataSource(editingSource.id, { url: fullUrl, name: editName.trim() || undefined })
         setEditingSource(null)
@@ -211,6 +230,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...(!source.managed ? { url: source.url } : {}),
+                    ...(!source.managed && source.type === 'vbazure' ? { name: source.name } : {}),
                     ...(applicationCredentials
                         ? { method: 'application', clientId: authState.username, clientSecret: authState.password }
                         : { username: authState.username, password: authState.password })
@@ -222,6 +242,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
             await reloadSources()
             setAuthState(prev => ({ ...prev, username: '', password: '', loading: false }))
             setAuthDialogOpen(false)
+            if (source.type === 'vbazure') window.location.assign('/vbazure')
         } catch (error) {
             const message = error instanceof Error ? error.message : "Authentication failed"
             setConnectionErrors(previous => ({ ...previous, [source.id]: { message, needsCredentials: true } }))
@@ -246,6 +267,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
             })
 
             if (individual) await reloadSources()
+            if (individual && source.type === 'vbazure') window.location.assign('/vbazure')
             return true
         } catch (error) {
             const message = error instanceof Error ? error.message : 'The source could not be connected. Please retry.'
@@ -263,7 +285,8 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
     }
 
     const handleConnectAll = async () => {
-        const unauthenticated = dataSources.filter(ds => !ds.isAuthenticated)
+        const unauthenticated = dataSources.filter(ds => !ds.isAuthenticated &&
+            (ds.type !== 'vbazure' || !selectedAzure && ds === defaultAzure))
 
         // Filter those with credentials for auto-connect
         const autoConnectable = unauthenticated.filter(ds => ds.hasCredentials)
@@ -279,7 +302,10 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
         }
     }
 
-    const allAuthenticated = dataSources.length > 0 && dataSources.every(ds => ds.isAuthenticated)
+    const selectedAzure = dataSources.find(ds => ds.type === 'vbazure' && ds.isAuthenticated)
+    const defaultAzure = dataSources.find(ds => ds.type === 'vbazure' && ds.hasCredentials)
+        ?? dataSources.find(ds => ds.type === 'vbazure')
+    const allAuthenticated = dataSources.length > 0 && dataSources.every(ds => ds.isAuthenticated || ds.type === 'vbazure' && selectedAzure)
 
     return (
         <div className="min-h-screen flex" style={{ fontFamily: 'var(--font-manrope), sans-serif' }}>
@@ -441,6 +467,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                                                 <p className="text-xs text-muted-foreground truncate">
                                                     {platformInfo[source.type].name}
                                                 </p>
+                                                {source.type === 'vbazure' && <p className="truncate text-xs text-muted-foreground">{source.url}</p>}
                                             </div>
 
                                             {/* Actions */}
@@ -464,7 +491,14 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                                                     variant="ghost" size="sm" className="h-7 px-2 text-xs"
                                                     disabled={connecting.has(source.id) || isLoading}
                                                     onClick={() => openAuthDialog(source.id)}>{t('Authentication')}</Button>}
-                                                <div className="opacity-0 group-hover:opacity-100 transition-opacity flex">
+                                                {source.type === 'vbazure' && source.isAuthenticated && <Button asChild size="sm" variant="outline" className="h-7 px-2 text-xs">
+                                                    <a href="/vbazure">{t("Open")}<ArrowRight className="size-3"/></a>
+                                                </Button>}
+                                                {source.type === 'vbazure' && source.managed ? (
+                                                    <Button asChild variant="ghost" size="icon" className="size-7">
+                                                        <a href="/settings/data-sources" aria-label={t("Data Sources")}><Settings2 className="size-4" /></a>
+                                                    </Button>
+                                                ) : <div className="opacity-0 group-hover:opacity-100 transition-opacity flex">
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
@@ -481,7 +515,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                                                     >
                                                         <Trash2 className="h-3 w-3" />
                                                     </Button>
-                                                </div>
+                                                </div>}
                                             </div>
                                         </div>
                                         {!source.isAuthenticated && failure && (
@@ -505,7 +539,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                                     >
                                         <Plus className="h-8 w-8" />
                                         <span className="font-medium">{t("Add Your First Data Source")}</span>
-                                        <span className="text-xs">{t("Connect VBR, VB365, Veeam ONE, or more")}</span>
+                                        <span className="text-xs">{t("Connect VBR, Microsoft 365, Azure, Veeam ONE or more")}</span>
                                     </button>
                                 )}
                             </div>
@@ -559,7 +593,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                                         </SelectTrigger>
                                         <SelectContent>
                                             {addPlatforms.map((type) => {
-                                                    const isConfigured = configuredPlatforms.has(type)
+                                                    const isConfigured = !canAddPlatform(type)
                                                     return (
                                                         <SelectItem key={type} value={type} disabled={isConfigured}>
                                                             <div className="flex items-center gap-2">
@@ -591,6 +625,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                                             placeholder={{
                                                 vbr: 'vbr.example.com',
                                                 vb365: 'vb365.example.com',
+                                                vbazure: 'azure-backup.example.com',
                                                 vro: 'vro.example.com',
                                                 'veeam-one': 'vone.example.com',
                                                 one: 'vone.example.com',
@@ -624,7 +659,7 @@ export function LandingPage({hasViewer=false}:{hasViewer?:boolean}) {
                                         </div>
                                     </div>
                                 </div>
-                                <p className="text-xs text-muted-foreground">{t("Hostname/IP and Port.")}</p>
+                                <p className="text-xs text-muted-foreground">{newSourceType === 'vbazure' ? t('Backup appliance') + ' · HTTPS · API v10' : t("Hostname/IP and Port.")}</p>
                             </div>
 
                             <div className="space-y-2">

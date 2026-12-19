@@ -1,0 +1,91 @@
+// Open Backup UI v1.6.0
+import { cookies } from 'next/headers'
+import { azureSelection } from '../data-sources/model'
+import { configStore, vbrOrigin, type VBRSource } from './config-store'
+import { readCacheScope } from './read-cache-scope'
+import { tokenManager } from './token-manager'
+
+export class AzureSourceError extends Error {
+  constructor(message: string, public readonly status: number) { super(message) }
+}
+
+type AzureRequest = { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal }
+export type AzureClient = {
+  id: string
+  name: string
+  scope: string
+  request: (path: string, init?: AzureRequest) => Promise<Response>
+}
+
+const estimates = /^\/(?:policies\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible)|policy\/slaBased\/virtualMachines)\/estimateCost(?:\/export)?$/
+const reads = [
+  /^\/(?:system\/(?:about|serverInfo|status|time)|license(?:\/resources)?|overview\/[a-zA-Z]+|operations\/[\w-]+)$/,
+  /^\/(?:cloudInfrastructure\/(?:regions|subscriptions|resourceGroups|tenants)|repositories|virtualMachines|databases|fileShares|cosmosDb|postgresFlexibleServers|workers)(?:\/[\w-]+)?$/,
+  /^\/(?:policies\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible)|policy\/slaBased\/virtualMachines)(?:\/[\w-]+)?(?:\/(?:selectedItems|regions|excludedItems|excludedDiskItems|protectedItems))?$/,
+  /^\/policy\/(?:vnet|slaBased\/(?:slaTimeSeries|slaInstances|slaSessions|slaSessionTasks)\/[\w-]+(?:\/[\w-]+)?)$/,
+  /^\/policyTemplates\/(?:slaTemplate|storageTemplate)(?:\/[\w-]+(?:\/assignedProtectionPolicies)?)?$/,
+  /^\/(?:restorePoints|protectedItem)\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible|vnets?)(?:\/[\w-]+){0,2}$/,
+  /^\/jobSessions(?:\/[\w-]+(?:\/(?:protectedItems|log|checkedItems|restoredItems))?)?$/,
+]
+
+// Several appliance operations (including startEnabled) are GET routes.
+// Keep the transport scoped to reporting even when the operator has write access.
+function resourceUrl(origin: string, path: string, method: string) {
+  const relative = path.replace(/^\/api\/v10\//, '/')
+  const route = relative.split('?')[0]
+  const allowed = method === 'POST' ? estimates.test(route)
+    : method === 'GET' && !/\/(?:start|startEnabled)$/i.test(route) && reads.some(rule => rule.test(route))
+  if (!allowed || relative.includes('#') || /[\r\n]/.test(relative)) {
+    throw new AzureSourceError('Unsupported Azure appliance resource.', 400)
+  }
+  return new URL('/api/v10' + relative, origin)
+}
+
+function sourceScope(source: VBRSource) {
+  return readCacheScope('vbazure/' + vbrOrigin(source), '', source)
+}
+
+/** Explicit IDs are for a server-owned widget binding. Interactive views follow the browser selection. */
+export async function azureClient(sourceId?: string): Promise<AzureClient> {
+  const selected = sourceId ?? azureSelection(await cookies(), configStore.getAll())
+  if (!selected) throw new AzureSourceError('Reconnect the Azure appliance in Data sources.', 401)
+  const source = configStore.getById(selected)
+  if (source?.platform !== 'vbazure' || !source.password || source.protocol !== 'https') {
+    throw new AzureSourceError('Connect a Veeam Backup for Microsoft Azure appliance in Data sources.', 401)
+  }
+  const id = source.id
+  const origin = vbrOrigin(source)
+  const scope = sourceScope(source)
+  const verifySelection = () => {
+    const current = configStore.getById(id)
+    if (current?.platform !== 'vbazure' || sourceScope(current) !== scope) {
+      throw new AzureSourceError('The Azure appliance connection changed. Refresh this view.', 409)
+    }
+  }
+  async function request(path: string, init: AzureRequest = {}) {
+    const method = init.method ?? 'GET'
+    const url = resourceUrl(origin, path, method)
+    const timeout = AbortSignal.timeout(method === 'POST' ? 120_000 : 45_000)
+    const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout
+    const send = async (token: string | null) => {
+      verifySelection()
+      if (!token) throw new AzureSourceError('Reconnect the Azure appliance to renew its session.', 401)
+      return fetch(url, {
+        method, redirect: 'error', cache: 'no-store', signal,
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', ...(method === 'POST' ? {'Content-Type':'application/json'} : {}) },
+        ...(method === 'POST' ? {body: JSON.stringify(init.body ?? {})} : {}),
+      })
+    }
+    const token = await tokenManager.getToken(id)
+    let response = await send(token)
+    if (response.status === 401) {
+      await response.body?.cancel()
+      verifySelection()
+      const renewed = tokenManager.peek(id)?.accessToken
+      response = await send(renewed && renewed !== token ? renewed : await tokenManager.refreshToken(id))
+    }
+    verifySelection()
+    return response
+  }
+  return { id, name: source.name || source.host, scope, request }
+}

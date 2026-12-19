@@ -32,12 +32,18 @@ export const sources = [
   { id: 'm365Licenses', name: 'Microsoft 365 License Usage', detail: 'Used, remaining and total user licenses.', family: 'Microsoft 365' },
   { id: 'm365Protection', name: 'Microsoft 365 Protected Workloads', detail: 'Protected users, groups, sites and teams by workload type.', family: 'Microsoft 365' },
   { id: 'm365Jobs', name: 'Microsoft 365 Job Outcomes', detail: 'Backup jobs grouped by their latest reported status.', family: 'Microsoft 365' },
+  { id: 'azureLicenses', name: 'Azure License Usage', detail: 'Consumed, remaining and total license units on the appliance.', family: 'Microsoft Azure' },
+  { id: 'azureObjects', name: 'Azure Protected Objects', detail: 'Protected objects by resource type, from VMs to virtual networks.', family: 'Microsoft Azure' },
+  { id: 'azureProtection', name: 'Azure Protection Types', detail: 'Objects with each kind of protection. An object can have more than one kind.', family: 'Microsoft Azure' },
+  { id: 'azurePolicies', name: 'Azure Policy Outcomes', detail: 'Latest results for classic and SLA-based policies.', family: 'Microsoft Azure' },
 ] as const
 export type SourceId = typeof sources[number]['id']
 export type M365Source = Extract<typeof sources[number], { family: 'Microsoft 365' }>['id']
 export const isM365Source = (source: string): source is M365Source => sources.some(item => item.family === 'Microsoft 365' && item.id === source)
-export function widgetSourcesFor(hasVbr: boolean, hasVb365: boolean) {
-  return sources.filter(item => item.family === 'Microsoft 365' ? hasVb365 : hasVbr)
+export type AzureSource = Extract<typeof sources[number], { family: 'Microsoft Azure' }>['id']
+export const isAzureSource = (source: string): source is AzureSource => sources.some(item => item.family === 'Microsoft Azure' && item.id === source)
+export function widgetSourcesFor(hasVbr: boolean, hasVb365: boolean, hasAzure = false) {
+  return sources.filter(item => item.family === 'Microsoft Azure' ? hasAzure : item.family === 'Microsoft 365' ? hasVb365 : hasVbr)
 }
 export const views = [
   { id: 'grid', name: 'Object grid' }, { id: 'table', name: 'Simple table' },
@@ -122,12 +128,14 @@ export function createWidget(source: SourceId, view: ViewId, box: Pick<Widget, '
   const defaults: Partial<Record<SourceId, string[]>> = { forecast: ['recorded', 'projected'], runway: ['used'], footprint: ['size'], retention: ['size'], hygiene: ['findings'], overview: ['active', 'attention', 'failedRuns', 'atRisk'], proxies: ['tasks'], servers: ['assignments'], licenses: ['utilization'],
     m365Licenses: view === 'kpi' || view === 'grid' ? ['consumed', 'licensed', 'remaining', 'utilization'] : ['consumed', 'licensed'],
     m365Protection: ['workloads'], m365Jobs: ['jobs'],
+    azureLicenses: view === 'kpi' || view === 'grid' ? ['consumed', 'licensed', 'remaining', 'utilization'] : ['consumed', 'licensed'],
+    azureObjects: ['workloads'], azureProtection: ['workloads'], azurePolicies: ['policies'],
   }
   if (defaults[source]) widget.metrics = defaults[source]!
   if (['pie', 'donut', 'treemap'].includes(view)) widget.metrics = widget.metrics.slice(0, 1)
   if (source === 'forecast') { widget.forecastMode = 'files'; widget.groupBy = ['line', 'area', 'table'].includes(view) ? 'time' : 'name'; widget.limit = 500; widget.smooth = false; widget.legendValues = false; widget.aggregate = ['kpi', 'grid', 'bar'].includes(view) ? 'max' : 'avg' }
   if (source === 'overview') { widget.range = '24h'; widget.kpiMode = 'total' }
-  if (source === 'm365Licenses') widget.kpiMode = 'total'
+  if (source === 'm365Licenses' || source === 'azureLicenses') widget.kpiMode = 'total'
   return widget
 }
 export function filterRows(data: Dataset, widget: Widget): RecordRow[] {

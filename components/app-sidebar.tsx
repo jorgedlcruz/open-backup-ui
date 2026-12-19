@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
 import { ChevronRight, RotateCcw } from "lucide-react"
+import { azureViews } from "@/lib/vbazure/navigation"
 import { defaultSectionNames, useSectionNames } from "@/lib/context/section-names-context"
 import { useI18n } from "@/components/providers/i18n-provider"
 import { lenses, lensForPath } from "@/lib/lens/navigation"
@@ -323,7 +324,7 @@ export function AppSidebar({
   const inSettings = isSettingsPath(pathname)
   const overviewActive = pathname === "/overview" || pathname === "/overview/workloads" || pathname === "/overview/history"
   const kioskActive = pathname === "/overview/kiosk-builder"
-  const kioskAvailable = configuredPlatforms.includes("vbr") || configuredPlatforms.includes("vb365")
+  const kioskAvailable = configuredPlatforms.some(platform => ['vbr', 'vb365', 'vbazure'].includes(platform))
   const [exitHref, setExitHref] = React.useState("/dashboard")
   const lastWorkspace = React.useRef<string | null>(null)
   React.useEffect(() => {
@@ -564,7 +565,20 @@ export function AppSidebar({
           </SidebarMenu>
         </WorkspaceGroup>}
 
-        {/* Veeam Recovery Orchestrator Group */}
+        {configuredPlatforms.includes("vbazure") && <WorkspaceGroup section="vbazure" label={sectionLabel('vbazure')}>
+          <SidebarMenu>
+            {azureViews.map(({href, title, icon: Icon}) => (
+              <SidebarMenuItem key={href}>
+                <SidebarMenuButton asChild isActive={pathname === href} tooltip={t(title)}>
+                  <Link href={href} prefetch={false} aria-current={pathname === href ? "page" : undefined}>
+                    <Icon /><span>{t(title)}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+        </WorkspaceGroup>}
+
         {configuredPlatforms.includes("vro") && <WorkspaceGroup section="vro" label={sectionLabel('vro')}>
           <SidebarMenu>
             {vroItems.map((item) => (

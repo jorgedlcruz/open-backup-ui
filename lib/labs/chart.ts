@@ -34,8 +34,15 @@ export function chartModel(rows: RecordRow[], data: Dataset, w: Widget) {
 }
 
 export function recommendedViews(source: Widget['source']): { name: string; detail: string; patch: Partial<Widget> }[] {
-  if (source === 'm365Licenses') return [
-    { name: 'License Usage', detail: 'Used, remaining and total user licenses.', patch: { view: 'kpi', groupBy: 'name', splitBy: '', kpiMode: 'total', metrics: ['consumed', 'licensed', 'remaining', 'utilization'] } },
+  if (source === 'm365Licenses' || source === 'azureLicenses') return [
+    { name: 'License Usage', detail: source === 'azureLicenses' ? 'Consumed, remaining and total license units.' : 'Used, remaining and total user licenses.', patch: { view: 'kpi', groupBy: 'name', splitBy: '', kpiMode: 'total', metrics: ['consumed', 'licensed', 'remaining', 'utilization'] } },
+  ]
+  if (source === 'azureObjects' || source === 'azureProtection') return [
+    { name: 'Protected objects', detail: source === 'azureObjects' ? 'Object count by resource type.' : 'Object count by protection type. Categories can overlap.', patch: { view: 'bar', groupBy: 'name', splitBy: '', metrics: ['workloads'], horizontal: true } },
+  ]
+  if (source === 'azurePolicies') return [
+    { name: 'Policy status', detail: 'Latest outcomes across all Azure policies.', patch: { view: 'donut', groupBy: 'name', splitBy: '', metrics: ['policies'] } },
+    { name: 'Classic and SLA-based', detail: 'Compare results by policy mode.', patch: { view: 'bar', groupBy: 'name', splitBy: '', metrics: ['classic', 'sla'] } },
   ]
   if (source === 'm365Protection') return [
     { name: 'Protected workloads', detail: 'Protected users, groups, sites and teams by workload type.', patch: { view: 'bar', groupBy: 'name', splitBy: '', metrics: ['workloads'], horizontal: true } },

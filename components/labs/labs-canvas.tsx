@@ -6,7 +6,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, ArrowUpRight, Check, Copy,
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { dataKey, loadDatasets, type DatasetRequest } from '@/lib/labs/data'
-import { CANVAS_WIDTH, createWidget, newWidgetId, emptyBoard, isM365Source, parseBoard, sources, views, widgetSourcesFor, type Board, type Dataset, type SourceId, type Widget } from '@/lib/labs/model'
+import { CANVAS_WIDTH, createWidget, newWidgetId, emptyBoard, isAzureSource, isM365Source, parseBoard, sources, views, widgetSourcesFor, type Board, type Dataset, type SourceId, type Widget } from '@/lib/labs/model'
 import { boundedBox, canvasHeight, magnetBox, normalizeLayout, placeBox, repelLayout, tidyLayout, type Guide } from '@/lib/labs/layout'
 import { WidgetInspector } from './widget-inspector'
 import { WidgetView } from './widget-view'
@@ -18,9 +18,10 @@ import styles from './labs.module.css'
 type Box = Pick<Widget, 'x' | 'y' | 'w' | 'h'>
 type Gesture = { kind: 'draw' | 'move' | 'resize' | 'pan'; x: number; y: number; original: Box; widget?: Widget; pointer: number }
 const missingVbr = new Error('Connect a VBR source to see live operations data.')
+const missingAzure = new Error('Connect a Microsoft Azure data source first.')
 const missingVb365 = new Error('Connect a Microsoft 365 data source first.')
 
-export function LabsCanvas({ sourceScope, hasVbr, hasVb365 }: { sourceScope: string; hasVbr: boolean; hasVb365: boolean }) {
+export function LabsCanvas({ sourceScope, hasVbr, hasVb365, hasAzure }: { sourceScope: string; hasVbr: boolean; hasVb365: boolean; hasAzure: boolean }) {
   const { t } = useI18n()
   const [board, setBoard] = useState<Board>(emptyBoard), [ready, setReady] = useState(false), [saveState, setSaveState] = useState('Loading canvas…')
   const [selected, setSelected] = useState<string | null>(null), [inspector, setInspector] = useState(false)
@@ -95,13 +96,13 @@ export function LabsCanvas({ sourceScope, hasVbr, hasVb365 }: { sourceScope: str
     const observer = new ResizeObserver(entries => setFit(Math.max(.2, (entries[0].contentRect.width - 32) / CANVAS_WIDTH)))
     observer.observe(element); return () => observer.disconnect()
   }, [ready])
-  const availableSources = widgetSourcesFor(hasVbr, hasVb365)
+  const availableSources = widgetSourcesFor(hasVbr, hasVb365, hasAzure)
   const availableIds = new Set<SourceId>(availableSources.map(item => item.id))
   const readableWidgets = board.widgets.filter(widget => availableIds.has(widget.source))
   const requestKey = JSON.stringify([...new Map(readableWidgets.map(w => [dataKey(w), { source: w.source, range: w.range, repositoryId: w.repositoryId, forecastMode: w.forecastMode, horizon: w.horizon }])).values()])
   function widgetData(widget: Widget) {
     if (availableIds.has(widget.source)) return datasets[dataKey(widget)]
-    return isM365Source(widget.source) ? missingVb365 : missingVbr
+    return isAzureSource(widget.source) ? missingAzure : isM365Source(widget.source) ? missingVb365 : missingVbr
   }
   useEffect(() => {
     const requests = JSON.parse(requestKey) as DatasetRequest[]
@@ -171,7 +172,7 @@ export function LabsCanvas({ sourceScope, hasVbr, hasVb365 }: { sourceScope: str
   function create(view: Widget['view']) {
     if (!source || !box) return
     const widget = createWidget(source, view, box, newWidgetId())
-    if (isM365Source(source)) widget.title = t(widget.title)
+    if (isM365Source(source) || isAzureSource(source)) widget.title = t(widget.title)
     try { commit({ ...board, widgets: repelLayout([...board.widgets, widget], widget.id, box, gap) }) }
     catch (error) { setNotice(error instanceof Error ? error.message : 'There is no free space for this widget.'); return }
     setChooser(false); setSelected(widget.id); setInspector(true)
@@ -234,7 +235,7 @@ export function LabsCanvas({ sourceScope, hasVbr, hasVb365 }: { sourceScope: str
     </div>
     {sharing && <ShareDialog board={board} onClose={() => setSharing(false)} onRefresh={refresh => commit({ ...board, refresh })} />}
     <Dialog open={chooser} onOpenChange={setChooser}><DialogContent className={styles.chooser}>
-      <DialogHeader><div className={styles.eyebrow}>{t(source ? '02 / GIVE IT A SHAPE' : '01 / FOLLOW YOUR CURIOSITY')}</div><DialogTitle className={styles.chooserTitle}>{t(source ? 'How do you want to see it?' : 'Every perspective starts with data.')}</DialogTitle><DialogDescription>{t(source ? 'Choose a starting form. Every detail is yours to change in the inspector.' : 'Choose a VBR or Microsoft 365 data source.')}</DialogDescription></DialogHeader>
+      <DialogHeader><div className={styles.eyebrow}>{t(source ? '02 / GIVE IT A SHAPE' : '01 / FOLLOW YOUR CURIOSITY')}</div><DialogTitle className={styles.chooserTitle}>{t(source ? 'How do you want to see it?' : 'Every perspective starts with data.')}</DialogTitle><DialogDescription>{t(source ? 'Choose a starting form. Every detail is yours to change in the inspector.' : 'Choose a data source.')}</DialogDescription></DialogHeader>
       {!source ? <div className={styles.sourceChoices}>{availableSources.map(item => <button key={item.id} onClick={() => setSource(item.id)}><span className={styles.sourceBadge}><SourceIcon source={item.id} size={24} /></span><div><small>{t(item.family)}</small><strong>{t(item.name)}</strong><p>{t(item.detail)}</p></div><span aria-hidden="true"><ArrowUpRight size={16} strokeWidth={1.75} /></span></button>)}</div> : <><button className={styles.textButton} onClick={() => setSource(null)}><ArrowLeft size={14} aria-hidden="true" />{t('Change source')} · <SourceIcon source={source} size={16} />{t(sources.find(s => s.id === source)!.name)}</button><div className={styles.viewChoices}>{views.map(view => <button key={view.id} onClick={() => create(view.id)}><span className={styles.viewSymbol}><ViewIcon view={view.id} size={30} /></span><strong>{t(view.name)}</strong></button>)}</div></>}
       <div className={styles.chooserFoot}><span>{box?.w} × {box?.h}</span>{t('Live data. Your composition. Endless perspectives.')}</div>
     </DialogContent></Dialog>

@@ -57,7 +57,10 @@ test('the builder offers only widget sources belonging to configured platforms',
   assert.deepEqual(m365, ['m365Licenses', 'm365Protection', 'm365Jobs'])
   const vbr = model.widgetSourcesFor(true, false)
   assert.ok(vbr.length > 0 && vbr.every(item => !model.isM365Source(item.id)))
-  assert.deepEqual(model.widgetSourcesFor(true, true), model.sources)
+  const azure = model.widgetSourcesFor(false, false, true).map(item => item.id)
+  assert.deepEqual(azure, ['azureLicenses', 'azureObjects', 'azureProtection', 'azurePolicies'])
+  assert.deepEqual(model.widgetSourcesFor(true, true, true), model.sources)
+  assert.ok(model.widgetSourcesFor(false, true, true).every(item => model.isM365Source(item.id) || model.isAzureSource(item.id)))
   assert.deepEqual(model.widgetSourcesFor(false, false), [])
 })
 

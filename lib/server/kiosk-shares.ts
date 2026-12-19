@@ -4,7 +4,7 @@ import path from 'node:path'
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { z } from 'zod'
-import { boardSchema, isM365Source, type Board } from '../labs/model'
+import { boardSchema, isAzureSource, isM365Source, type Board } from '../labs/model'
 import { sourceId } from '../data-sources/model'
 import { normalizeTheme, type ThemeType } from '../themes'
 import { withFileLease } from './file-lease'
@@ -16,12 +16,13 @@ export const validToken = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value)
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex')
 export class ShareError extends Error { constructor(message: string, public status = 400) { super(message) } }
 export type BoundSource = { id: string; binding: string }
-export type KioskPlatform = 'vbr' | 'vb365'
-export type PublicationSources = BoundSource & { platform: KioskPlatform; m365?: BoundSource }
+export type KioskPlatform = 'vbr' | 'vb365' | 'vbazure'
+export type PublicationSources = BoundSource & { platform: KioskPlatform; m365?: BoundSource; azure?: BoundSource }
 export type ShareRecord = {
   version: 1; id: string; owner: string; sourceId: string; sourceBinding: string; revision: string
   sourcePlatform?: KioskPlatform // Existing version 1 records are rooted in a VBR connection.
   m365?: BoundSource
+  azure?: BoundSource
   board: Board; theme: ThemeType; mode: 'light' | 'dark'; createdAt: string; updatedAt: string
   password: { salt: string; hash: string } | null; accessSecret: string; attempts: { start: number; count: number }
 }
@@ -29,6 +30,7 @@ export const publishSchema = z.object({
   board: boardSchema, theme: z.record(z.string().max(40), z.string().max(100)), mode: z.enum(['light', 'dark']),
   access: z.enum(['public', 'password']), password: z.string().max(128).optional(),
   m365SourceId: sourceId.optional(),
+  azureSourceId: sourceId.optional(),
 })
 export type PublishInput = z.infer<typeof publishSchema>
 export function sourceBinding(source: { id: string; protocol: string; host: string; port: number; username: string }) {
@@ -68,7 +70,10 @@ async function passwordHash(password: string) {
 export async function publishShare(owner: string, source: PublicationSources, input: PublishInput, id?: string) {
   const needsM365 = input.board.widgets.some(widget => isM365Source(widget.source))
   const m365 = source.platform === 'vb365' ? source : source.m365
-  if (source.platform === 'vb365' && input.board.widgets.some(widget => !isM365Source(widget.source))) throw new ShareError('Select a saved VBR connection before sharing.')
+  const needsAzure = input.board.widgets.some(widget => isAzureSource(widget.source))
+  const azure = source.platform === 'vbazure' ? source : source.azure
+  if (needsAzure && (!azure || azure.id !== input.azureSourceId)) throw new ShareError('Confirm the selected Microsoft Azure connection before sharing.')
+  if (source.platform !== 'vbr' && input.board.widgets.some(widget => !isM365Source(widget.source) && !isAzureSource(widget.source))) throw new ShareError('Select a saved VBR connection before sharing.')
   if (needsM365 && (!m365 || m365.id !== input.m365SourceId)) throw new ShareError('Confirm the selected Microsoft 365 connection before sharing.')
   // A global lease also bounds the on-disk collection under concurrent creation.
   const result = await withFileLease(path.join(directory(), 'publish.lock'), 30000, async () => {
@@ -85,7 +90,8 @@ export async function publishShare(owner: string, source: PublicationSources, in
       const now = new Date().toISOString()
       const record: ShareRecord = {
         version: 1, id: shareId, owner: digest(owner), sourceId: source.id, sourceBinding: source.binding, sourcePlatform: source.platform, revision: opaqueToken(),
-        ...(needsM365 && source.platform === 'vbr' ? { m365: source.m365 } : {}),
+        ...(needsAzure && source.platform !== 'vbazure' ? { azure: source.azure } : {}),
+        ...(needsM365 && source.platform !== 'vb365' ? { m365: source.m365 } : {}),
         board: input.board, theme: normalizeTheme(input.theme), mode: input.mode, createdAt: old?.createdAt ?? now, updatedAt: now,
         password: password ?? null, accessSecret: old && password === old.password ? old.accessSecret : opaqueToken(), attempts: { start: 0, count: 0 },
       }

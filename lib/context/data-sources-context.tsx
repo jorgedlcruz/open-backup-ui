@@ -5,12 +5,13 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { clientSources, loadClientSources } from '../data-sources/client'
 
 // Platform types
-export type PlatformType = 'vbr' | 'vb365' | 'vro' | 'veeam-one' | 'one' | 'kasten'
+export type PlatformType = 'vbr' | 'vb365' | 'vbazure' | 'vro' | 'veeam-one' | 'one' | 'kasten'
 
 // Platform display info
 export const platformInfo: Record<PlatformType, { name: string; description: string; color: string }> = {
     vbr: { name: "Veeam Backup & Replication", description: "Virtual, physical, and cloud backup", color: "#00b336" },
     vb365: { name: "Veeam Backup for Microsoft 365", description: "Microsoft 365 data protection", color: "#0078d4" },
+    vbazure: { name: "Veeam Backup for Microsoft Azure", description: "Azure backup appliance", color: "#0089d6" },
     vro: { name: "Veeam Recovery Orchestrator", description: "Disaster recovery automation", color: "#9333ea" },
     "veeam-one": { name: "Veeam ONE", description: "Monitoring and analytics", color: "#f97316" },
     one: { name: "Veeam ONE", description: "Monitoring and analytics", color: "#f97316" },

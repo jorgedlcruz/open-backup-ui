@@ -1,7 +1,8 @@
 // Open Backup UI v1.6.0
 import { NextRequest, NextResponse } from 'next/server'
 import { configStore, type VBRSource } from './config-store'
-import { isM365Source } from '../labs/model'
+import { azureSelection } from '../data-sources/model'
+import { isAzureSource, isM365Source } from '../labs/model'
 import { applicationOrigin, isSecureApplicationRequest } from './request-origin'
 import { configuredPublicOrigin, kioskHostRole, kioskOriginForEditor, type SharedLink } from '../labs/sharing'
 import { ShareError, sourceBinding, validToken, type PublicationSources, type PublishInput, type ShareRecord } from './kiosk-shares'
@@ -24,7 +25,9 @@ export function managedSource(request: NextRequest) {
   if (source?.platform === 'vbr' && source.password) return source
   const m365 = selectedM365Source(request)
   if (m365) return m365
-  throw new ShareError('Choose a VBR or Microsoft 365 data source.')
+  const azure = selectedAzureSource(request)
+  if (azure) return azure
+  throw new ShareError('Choose a saved VBR, Microsoft 365 or Microsoft Azure connection.')
 }
 export function ownerCookie(request: NextRequest) {
   const owner = request.cookies.get(OWNER_COOKIE)?.value ?? ''
@@ -39,13 +42,29 @@ export function m365SourceInfo(request: NextRequest) {
   const source = selectedM365Source(request)
   return source ? { id: source.id, name: source.name?.trim() || source.host } : null
 }
+function selectedAzureSource(request: NextRequest) {
+  const id = azureSelection(request.cookies, configStore.getAll())
+  const source = id ? configStore.getById(id, false) : null
+  return source?.platform === 'vbazure' && source.hasCredentials ? source : null
+}
+export function azureSourceInfo(request: NextRequest) {
+  const source = selectedAzureSource(request)
+  return source ? { id: source.id, name: source.name?.trim() || source.host } : null
+}
 export function publicationSources(request: NextRequest, primary: VBRSource, input: PublishInput): PublicationSources {
-  if (primary.platform !== 'vbr' && primary.platform !== 'vb365') throw new ShareError('Choose a VBR or Microsoft 365 data source.')
-  const connection = { id: primary.id, binding: sourceBinding(primary), platform: primary.platform }
-  if (!input.board.widgets.some(widget => isM365Source(widget.source))) return connection
-  const m365 = selectedM365Source(request)
-  if (!m365 || input.m365SourceId !== m365.id) throw new ShareError('Confirm the selected Microsoft 365 connection before sharing.')
-  return primary.platform === 'vb365' ? connection : { ...connection, m365: { id: m365.id, binding: sourceBinding(m365) } }
+  if (primary.platform !== 'vbr' && primary.platform !== 'vb365' && primary.platform !== 'vbazure') throw new ShareError('Choose a saved VBR, Microsoft 365 or Microsoft Azure connection.')
+  const connection: PublicationSources = { id: primary.id, binding: sourceBinding(primary), platform: primary.platform }
+  if (input.board.widgets.some(widget => isM365Source(widget.source))) {
+    const m365 = selectedM365Source(request)
+    if (!m365 || input.m365SourceId !== m365.id) throw new ShareError('Confirm the selected Microsoft 365 connection before sharing.')
+    if (primary.platform !== 'vb365') connection.m365 = { id: m365.id, binding: sourceBinding(m365) }
+  }
+  if (input.board.widgets.some(widget => isAzureSource(widget.source))) {
+    const azure = selectedAzureSource(request)
+    if (!azure || input.azureSourceId !== azure.id) throw new ShareError('Confirm the selected Microsoft Azure connection before sharing.')
+    if (primary.platform !== 'vbazure') connection.azure = { id: azure.id, binding: sourceBinding(azure) }
+  }
+  return connection
 }
 export function cookieOptions(request: NextRequest, path = '/api/labs/shares', maxAge = 31536000) {
   return { httpOnly: true, secure: isSecureApplicationRequest(request), sameSite: 'strict' as const, path, maxAge }

@@ -7,6 +7,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 const defaultSectionNames = {
     vbr: "Veeam Backup & Replication",
     vbm: "Veeam Backup for Microsoft 365",
+    vbazure: "Veeam Backup for Microsoft Azure",
     vro: "Veeam Recovery Orchestrator",
     analytics: "Veeam ONE",
     k10: "Kasten K10",
