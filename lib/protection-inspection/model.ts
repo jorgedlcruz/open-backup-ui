@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export type InspectionMode = 'points' | 'tasks' | 'jobs'
 export const inspectionWindows = [7, 30] as const
 export const azureMembershipMaxPasses = 8

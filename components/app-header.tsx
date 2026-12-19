@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { GlobalSearch, type GlobalSearchProps } from "@/components/global-search"
 import { ModeToggle } from "@/components/mode-toggle"

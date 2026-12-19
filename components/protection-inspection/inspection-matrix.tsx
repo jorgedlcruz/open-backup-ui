@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'

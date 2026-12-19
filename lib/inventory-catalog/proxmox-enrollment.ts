@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { managedServerTypes } from './platforms'
 
 // Preserve an explicitly pasted :443. URL.port erases the HTTPS default.

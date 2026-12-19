@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export interface RestorePoint {
   recoveryKinds?: import('./recovery-picker').RecoveryKind[];
   // Membership established by VBR's object-scoped restore-point collection.

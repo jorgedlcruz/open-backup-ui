@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export type DeploymentSchedule = {
   runAutomatically?:boolean|null
   daily?:{isEnabled?:boolean|null; dailyKind?:string|null; days?:string[]|null; localTime?:string|null}|null

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { Trans } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'

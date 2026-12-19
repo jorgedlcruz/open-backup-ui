@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 (unreleased)
+
+- Removed the v1.5 radio from the top bar and the bundled MP3 from the application.
+
 ## 1.5.0
 
 - Added **Workload Atlas** for retained restore points and individual workload sessions, and **Job Atlas** for job runs. Inspect 7 or 30 UTC days, filter for workloads with warnings or failures, and follow a cell to its restore point or exact session.

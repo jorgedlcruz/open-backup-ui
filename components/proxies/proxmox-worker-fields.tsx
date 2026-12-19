@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Field, Toggle } from '@/components/job-builder/policy-editors'
 import s from '@/components/job-builder/builder.module.css'

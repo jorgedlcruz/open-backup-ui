@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { TriggeredAlarmItem } from "@/lib/types/veeam-one-alarms"
 import { CategoryBar } from "@/components/ui/category-bar"

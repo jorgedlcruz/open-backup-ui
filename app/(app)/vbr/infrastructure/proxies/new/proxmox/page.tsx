@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { ProxmoxWorkerWizard } from '@/components/proxies/proxmox-worker-wizard'
 
 export const dynamic = 'force-dynamic'

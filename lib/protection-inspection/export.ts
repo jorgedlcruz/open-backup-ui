@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { inspectionCell, inspectionDayComplete, type InspectionEvent, type InspectionFilters, type InspectionPage, type InspectionRow } from './model'
 
 type Report = ReturnType<typeof inspectionReport>

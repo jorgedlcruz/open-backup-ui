@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { loadCloudPolicies } from '../cloud-policies/load'
 import { policyKinds } from '../cloud-policies/model'
 import { SearchCache } from '../search/cache'

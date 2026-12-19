@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useSectionNames, SectionKey } from "@/lib/context/section-names-context"
 import { Input } from "@/components/ui/input"

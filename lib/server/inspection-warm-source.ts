@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { inspectionSnapshotUsable, invalidateInspectionWorkloadScope, readInspection } from '../protection-inspection/cache'
 import type { InspectionDays } from '../protection-inspection/model'
 import { TopologyRequestError } from '../topology/load'

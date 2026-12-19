@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 // Tremor Tooltip [v0.0.2]
 
 "use client"

@@ -2,14 +2,14 @@
 
 **A community operations and recovery console for Veeam environments.**
 
-See what is protected, investigate failures, plan storage and recover data from one interface. In **v1.5.0**, two new views in **Protection Lens** put a month of backup history on one screen. Use **Workload Atlas** to find the last restore point for a machine or trace a missed backup. Use **Job Atlas** to find the run behind a warning or failure.
+See what is protected, investigate failures, plan storage and recover data from one interface. Two views in **Protection Lens** put a month of backup history on one screen. Use **Workload Atlas** to find the last restore point for a machine or trace a missed backup. Use **Job Atlas** to find the run behind a warning or failure.
 
-[v1.5.0 release notes and screenshots](docs/releases/v1.5.0.md) · [Get started](#get-started) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md)
+[v1.6.0 in development](docs/releases/v1.6.0.md) · [v1.5.0 release notes and screenshots](docs/releases/v1.5.0.md) · [Get started](#get-started) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md)
 
 > [!IMPORTANT]
 > This is an independent, community-maintained project, not an official or vendor-supported product. It is provided as-is, without support obligations or SLAs. Test in a lab and review access controls before connecting production systems. Vendor names are used for identification only.
 
-## What's new in v1.5.0
+## Highlights from v1.5.0
 
 ### Workload Atlas and Job Atlas
 
@@ -213,7 +213,7 @@ Run `npm ci` after cloning or extracting the source on a new machine; dependenci
 
 The release source ZIP includes the application, tests, documentation, release screenshots, and connection-page images. It excludes installed dependencies, generated builds, local credentials, and runtime `data/`. Configure your own connections after extracting it; keep your existing instance's `data/` and encryption key when upgrading.
 
-To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.5.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
+To create the source package locally, run `npm run package:source`. It writes `artifacts/open-backup-ui-v1.6.0.zip` and a matching SHA-256 checksum file. Packaging uses only Node.js built-ins and can run before dependency installation.
 
 The separate Linux standalone release includes the production build and runtime dependencies. Follow [standalone startup instructions](STANDALONE.md) to run it directly; use the source ZIP to install and build on Windows, macOS, or another architecture.
 

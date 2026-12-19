@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import {useEffect,useState} from 'react'
 import {ChevronDown,ChevronRight,Folder,HardDrive,Loader2} from 'lucide-react'

@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useMemo, useState } from "react"
 import { ResponsiveContainer, Sankey, Tooltip, Layer, Rectangle } from "recharts"

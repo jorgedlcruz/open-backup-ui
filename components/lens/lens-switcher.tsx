@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import Link from 'next/link'
 import {Activity,Aperture,ArrowUpRight,CalendarDays,Check,ChevronDown,HardDrive,Layers3,ListChecks,Loader2,Star,TrendingUp,Workflow} from 'lucide-react'

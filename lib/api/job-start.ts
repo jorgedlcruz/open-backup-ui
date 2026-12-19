@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { validId } from '../investigation/model'
 
 export type JobStartTarget = { id: string; name: string }

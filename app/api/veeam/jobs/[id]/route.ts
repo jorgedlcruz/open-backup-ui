@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { fetchVbrCompatible, resolveForEndpoint } from '../../../../../lib/vbr/compatible-fetch'
 import { readCacheScope } from '../../../../../lib/server/read-cache-scope'
 import { isSameApplicationOrigin } from '../../../../../lib/server/request-origin'
