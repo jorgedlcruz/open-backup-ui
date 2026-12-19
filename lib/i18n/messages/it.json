@@ -6387,5 +6387,20 @@
   "Share Microsoft Azure totals from {source}": "Condividi i totali Microsoft Azure di {source}",
   "Select a saved Microsoft Azure connection to publish these widgets.": "Seleziona una connessione Microsoft Azure salvata per pubblicare questi widget.",
   "Microsoft Azure": "Microsoft Azure",
-  "Azure Lens": "Azure Lens"
+  "Azure Lens": "Azure Lens",
+  "SLA Radar": "SLA Radar",
+  "Cost Explorer": "Cost Explorer",
+  "Worker Insights": "Worker Insights",
+  "Cost history filters": "Filtri della cronologia dei costi",
+  "Search policies or regions": "Cerca criteri o aree",
+  "VM results": "Risultati VM",
+  "schedules": "pianificazioni",
+  "SLA by protection schedule": "SLA per pianificazione della protezione",
+  "SLA filters": "Filtri SLA",
+  "Search schedules by policy, template or VM": "Cerca pianificazioni per criterio, modello o VM",
+  "Regional capacity": "Capacità regionale",
+  "Bottlenecks": "Colli di bottiglia",
+  "Find missed service levels and inspect policy compliance.": "Individua gli obiettivi mancati e verifica la conformità dei criteri.",
+  "Track daily predictions by region and policy.": "Segui le previsioni giornaliere per area e criterio.",
+  "Review worker capacity and processing delays.": "Verifica la capacità dei worker e i ritardi di elaborazione."
 }

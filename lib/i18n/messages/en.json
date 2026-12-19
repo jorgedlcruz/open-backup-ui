@@ -6387,5 +6387,20 @@
   "Share Microsoft Azure totals from {source}": "Share Microsoft Azure totals from {source}",
   "Select a saved Microsoft Azure connection to publish these widgets.": "Select a saved Microsoft Azure connection to publish these widgets.",
   "Microsoft Azure": "Microsoft Azure",
-  "Azure Lens": "Azure Lens"
+  "Azure Lens": "Azure Lens",
+  "SLA Radar": "SLA Radar",
+  "Cost Explorer": "Cost Explorer",
+  "Worker Insights": "Worker Insights",
+  "Cost history filters": "Cost history filters",
+  "Search policies or regions": "Search policies or regions",
+  "VM results": "VM results",
+  "schedules": "schedules",
+  "SLA by protection schedule": "SLA by protection schedule",
+  "SLA filters": "SLA filters",
+  "Search schedules by policy, template or VM": "Search schedules by policy, template or VM",
+  "Regional capacity": "Regional capacity",
+  "Bottlenecks": "Bottlenecks",
+  "Find missed service levels and inspect policy compliance.": "Find missed service levels and inspect policy compliance.",
+  "Track daily predictions by region and policy.": "Track daily predictions by region and policy.",
+  "Review worker capacity and processing delays.": "Review worker capacity and processing delays."
 }

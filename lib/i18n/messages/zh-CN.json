@@ -6387,5 +6387,20 @@
   "Share Microsoft Azure totals from {source}": "共享来自 {source} 的 Microsoft Azure 汇总数据",
   "Select a saved Microsoft Azure connection to publish these widgets.": "选择已保存的 Microsoft Azure 连接以发布这些小组件。",
   "Microsoft Azure": "Microsoft Azure",
-  "Azure Lens": "Azure Lens"
+  "Azure Lens": "Azure Lens",
+  "SLA Radar": "SLA Radar",
+  "Cost Explorer": "Cost Explorer",
+  "Worker Insights": "Worker Insights",
+  "Cost history filters": "成本历史筛选器",
+  "Search policies or regions": "搜索策略或区域",
+  "VM results": "虚拟机结果",
+  "schedules": "计划",
+  "SLA by protection schedule": "按保护计划查看 SLA",
+  "SLA filters": "SLA 筛选器",
+  "Search schedules by policy, template or VM": "按策略、模板或虚拟机搜索计划",
+  "Regional capacity": "区域容量",
+  "Bottlenecks": "瓶颈",
+  "Find missed service levels and inspect policy compliance.": "查找未达标的服务级别并检查策略合规性。",
+  "Track daily predictions by region and policy.": "按区域和策略跟踪每日预测。",
+  "Review worker capacity and processing delays.": "查看工作节点容量和处理延迟。"
 }

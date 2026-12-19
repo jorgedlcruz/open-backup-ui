@@ -2,7 +2,7 @@
 // Open Backup UI v1.6.0
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { Activity, ArrowUpRight, BriefcaseBusiness, DatabaseBackup, HardDrive, KeyRound, Loader2, Server, ShieldCheck, X } from 'lucide-react'
+import { Activity, ArrowUpRight, BriefcaseBusiness, DatabaseBackup, HardDrive, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react'
 import { Empty, Notice, Panel } from '@/components/investigation/shared'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { DataLoading } from '@/components/ui/data-loading'
@@ -95,7 +95,9 @@ function Predictions({ costs }: { costs: ReturnType<typeof useAzureCosts> }) {
     (policy.issue || policy.rows.some(row => row.total === null)))
   const money = (value: number) => unit ? formatNumber(value, { style: 'currency', currency: unit.currency }) : '—'
   return <Panel title="Backup Cost Predictions" subtitle="Estimated monthly cost by workload region."
-    action={<More href="/vbazure/costs" label="Explore" />} className={styles.predictions}>
+    action={<div className={ui.tags}>
+      <More href="/vbazure/cost-explorer" label="Cost Explorer" /><More href="/vbazure/costs" label="Explore" />
+    </div>} className={styles.predictions}>
     {costs.error ? <Empty>Unable to load estimates. Refresh to try again.</Empty>
       : !data ? <Empty><Loader2 size={18} className="animate-spin" />Estimating policy costs…</Empty>
       : !unit || unit.total === null ? <Empty>No priced resources. Open predictions to review policy coverage.</Empty>
@@ -192,7 +194,9 @@ function AtlasPreview({ inventory }: { inventory: AzureInventory }) {
 function PolicyHealth({ inventory }: { inventory: AzureInventory }) {
   const rank = { failed: 0, warning: 1, running: 2, success: 3, other: 4 }
   const policies = [...inventory.policies].sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name))
-  return <Panel title="Jobs & policies" action={<More href="/vbazure/jobs" label="View all" />}>
+  return <Panel title="Jobs & policies" action={<div className={ui.tags}>
+    <More href="/vbazure/sla" label="SLA Radar" /><More href="/vbazure/jobs" label="View all" />
+  </div>}>
     {!policies.length ? <Empty>No policies reported.</Empty> :
       <div className={ops.tableScroll}><table className={cn(ops.table, ui.grid, styles.compact)}>
         <thead><tr><th>Name</th><th>Objects</th><th>Protection</th><th>Latest result</th></tr></thead>
@@ -272,7 +276,7 @@ function Appliance({ inventory }: { inventory: AzureInventory }) {
         </div>
       </div>}
     </Panel>
-    <Panel title="Worker activity" action={<Server size={16} className={ops.neutral} />}>
+    <Panel title="Worker activity" action={<More href="/vbazure/workers" label="Worker Insights" />}>
       {!workers ? <Empty>Worker statistics unavailable.</Empty> : <div className={ui.inset}>
         {workers.total !== undefined && <div className={styles.license}>
           <strong className={styles.value}>{number(workers.running)} / {number(workers.total)}</strong>running

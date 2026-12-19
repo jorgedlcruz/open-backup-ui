@@ -5,6 +5,7 @@
 - Added a standalone Veeam Backup for Microsoft Azure connection with its own overview, classic jobs and SLA policies, protected objects and session logs.
 - Added Object Atlas for 7 or 30 days of retained points and individual Azure object sessions, with protection, resource, region and policy filters.
 - Added Backup Cost Predictions with monthly and annual estimates by workload region, policy and object, plus four Azure sources in Kiosk Builder.
+- Added SLA Radar for schedule and VM compliance, Worker Insights for regional capacity and bottlenecks, and Cost Explorer for automatic daily snapshots of predicted monthly costs by policy and region.
 - Removed the v1.5 radio from the top bar and the bundled MP3 from the application.
 
 ## 1.5.0

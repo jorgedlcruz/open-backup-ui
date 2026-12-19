@@ -239,7 +239,7 @@ function addKind(list: AzureProtection[], kind: AzureProtection) {
 
 // Membership and restore points use the appliance's resource hash, not the display name.
 // The network policy is per subscription. Its restore points use subscriptionId as their key.
-async function collectFamily(read: AzureRead, family: Family, warn: (message: string) => void) {
+async function collectFamily(read: AzureRead, family: Family, warn: (message: string) => void, costsOnly = false) {
   const objects = new Map<string, AzureObject>()
   const resources = new Map<string, AzureObject>()
   const policies = new Map<string, AzurePolicy>()
@@ -280,7 +280,7 @@ async function collectFamily(read: AzureRead, family: Family, warn: (message: st
     if (!response.complete) warn(label + ' policy inventory is incomplete.')
     if (!response.items.length) continue
     const reports = new Map<string, Row>(), templates = new Map<string, Row>()
-    if (path.startsWith('/policy/slaBased/')) {
+    if (!costsOnly && path.startsWith('/policy/slaBased/')) {
       const report = await readAzurePages(read, path + '/slaReport')
       if (!report.complete) warn('SLA compliance results are incomplete.')
       for (const item of report.items) reports.set(text(item.id), item)
@@ -291,13 +291,15 @@ async function collectFamily(read: AzureRead, family: Family, warn: (message: st
     const members = new Map<string, Set<string>>()
     for (const row of response.items) {
       const id = text(row.id)
-      if (!id || policies.has(id)) continue
+      if (!id) { warn(label + ' policy inventory is incomplete.'); continue }
+      if (policies.has(id)) continue
       const template = templates.get(text(row.slaPolicyTemplateId)) ?? {}
       const job = policy(row, family, path, reports.get(id) ?? {}, template)
       job.templateName = text(template.name) || undefined
       policies.set(id, job)
       members.set(id, new Set())
     }
+    if (costsOnly) continue
     const join = (policyId: string, resourceId: string) => {
       if (!resourceId || !members.has(policyId)) return
       const key = resourceId.toLowerCase()
@@ -336,6 +338,17 @@ async function collectFamily(read: AzureRead, family: Family, warn: (message: st
   }
   return { family, policies, objects, resources, complete: inventory.complete }
 }
+// Scheduled prices need inventory and policy IDs, but no session or restore-point history.
+export async function collectAzureCostInputs(read: AzureRead) {
+  const warnings = new Set<string>()
+  const groups = await parallel(families, 3, family => collectFamily(read, family, message => warnings.add(message), true))
+  return {
+    policies: groups.flatMap(group => [...group.policies.values()]),
+    objects: groups.flatMap(group => [...group.objects.values()]),
+    warnings: [...warnings],
+  }
+}
+
 type Group = Awaited<ReturnType<typeof collectFamily>>
 
 async function collectPoints(read: AzureRead, group: Group, sessions: Map<string, AzureSession>, start: string, warn: (message: string) => void) {

@@ -15,6 +15,8 @@ See what is protected, investigate failures, plan storage and recover data from 
 
 - **Object Atlas** shows retained restore points and individual object sessions over 7 or 30 days. Filter by resource type, protection, policy or region. Open a day to inspect its evidence.
 - **Backup Cost Predictions** maps the appliance's monthly estimates to workload regions. Select a region or policy to see which objects and protection types drive the cost.
+- **Cost Explorer** saves daily predictions automatically. Compare changes by policy and region across 7, 30, 90 or 365 days.
+- **SLA Radar** shows planned and achieved protection for each VM. **Worker Insights** shows regional capacity, worker wait times and quota or storage bottlenecks.
 - **Jobs & Policies**, **Protected Objects** and **Sessions** connect classic and SLA-based schedules to their resources, results and logs. Add Azure licensing and protection metrics in **Kiosk Builder**.
 
 [Read about the Azure views and how estimates are calculated](docs/releases/v1.6.0.md)

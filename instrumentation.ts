@@ -9,5 +9,7 @@ export async function register() {
     startSessionThroughputCollector()
     const {startInspectionWarmup}=await import('./lib/server/inspection-warm-schedule')
     startInspectionWarmup()
+    const { startAzureCostCollector } = await import('./lib/server/azure-cost-collector')
+    startAzureCostCollector()
   }
 }

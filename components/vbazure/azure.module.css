@@ -3,7 +3,8 @@
 .source span { display:flex; align-items:center; gap:6px }
 .source span::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--ops-chart-active) }
 .source time { color:var(--muted-foreground) }
-.picker { width:min(620px,calc(100vw - 32px)); display:grid; gap:6px; grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px }
+.picker { width:min(850px,calc(100vw - 32px)); max-height:min(75vh,var(--radix-popover-content-available-height)); overflow:auto; display:grid; gap:6px; grid-template-columns:repeat(3,minmax(0,1fr)); padding:10px }
+@media(max-width:850px) { .picker { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 .picker a { display:flex; gap:12px; padding:15px; border-radius:9px; border:1px solid transparent; align-items:flex-start }
 .picker a:hover,.picker a[aria-current] { background:color-mix(in srgb,var(--ops-accent) 7%,transparent); border-color:color-mix(in srgb,var(--ops-accent) 32%,transparent) }
 .picker svg { flex-shrink:0; color:var(--ops-accent); margin-top:2px }

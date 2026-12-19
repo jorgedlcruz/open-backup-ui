@@ -138,6 +138,13 @@ test('Azure reporting stays on the selected appliance and retries one expired to
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(require.resolve('../lib/server/vbazure.ts'), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, context)
   const pinned = await exports.azureClient(azure.id)
+  records.set(azure.id, { ...azure, password: 'rotated' })
+  const rotated = await exports.azureClient(azure.id)
+  assert.notEqual(rotated.scope,pinned.scope)
+  assert.equal(rotated.historyScope,pinned.historyScope)
+  records.set(azure.id, { ...azure, username: 'other' })
+  assert.notEqual((await exports.azureClient(azure.id)).historyScope,pinned.historyScope)
+  records.set(azure.id,azure)
   assert.equal(browserSelections, 0)
   const client = await exports.azureClient()
   assert.equal(client.scope, pinned.scope)

@@ -6387,5 +6387,20 @@
   "Share Microsoft Azure totals from {source}": "Опубликовать сводные показатели Microsoft Azure из источника {source}",
   "Select a saved Microsoft Azure connection to publish these widgets.": "Выберите сохранённое подключение к Microsoft Azure, чтобы опубликовать эти виджеты.",
   "Microsoft Azure": "Microsoft Azure",
-  "Azure Lens": "Azure Lens"
+  "Azure Lens": "Azure Lens",
+  "SLA Radar": "SLA Radar",
+  "Cost Explorer": "Cost Explorer",
+  "Worker Insights": "Worker Insights",
+  "Cost history filters": "Фильтры истории затрат",
+  "Search policies or regions": "Поиск политик или регионов",
+  "VM results": "Результаты ВМ",
+  "schedules": "расписания",
+  "SLA by protection schedule": "SLA по расписанию защиты",
+  "SLA filters": "Фильтры SLA",
+  "Search schedules by policy, template or VM": "Поиск расписаний по политике, шаблону или ВМ",
+  "Regional capacity": "Ёмкость по регионам",
+  "Bottlenecks": "Узкие места",
+  "Find missed service levels and inspect policy compliance.": "Найдите нарушения SLA и проверьте соблюдение политик.",
+  "Track daily predictions by region and policy.": "Отслеживайте ежедневные прогнозы по регионам и политикам.",
+  "Review worker capacity and processing delays.": "Проверьте ресурсы рабочих узлов и задержки обработки."
 }

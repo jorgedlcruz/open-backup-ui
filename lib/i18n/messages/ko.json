@@ -6387,5 +6387,20 @@
   "Share Microsoft Azure totals from {source}": "{source}의 Microsoft Azure 집계 값 공유",
   "Select a saved Microsoft Azure connection to publish these widgets.": "이 위젯을 게시하려면 저장된 Microsoft Azure 연결을 선택하세요.",
   "Microsoft Azure": "Microsoft Azure",
-  "Azure Lens": "Azure Lens"
+  "Azure Lens": "Azure Lens",
+  "SLA Radar": "SLA Radar",
+  "Cost Explorer": "Cost Explorer",
+  "Worker Insights": "Worker Insights",
+  "Cost history filters": "비용 기록 필터",
+  "Search policies or regions": "정책 또는 지역 검색",
+  "VM results": "VM 결과",
+  "schedules": "일정",
+  "SLA by protection schedule": "보호 일정별 SLA",
+  "SLA filters": "SLA 필터",
+  "Search schedules by policy, template or VM": "정책, 템플릿 또는 VM별 일정 검색",
+  "Regional capacity": "지역별 용량",
+  "Bottlenecks": "병목 현상",
+  "Find missed service levels and inspect policy compliance.": "달성하지 못한 서비스 수준과 정책 준수 상태를 확인합니다.",
+  "Track daily predictions by region and policy.": "지역별 및 정책별 일일 예측을 추적합니다.",
+  "Review worker capacity and processing delays.": "작업자 용량과 처리 지연을 확인합니다."
 }

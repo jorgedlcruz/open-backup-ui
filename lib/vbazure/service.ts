@@ -6,13 +6,13 @@ import { collectAzureCosts } from './cost-collect'
 import type { AzureRead, AzureInventory } from './model'
 import type { AzureCosts } from './costs'
 
-type Pending<T> = { result: Promise<T>; finished?: number }
+export type Pending<T> = { result: Promise<T>; finished?: number }
 const inventories = new Map<string, Pending<AzureInventory>>()
 const estimates = new Map<string, Pending<{data: AzureCosts; asOf: string}>>()
 const completed = new Map<string, Pending<unknown>>()
 
 // Join identical reads across views. A changed endpoint or credential gets a new scope.
-function cached<T>(store: Map<string, Pending<T>>, key: string, load: () => Promise<T>,
+export function cached<T>(store: Map<string, Pending<T>>, key: string, load: () => Promise<T>,
   refresh = false, ttl = cacheRefreshMs(), limit = 24): Promise<T> {
   const previous = store.get(key)
   if (previous && (!previous.finished || (!refresh && Date.now() - previous.finished < ttl))) {

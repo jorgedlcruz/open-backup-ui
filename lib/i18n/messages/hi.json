@@ -6387,5 +6387,20 @@
   "Share Microsoft Azure totals from {source}": "{source} के Microsoft Azure के कुल आँकड़े साझा करें",
   "Select a saved Microsoft Azure connection to publish these widgets.": "इन विजेट को प्रकाशित करने के लिए सहेजा गया Microsoft Azure कनेक्शन चुनें।",
   "Microsoft Azure": "Microsoft Azure",
-  "Azure Lens": "Azure Lens"
+  "Azure Lens": "Azure Lens",
+  "SLA Radar": "SLA Radar",
+  "Cost Explorer": "Cost Explorer",
+  "Worker Insights": "Worker Insights",
+  "Cost history filters": "लागत इतिहास फ़िल्टर",
+  "Search policies or regions": "नीतियाँ या क्षेत्र खोजें",
+  "VM results": "VM परिणाम",
+  "schedules": "शेड्यूल",
+  "SLA by protection schedule": "सुरक्षा शेड्यूल के अनुसार SLA",
+  "SLA filters": "SLA फ़िल्टर",
+  "Search schedules by policy, template or VM": "नीति, टेम्पलेट या VM के अनुसार शेड्यूल खोजें",
+  "Regional capacity": "क्षेत्रीय क्षमता",
+  "Bottlenecks": "बाधाएँ",
+  "Find missed service levels and inspect policy compliance.": "छूटे हुए सेवा लक्ष्य खोजें और नीति अनुपालन जाँचें।",
+  "Track daily predictions by region and policy.": "क्षेत्र और नीति के अनुसार दैनिक पूर्वानुमान देखें।",
+  "Review worker capacity and processing delays.": "वर्कर की क्षमता और प्रोसेसिंग में देरी की जाँच करें।"
 }

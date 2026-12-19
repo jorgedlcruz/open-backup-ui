@@ -14,6 +14,7 @@ export type AzureClient = {
   id: string
   name: string
   scope: string
+  historyScope: string
   request: (path: string, init?: AzureRequest) => Promise<Response>
 }
 
@@ -87,5 +88,7 @@ export async function azureClient(sourceId?: string): Promise<AzureClient> {
     verifySelection()
     return response
   }
-  return { id, name: source.name || source.host, scope, request }
+  // History belongs to this appliance and account, including across password rotations.
+  const historyScope = readCacheScope('vbazure/history/' + origin, '', { id, username: source.username })
+  return { id, name: source.name || source.host, scope, historyScope, request }
 }

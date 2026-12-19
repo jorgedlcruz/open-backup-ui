@@ -165,7 +165,7 @@ async function estimate(client: Client, policy: AzurePolicy, inventoryById: Read
   }
 }
 
-export async function collectAzureCosts(client: Client, inventory: AzureInventory): Promise<AzureCosts> {
+export async function collectAzureCosts(client: Client, inventory: Pick<AzureInventory, 'objects' | 'policies' | 'warnings'>): Promise<AzureCosts> {
   const inventoryById = new Map(inventory.objects.map(object => [object.resourceId, object]))
   const unique = new Map(inventory.policies.map(policy => [policy.id, policy]))
   const policies = Array.from(unique.values())
