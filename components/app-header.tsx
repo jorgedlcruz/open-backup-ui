@@ -3,7 +3,6 @@
 
 import { GlobalSearch, type GlobalSearchProps } from "@/components/global-search"
 import { ModeToggle } from "@/components/mode-toggle"
-import { ItalyRadio } from '@/components/italy-radio'
 import { ReleaseNotification } from '@/components/settings/release-notification'
 
 export function AppHeader(props: GlobalSearchProps) {
@@ -14,10 +13,7 @@ export function AppHeader(props: GlobalSearchProps) {
           <GlobalSearch {...props} />
         </div>
         <ModeToggle />
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <ReleaseNotification />
-          <ItalyRadio />
-        </div>
+        <ReleaseNotification />
       </div>
     </div>
   )
