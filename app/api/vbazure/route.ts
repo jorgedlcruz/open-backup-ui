@@ -1,7 +1,8 @@
 // Open Backup UI v1.6.0
 import { NextRequest, NextResponse } from 'next/server'
 import { azureClient, AzureSourceError } from '@/lib/server/vbazure'
-import { getAzureInventory, getAzureCosts, azureRead } from '@/lib/vbazure/service'
+import { getAzureInventory, getAzureCosts, azureRead, cachedAzureLensInputs } from '@/lib/vbazure/service'
+import { azureLensPreviews } from '@/lib/vbazure/lens-previews'
 import { collectAzureSession } from '@/lib/vbazure/collect-session'
 
 export const dynamic = 'force-dynamic'
@@ -15,12 +16,13 @@ export async function GET(request: NextRequest) {
   const view = params.get('view') ?? 'inventory'
   const refresh = params.get('refresh') === '1'
   const days = params.get('days') ?? '30'
-  if (!['inventory', 'tasks', 'costs', 'session'].includes(view) || !['7','30'].includes(days)) {
+  if (!['inventory', 'tasks', 'costs', 'session', 'previews'].includes(view) || !['7','30'].includes(days)) {
     return json({error: 'Choose a valid Azure view and time window.'}, 400)
   }
   try {
     const client = await azureClient()
     const source = {id: client.id, name: client.name}
+    if (view === 'previews') return json({source, data:azureLensPreviews(await cachedAzureLensInputs(client))})
     if (view === 'session') {
       const id = params.get('id') ?? ''
       if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id)) return json({error:'Invalid session.'}, 400)

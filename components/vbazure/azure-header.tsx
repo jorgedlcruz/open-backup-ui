@@ -1,11 +1,10 @@
 'use client'
 // Open Backup UI v1.6.0
 import type { ReactNode } from 'react'
-import Link from 'next/link'
-import { Aperture, ChevronDown, RefreshCw } from 'lucide-react'
+import { AzureLensSwitcher } from './azure-lens-switcher'
+import { RefreshCw } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { azureViews, type AzureView } from '@/lib/vbazure/navigation'
 import ops from '@/components/operations/operations.module.css'
 import styles from './azure.module.css'
@@ -23,16 +22,7 @@ export function AzureHeader({view, sourceName, asOf, refreshing, onRefresh, acti
       </p>
     </div>
     <div className={ops.headerControls}>
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button size="sm" variant="outline"><Aperture className={ops.success}/>{t('Azure Lens')}<ChevronDown /></Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className={styles.picker}>
-          {azureViews.map(({id,href,title,detail,icon:Icon}) => <Link key={id} href={href} prefetch={false} aria-current={id === view ? 'page' : undefined}>
-            <Icon size={19}/><span><strong>{t(title)}</strong><small>{t(detail)}</small></span>
-          </Link>)}
-        </PopoverContent>
-      </Popover>
+      <AzureLensSwitcher view={view} sourceName={sourceName}/>
       <Button size="sm" variant="outline" onClick={onRefresh} disabled={refreshing}>
         <RefreshCw className={refreshing ? 'animate-spin' : undefined} />{t('Refresh')}
       </Button>

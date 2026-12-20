@@ -7083,5 +7083,20 @@
   "Inspect classic jobs, SLA policies and their latest results.": "Inspect classic jobs, SLA policies and their latest results.",
   "Explore restore points and recover a protected resource.": "Explore restore points and recover a protected resource.",
   "Track restores, browse mounted files and compare VM placements.": "Track restores, browse mounted files and compare VM placements.",
-  "Trace a policy run to its object tasks and log.": "Trace a policy run to its object tasks and log."
+  "Trace a policy run to its object tasks and log.": "Trace a policy run to its object tasks and log.",
+  "Create with Cloud Shell": "Create with Cloud Shell",
+  "Use an existing app": "Use an existing app",
+  "Create a read-only app": "Create a read-only app",
+  "Open Cloud Shell": "Open Cloud Shell",
+  "Run in Azure Cloud Shell": "Run in Azure Cloud Shell",
+  "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.": "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.",
+  "Select at least one subscription to generate the command.": "Select at least one subscription to generate the command.",
+  "Select up to {count} subscriptions.": "Select up to {count} subscriptions.",
+  "Check the tenant and subscription IDs.": "Check the tenant and subscription IDs.",
+  "Copy appId and password from the output. Store the password securely. Azure shows it only once.": "Copy appId and password from the output. Store the password securely. Azure shows it only once.",
+  "Subscription Reader includes VM details, IP addresses and cost queries.": "Subscription Reader includes VM details, IP addresses and cost queries.",
+  "For billing only, use Cost Management Reader on each selected subscription.": "For billing only, use Cost Management Reader on each selected subscription.",
+  "Resource group filters limit the costs shown here. The app can read the entire subscription.": "Resource group filters limit the costs shown here. The app can read the entire subscription.",
+  "Check billing visibility and Reader or Cost Management Reader access.": "Check billing visibility and Reader or Cost Management Reader access.",
+  "You need permission to register an app and assign roles in each subscription.": "You need permission to register an app and assign roles in each subscription."
 }

@@ -7083,5 +7083,20 @@
   "Inspect classic jobs, SLA policies and their latest results.": "Klassische Jobs, SLA-Richtlinien und deren letzte Ergebnisse prüfen.",
   "Explore restore points and recover a protected resource.": "Wiederherstellungspunkte anzeigen und eine geschützte Ressource wiederherstellen.",
   "Track restores, browse mounted files and compare VM placements.": "Wiederherstellungen verfolgen, eingebundene Dateien durchsuchen und VM-Standorte vergleichen.",
-  "Trace a policy run to its object tasks and log.": "Objektaufgaben und Protokoll eines Richtlinienlaufs anzeigen."
+  "Trace a policy run to its object tasks and log.": "Objektaufgaben und Protokoll eines Richtlinienlaufs anzeigen.",
+  "Create with Cloud Shell": "Mit Cloud Shell erstellen",
+  "Use an existing app": "Vorhandene App verwenden",
+  "Create a read-only app": "Schreibgeschützte App erstellen",
+  "Open Cloud Shell": "Cloud Shell öffnen",
+  "Run in Azure Cloud Shell": "In Azure Cloud Shell ausführen",
+  "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.": "Bash auswählen. Diesen Befehl einmal ausführen, um eine neue App zu erstellen und ihr für jedes ausgewählte Abonnement die Rolle Reader zuzuweisen.",
+  "Select at least one subscription to generate the command.": "Mindestens ein Abonnement auswählen, um den Befehl zu generieren.",
+  "Select up to {count} subscriptions.": "Bis zu {count} Abonnements auswählen.",
+  "Check the tenant and subscription IDs.": "Mandanten-ID und Abonnement-IDs prüfen.",
+  "Copy appId and password from the output. Store the password securely. Azure shows it only once.": "Die Werte für appId und password aus der Ausgabe kopieren. Das Kennwort sicher aufbewahren. Azure zeigt es nur einmal an.",
+  "Subscription Reader includes VM details, IP addresses and cost queries.": "Die Rolle Reader auf Abonnementebene ermöglicht Abfragen zu VM-Details, IP-Adressen und Kosten.",
+  "For billing only, use Cost Management Reader on each selected subscription.": "Für reine Abrechnungsdaten die Rolle Cost Management Reader für jedes ausgewählte Abonnement verwenden.",
+  "Resource group filters limit the costs shown here. The app can read the entire subscription.": "Ressourcengruppenfilter begrenzen die hier angezeigten Kosten. Die App hat Lesezugriff auf das gesamte Abonnement.",
+  "Check billing visibility and Reader or Cost Management Reader access.": "Sichtbarkeit der Abrechnungsdaten und Berechtigungen der Rolle Reader oder Cost Management Reader prüfen.",
+  "You need permission to register an app and assign roles in each subscription.": "Sie benötigen die Berechtigung, eine App zu registrieren und Rollen in jedem Abonnement zuzuweisen."
 }

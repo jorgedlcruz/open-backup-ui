@@ -7083,5 +7083,20 @@
   "Inspect classic jobs, SLA policies and their latest results.": "क्लासिक जॉब, SLA नीतियाँ और उनके नवीनतम परिणाम देखें।",
   "Explore restore points and recover a protected resource.": "पुनर्स्थापना बिंदु देखें और सुरक्षित संसाधन पुनर्प्राप्त करें।",
   "Track restores, browse mounted files and compare VM placements.": "पुनर्स्थापना की प्रगति देखें, माउंट की गई फ़ाइलें ब्राउज़ करें और VM के स्थानों की तुलना करें।",
-  "Trace a policy run to its object tasks and log.": "नीति के रन से जुड़े ऑब्जेक्ट के कार्य और लॉग देखें।"
+  "Trace a policy run to its object tasks and log.": "नीति के रन से जुड़े ऑब्जेक्ट के कार्य और लॉग देखें।",
+  "Create with Cloud Shell": "Cloud Shell से बनाएँ",
+  "Use an existing app": "मौजूदा ऐप का उपयोग करें",
+  "Create a read-only app": "केवल पढ़ने के लिए ऐप बनाएँ",
+  "Open Cloud Shell": "Cloud Shell खोलें",
+  "Run in Azure Cloud Shell": "Azure Cloud Shell में चलाएँ",
+  "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.": "Bash चुनें। नया ऐप बनाने और हर चुनी गई सदस्यता में उसे Reader भूमिका देने के लिए इस कमांड को एक बार चलाएँ।",
+  "Select at least one subscription to generate the command.": "कमांड बनाने के लिए कम से कम एक सदस्यता चुनें।",
+  "Select up to {count} subscriptions.": "अधिकतम {count} सदस्यताएँ चुनें।",
+  "Check the tenant and subscription IDs.": "टेनेंट और सदस्यताओं की आईडी जाँचें।",
+  "Copy appId and password from the output. Store the password securely. Azure shows it only once.": "आउटपुट से appId और password के मान कॉपी करें। पासवर्ड सुरक्षित रखें। Azure इसे केवल एक बार दिखाता है।",
+  "Subscription Reader includes VM details, IP addresses and cost queries.": "सदस्यता के स्तर पर Reader भूमिका से VM का विवरण, IP पते और लागत देख सकते हैं।",
+  "For billing only, use Cost Management Reader on each selected subscription.": "केवल बिलिंग के लिए हर चुनी गई सदस्यता में Cost Management Reader भूमिका का उपयोग करें।",
+  "Resource group filters limit the costs shown here. The app can read the entire subscription.": "संसाधन समूह के फ़िल्टर केवल यहाँ दिखाई गई लागत को सीमित करते हैं। ऐप पूरी सदस्यता का डेटा पढ़ सकता है।",
+  "Check billing visibility and Reader or Cost Management Reader access.": "बिलिंग की दृश्यता और Reader या Cost Management Reader की अनुमतियाँ जाँचें।",
+  "You need permission to register an app and assign roles in each subscription.": "आपको ऐप पंजीकृत करने और हर सदस्यता में भूमिकाएँ असाइन करने की अनुमति चाहिए।"
 }

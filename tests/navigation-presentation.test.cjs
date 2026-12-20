@@ -15,7 +15,7 @@ const {protectionColors,protectionTextColors,protectionStatusLabel}=require('../
 const labels=path=>breadcrumbsForPath(path).map(item=>item.label);
 const {sessionHomeFor,sessionHref}=require('../lib/navigation/recovery.ts');
 
-test('Kiosk Builder and Overview are separate Protection Pulse destinations for either backup platform', () => {
+function sidebar(pathname, configuredPlatforms) {
  const {createElement} = require('react');
  const {renderToStaticMarkup} = require('react-dom/server');
  const {PathnameContext} = require('next/dist/shared/lib/hooks-client-context.shared-runtime');
@@ -23,13 +23,42 @@ test('Kiosk Builder and Overview are separate Protection Pulse destinations for 
  const {SectionNamesProvider} = require('../lib/context/section-names-context');
  const {SidebarProvider} = require('../components/ui/sidebar');
  const {AppSidebar} = require('../components/app-sidebar');
+ return parse(renderToStaticMarkup(createElement(PathnameContext.Provider, {value: pathname},
+  createElement(SectionNamesProvider, null, createElement(SidebarProvider, null,
+   createElement(AppSidebar, {configuredPlatforms}))))));
+}
+
+test('Azure Lens groups six views independently of Protection Lens and selects Overview at the root', () => {
+ const routes = ['/vbazure', '/vbazure/atlas', '/vbazure/sla', '/vbazure/recovery-readiness', '/vbazure/cost-atlas', '/vbazure/workers'];
+ for (const route of routes) {
+  const menu = sidebar(route, ['vbazure', 'vbr']);
+  const group = menu.querySelector('#sidebar-workspace-vbazure');
+  assert.equal(group.querySelector('button[aria-controls="sidebar-azure-lens"]').getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(group.querySelectorAll('#sidebar-azure-lens a').map(a => a.getAttribute('href')), routes);
+  assert.deepEqual(group.querySelectorAll('a[aria-current="page"]').map(a => a.getAttribute('href')), [route]);
+  assert.equal(menu.querySelector('#sidebar-protection-lens'), null);
+ }
+ const vbr = sidebar('/vbr/lens/overview', ['vbazure', 'vbr']);
+ assert.equal(vbr.querySelector('#sidebar-protection-lens a[aria-current="page"]').getAttribute('href'), '/vbr/lens/overview');
+ assert.equal(vbr.querySelector('#sidebar-azure-lens'), null);
+});
+
+test('Azure operational pages remain direct links and select the right parent for details and restores', () => {
+ const direct = ['/vbazure/jobs', '/vbazure/objects', '/vbazure/recovery-center', '/vbazure/sessions'];
+ const details = {'/vbazure/jobs/id':direct[0], '/vbazure/objects/id':direct[1], '/vbazure/restore':direct[2]};
+ for (const route of [...direct, ...Object.keys(details)]) {
+  const group = sidebar(route, ['vbazure']).querySelector('#sidebar-workspace-vbazure');
+  assert.equal(group.querySelector('button[aria-controls="sidebar-azure-lens"]').getAttribute('aria-expanded'), 'false');
+  assert.deepEqual(group.querySelectorAll('a').map(a => a.getAttribute('href')), ['/vbazure', ...direct]);
+  const selected = group.querySelectorAll('a[data-active="true"]');
+  assert.deepEqual(selected.map(a => a.getAttribute('href')), [details[route] || route]);
+  assert.equal(selected[0].getAttribute('aria-current'), details[route] ? 'location' : 'page');
+ }
+});
+
+test('Kiosk Builder and Overview are separate Protection Pulse destinations for either backup platform', () => {
  const builder = '/overview/kiosk-builder';
  assert.deepEqual(breadcrumbsForPath(builder), [{label:'Protection Pulse'}, {label:'Kiosk Builder'}]);
- function sidebar(pathname, configuredPlatforms) {
-  return parse(renderToStaticMarkup(createElement(PathnameContext.Provider, {value: pathname},
-   createElement(SectionNamesProvider, null, createElement(SidebarProvider, null,
-    createElement(AppSidebar, {configuredPlatforms}))))));
- }
  for (const platforms of [['vb365'], ['vbr'], ['vbr', 'vb365']]) {
   const menu = sidebar(builder, platforms);
   const pulse = menu.querySelector('#sidebar-workspace-pulse');

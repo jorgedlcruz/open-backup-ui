@@ -3,7 +3,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import type { AccessInfo } from '../vbazure/azure-access'
+import { maxAzureSubscriptions, type AccessInfo } from '../vbazure/azure-access'
 import { readAzurePages, text } from '../vbazure/collect'
 import { azureRead } from '../vbazure/service'
 import { decrypt, encrypt, ENCRYPTION_KEY, LEGACY_DEFAULT_KEY } from './encryption'
@@ -16,7 +16,7 @@ const unique=(s:string[])=>new Set(s.map(v=>v.toLowerCase())).size===s.length
 export const readerSchema=z.object({
   tenantId:guid,clientId:guid,accountId:guid.optional(),secret:z.string().trim().min(1).max(4096),
   costs:z.boolean(),confirmed:z.boolean(),
-  scopes:z.array(z.object({subscriptionId:guid,groups:z.array(group).max(50).refine(unique)}).strict()).min(1).max(20),
+  scopes:z.array(z.object({subscriptionId:guid,groups:z.array(group).max(50).refine(unique)}).strict()).min(1).max(maxAzureSubscriptions),
 }).strict().refine(v=>unique(v.scopes.map(s=>s.subscriptionId)) &&
   (!v.confirmed || v.costs && v.scopes.every(s=>s.groups.length>0)))
 export type AzureReader=z.infer<typeof readerSchema>

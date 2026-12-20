@@ -1,12 +1,11 @@
 // Open Backup UI v1.6.0
 import { NextRequest, NextResponse } from 'next/server'
 import { azureClient, AzureSourceError } from '@/lib/server/vbazure'
-import { cached, azureRead, type Pending } from '@/lib/vbazure/service'
-import { collectSlaReport, readSlaInstances, type SlaReport, type SlaInstance } from '@/lib/vbazure/sla'
+import { cached, azureRead, getAzureSlaReport, type Pending } from '@/lib/vbazure/service'
+import { readSlaInstances, type SlaInstance } from '@/lib/vbazure/sla'
 
 export const dynamic = 'force-dynamic'
 
-const reports = new Map<string, Pending<SlaReport>>()
 const results = new Map<string, Pending<SlaInstance[]>>()
 
 function json(value: unknown, status = 200) {
@@ -21,11 +20,7 @@ export async function GET(request: NextRequest) {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const client = await azureClient()
-    const asOf = new Date().toISOString()
-    const read = azureRead(client)
-    const key = [client.scope, asOf.slice(0,10), days].join('/')
-    const pending = cached(reports, key, () => collectSlaReport(read, days === '7' ? 7 : 30, asOf),
-      query.get('refresh') === '1')
+    const pending = getAzureSlaReport(client, days === '7' ? 7 : 30, query.get('refresh') === '1')
     const report = await Promise.race([pending, new Promise<null>(resolve => {
       timer = setTimeout(() => resolve(null), 20000)
     })])
@@ -35,8 +30,8 @@ export async function GET(request: NextRequest) {
       const row = report.schedules.find(item => item.id === schedule)
       const period = row?.periods.find(item => item.from === query.get('from') && item.to === query.get('to'))
       if (!row || !period) return json({error:'This reporting period is no longer available. Refresh SLA Radar.'}, 404)
-      const detail = JSON.stringify([key, report.asOf, row.id, period.from, period.to])
-      const instances = await cached(results, detail, () => readSlaInstances(read, row, period.from, period.to))
+      const detail = JSON.stringify([client.scope, days, report.asOf, row.id, period.from, period.to])
+      const instances = await cached(results, detail, () => readSlaInstances(azureRead(client), row, period.from, period.to))
       return json({instances})
     }
     return json({data:report, source:{id:client.id, name:client.name}})

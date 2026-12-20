@@ -7083,5 +7083,20 @@
   "Inspect classic jobs, SLA policies and their latest results.": "Veja as tarefas clássicas, as políticas de SLA e os resultados mais recentes.",
   "Explore restore points and recover a protected resource.": "Explore os pontos de restauração e recupere um recurso protegido.",
   "Track restores, browse mounted files and compare VM placements.": "Acompanhe as restaurações, navegue pelos arquivos montados e compare os locais das VMs.",
-  "Trace a policy run to its object tasks and log.": "Veja as tarefas dos objetos e o log de uma execução da política."
+  "Trace a policy run to its object tasks and log.": "Veja as tarefas dos objetos e o log de uma execução da política.",
+  "Create with Cloud Shell": "Criar com o Cloud Shell",
+  "Use an existing app": "Usar um aplicativo existente",
+  "Create a read-only app": "Criar um aplicativo somente leitura",
+  "Open Cloud Shell": "Abrir o Cloud Shell",
+  "Run in Azure Cloud Shell": "Executar no Azure Cloud Shell",
+  "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.": "Escolha Bash. Execute este comando uma única vez para criar um aplicativo e atribuir a ele a função Reader em cada assinatura selecionada.",
+  "Select at least one subscription to generate the command.": "Selecione pelo menos uma assinatura para gerar o comando.",
+  "Select up to {count} subscriptions.": "Selecione até {count} assinaturas.",
+  "Check the tenant and subscription IDs.": "Verifique o ID do locatário e os IDs das assinaturas.",
+  "Copy appId and password from the output. Store the password securely. Azure shows it only once.": "Copie os valores de appId e password da saída do comando. Guarde a senha em um local seguro. O Azure só a exibe uma vez.",
+  "Subscription Reader includes VM details, IP addresses and cost queries.": "A função Reader na assinatura permite consultar os detalhes das VMs, os endereços IP e os custos.",
+  "For billing only, use Cost Management Reader on each selected subscription.": "Para acessar apenas a cobrança, use a função Cost Management Reader em cada assinatura selecionada.",
+  "Resource group filters limit the costs shown here. The app can read the entire subscription.": "Os filtros de grupos de recursos limitam os custos exibidos aqui. O aplicativo tem acesso de leitura a toda a assinatura.",
+  "Check billing visibility and Reader or Cost Management Reader access.": "Verifique a visibilidade da cobrança e as permissões da função Reader ou Cost Management Reader.",
+  "You need permission to register an app and assign roles in each subscription.": "É necessário ter permissão para registrar um aplicativo e atribuir funções em cada assinatura."
 }

@@ -7,7 +7,10 @@ require.extensions['.ts'] = (module, file) => module._compile(ts.transpileModule
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText, file)
 
-const { getAzureInventory, getAzureCosts } = require('../lib/vbazure/service.ts')
+const {
+  getAzureInventory, getAzureCosts, getAzureSlaReport, getAzureWorkers, cachedAzureLensInputs,
+} = require('../lib/vbazure/service.ts')
+const { cacheSettingsStore } = require('../lib/server/cache-settings.ts')
 const { readCacheScope } = require('../lib/server/read-cache-scope.ts')
 
 function appliance(password) {
@@ -104,4 +107,66 @@ test('a new UTC day starts a fresh quote even inside the live cache interval', a
   const next = await getAzureCosts(client, false)
   assert.notEqual(previous, next)
   assert.equal(next.asOf, '2026-12-20T00:00:01.000Z')
+})
+
+test('Azure Lens previews use the newest reports across route bundles without new appliance requests', async t => {
+  t.mock.timers.enable({apis:['Date'], now:Date.parse('2026-12-19T12:00:00Z')})
+  const client = appliance('lens')
+  const rotated = appliance('lens-rotated')
+  assert.deepEqual(await cachedAzureLensInputs(client), {})
+  assert.equal(client.requests.length, 0)
+  await getAzureInventory(client, { days: 30 })
+  await getAzureSlaReport(client, 7, false)
+  t.mock.timers.tick(1000)
+  const inventory = await getAzureInventory(client, { days: 7, history: true })
+  const sla = await getAzureSlaReport(client, 30, false)
+  const costs = await getAzureCosts(client, false)
+  const workers = await getAzureWorkers(client, false)
+  const count = client.requests.length
+  delete require.cache[require.resolve('../lib/vbazure/service.ts')]
+  const chooser = require('../lib/vbazure/service.ts')
+  const preview = await chooser.cachedAzureLensInputs(client)
+  assert.equal(preview.inventory, inventory)
+  assert.equal(preview.sla, sla)
+  assert.equal(preview.costs, costs)
+  assert.equal(preview.workers, workers)
+  assert.deepEqual(await chooser.cachedAzureLensInputs(rotated), {})
+  assert.equal(client.requests.length, count)
+  assert.equal(rotated.requests.length, 0)
+})
+
+test('Azure Lens previews skip pending refreshes and failed reports', async () => {
+  const client = appliance('lens-refresh')
+  await getAzureWorkers(client, false)
+  const request = client.request
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  client.request = async path => { await gate; return request(path) }
+  const pending = getAzureWorkers(client, true)
+  const preview = await Promise.race([
+    cachedAzureLensInputs(client), new Promise(resolve => setImmediate(() => resolve('blocked'))),
+  ])
+  release()
+  await pending
+  assert.deepEqual(preview, {})
+  client.requireLogin(true)
+  await assert.rejects(getAzureWorkers(client, true))
+  assert.deepEqual(await cachedAzureLensInputs(client), {})
+})
+
+test('Azure Lens previews honor the cache interval and only date-scoped inputs roll over at UTC midnight', async t => {
+  t.mock.timers.enable({apis:['Date'], now:Date.parse('2026-12-19T23:58:00Z')})
+  t.mock.method(cacheSettingsStore, 'read', () => ({ refreshMinutes: 1 }))
+  const client = appliance('lens-ttl')
+  const load = () => Promise.all([
+    getAzureInventory(client), getAzureCosts(client, false), getAzureSlaReport(client, 7, false), getAzureWorkers(client, false),
+  ])
+  await load()
+  t.mock.timers.tick(60_000)
+  assert.deepEqual(await cachedAzureLensInputs(client), {})
+  t.mock.timers.tick(59_000)
+  const [inventory, costs, sla, workers] = await load()
+  assert.deepEqual(await cachedAzureLensInputs(client), { inventory, costs, sla, workers })
+  t.mock.timers.tick(1000)
+  assert.deepEqual(await cachedAzureLensInputs(client), { workers })
 })

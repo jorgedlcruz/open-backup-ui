@@ -7083,5 +7083,20 @@
   "Inspect classic jobs, SLA policies and their latest results.": "Просмотрите обычные задания, политики SLA и последние результаты.",
   "Explore restore points and recover a protected resource.": "Просмотрите точки восстановления и восстановите защищённый ресурс.",
   "Track restores, browse mounted files and compare VM placements.": "Следите за восстановлением, просматривайте подключённые файлы и сравнивайте размещение ВМ.",
-  "Trace a policy run to its object tasks and log.": "Откройте задачи объектов и журнал выполнения политики."
+  "Trace a policy run to its object tasks and log.": "Откройте задачи объектов и журнал выполнения политики.",
+  "Create with Cloud Shell": "Создать через Cloud Shell",
+  "Use an existing app": "Использовать существующее приложение",
+  "Create a read-only app": "Создать приложение только для чтения",
+  "Open Cloud Shell": "Открыть Cloud Shell",
+  "Run in Azure Cloud Shell": "Выполнить в Azure Cloud Shell",
+  "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.": "Выберите Bash. Выполните команду один раз, чтобы создать приложение и назначить ему роль Reader в каждой выбранной подписке.",
+  "Select at least one subscription to generate the command.": "Выберите хотя бы одну подписку для создания команды.",
+  "Select up to {count} subscriptions.": "Выберите не более {count} подписок.",
+  "Check the tenant and subscription IDs.": "Проверьте идентификаторы клиента и подписок.",
+  "Copy appId and password from the output. Store the password securely. Azure shows it only once.": "Скопируйте значения appId и password из вывода команды. Сохраните пароль в надёжном месте. Azure показывает его только один раз.",
+  "Subscription Reader includes VM details, IP addresses and cost queries.": "Роль Reader на уровне подписки позволяет просматривать сведения о ВМ, IP-адреса и данные о затратах.",
+  "For billing only, use Cost Management Reader on each selected subscription.": "Для доступа только к данным о расходах используйте роль Cost Management Reader в каждой выбранной подписке.",
+  "Resource group filters limit the costs shown here. The app can read the entire subscription.": "Фильтры групп ресурсов ограничивают отображаемые здесь затраты. Приложение имеет доступ на чтение ко всей подписке.",
+  "Check billing visibility and Reader or Cost Management Reader access.": "Проверьте видимость данных о расходах и наличие роли Reader или Cost Management Reader.",
+  "You need permission to register an app and assign roles in each subscription.": "Вам нужны разрешения на регистрацию приложения и назначение ролей в каждой подписке."
 }

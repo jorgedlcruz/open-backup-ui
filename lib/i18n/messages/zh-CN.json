@@ -7083,5 +7083,20 @@
   "Inspect classic jobs, SLA policies and their latest results.": "查看经典作业、SLA 策略及其最新结果。",
   "Explore restore points and recover a protected resource.": "查看还原点并恢复受保护的资源。",
   "Track restores, browse mounted files and compare VM placements.": "跟踪还原、浏览已挂载的文件并比较虚拟机位置。",
-  "Trace a policy run to its object tasks and log.": "查看策略运行对应的对象任务和日志。"
+  "Trace a policy run to its object tasks and log.": "查看策略运行对应的对象任务和日志。",
+  "Create with Cloud Shell": "使用 Cloud Shell 创建",
+  "Use an existing app": "使用现有应用",
+  "Create a read-only app": "创建只读应用",
+  "Open Cloud Shell": "打开 Cloud Shell",
+  "Run in Azure Cloud Shell": "在 Azure Cloud Shell 中运行",
+  "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.": "选择 Bash。运行一次此命令即可创建应用，并为其分配每个所选订阅的 Reader 角色。",
+  "Select at least one subscription to generate the command.": "请至少选择一个订阅以生成命令。",
+  "Select up to {count} subscriptions.": "最多可选择 {count} 个订阅。",
+  "Check the tenant and subscription IDs.": "请检查租户 ID 和订阅 ID。",
+  "Copy appId and password from the output. Store the password securely. Azure shows it only once.": "从输出中复制 appId 和 password 的值。请妥善保管密码。Azure 只会显示一次密码。",
+  "Subscription Reader includes VM details, IP addresses and cost queries.": "订阅级别的 Reader 角色允许查询虚拟机详细信息、IP 地址和费用。",
+  "For billing only, use Cost Management Reader on each selected subscription.": "如果只需查看账单，请在每个所选订阅中使用 Cost Management Reader 角色。",
+  "Resource group filters limit the costs shown here. The app can read the entire subscription.": "资源组筛选器仅限于此处显示的费用。应用可读取整个订阅的数据。",
+  "Check billing visibility and Reader or Cost Management Reader access.": "请检查账单可见性以及 Reader 或 Cost Management Reader 权限。",
+  "You need permission to register an app and assign roles in each subscription.": "你需要有权注册应用并在每个订阅中分配角色。"
 }

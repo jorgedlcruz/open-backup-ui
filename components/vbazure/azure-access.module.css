@@ -28,6 +28,13 @@
 .layout footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center }
 .layout summary { cursor:pointer; font-size:12px; color:var(--muted-foreground) }
 .layout details p { margin:12px 0 }
+.heading,.commandBar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px }
+.heading button,.heading a,.commandBar button { white-space:normal; height:auto; min-height:32px }
+.script { border:1px solid var(--border); border-radius:9px; background:color-mix(in srgb,var(--background) 54%,transparent); min-width:0; overflow:hidden }
+.commandBar { border-bottom:1px solid var(--border); padding:5px 8px 5px 14px; color:var(--ops-accent); font-size:12px; font-weight:550 }
+.script textarea { display:block; width:100%; padding:12px 14px; font:12px/1.55 ui-monospace,Consolas,monospace; background:transparent; color:var(--foreground); resize:vertical; overflow:auto; white-space:pre }
+.script textarea:focus-visible { outline:2px solid var(--ops-accent); outline-offset:-2px }
+.layout section { grid-template-columns:minmax(0,1fr) }
 .message { margin:0 0 18px; padding:12px 15px; border-radius:9px; background:color-mix(in srgb,var(--ops-accent) 9%,transparent) }
 @media(max-width:970px) { .layout,.fields { grid-template-columns:1fr } }
 @media(max-width:600px) { .layout dl { grid-template-columns:1fr } .layout section { padding:16px } }

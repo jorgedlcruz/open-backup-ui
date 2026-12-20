@@ -28,10 +28,10 @@ import {
 } from "@/components/ui/sidebar"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
 import { ChevronRight, RotateCcw } from "lucide-react"
-import { azureViews } from "@/lib/vbazure/navigation"
+import { azureLenses, azureWorkspaces } from "@/lib/vbazure/navigation"
 import { defaultSectionNames, useSectionNames } from "@/lib/context/section-names-context"
 import { useI18n } from "@/components/providers/i18n-provider"
-import { lenses, lensForPath } from "@/lib/lens/navigation"
+import { lenses } from "@/lib/lens/navigation"
 import { navigationLabels } from "@/lib/navigation/breadcrumbs"
 import type { Platform } from "@/lib/data-sources/model"
 import { isSettingsPath, settingsReturnPath } from "@/lib/navigation/settings"
@@ -285,6 +285,40 @@ function WorkspaceGroup({ section, label, children }: { section: Platform | "pul
   </SidebarGroup>
 }
 
+function LensMenu({ id, label, href, items, prefetch }: {
+  id: string
+  label: string
+  href: string
+  items: readonly { id: string; title: string; href: string }[]
+  prefetch?: false
+}) {
+  const { t } = useI18n()
+  const pathname = usePathname()
+  const active = items.find(item => item.href === pathname)?.id
+  const [open, setOpen] = React.useState(!!active)
+  React.useEffect(() => { if (active) setOpen(true) }, [active])
+
+  return <SidebarMenuItem>
+    <div className="relative flex items-center">
+      <SidebarMenuButton asChild isActive={!!active || pathname === href} tooltip={label} className="pr-8 group-data-[collapsible=icon]:pr-2">
+        <Link href={href} prefetch={false}><Aperture className="h-4 w-4"/><span>{label}</span></Link>
+      </SidebarMenuButton>
+      <button type="button" className="absolute right-1 rounded p-1 text-sidebar-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
+        aria-label={t(open ? 'Collapse {section}' : 'Expand {section}', { section: label })}
+        aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`}/>
+      </button>
+    </div>
+    {open && <SidebarMenuSub id={id}>
+      {items.map(item => <SidebarMenuSubItem key={item.id}>
+        <SidebarMenuSubButton asChild isActive={active === item.id}>
+          <Link href={item.href} prefetch={prefetch} aria-current={active === item.id ? 'page' : undefined}>{t(item.title)}</Link>
+        </SidebarMenuSubButton>
+      </SidebarMenuSubItem>)}
+    </SidebarMenuSub>}
+  </SidebarMenuItem>
+}
+
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   configuredPlatforms: readonly Platform[]
 }
@@ -308,9 +342,6 @@ export function AppSidebar({
   const jobsActive = pathname === '/vbr/jobs' || pathname.startsWith('/vbr/jobs/') || pathname.startsWith('/vbr/sessions/')
   const [jobsOpen, setJobsOpen] = React.useState(jobsActive)
   React.useEffect(() => { if (jobsActive) setJobsOpen(true) }, [jobsActive, pathname])
-  const activeLens = lensForPath(pathname)
-  const [lensOpen, setLensOpen] = React.useState(!!activeLens)
-  React.useEffect(() => { if (activeLens) setLensOpen(true) }, [activeLens])
   React.useEffect(() => { setOpenMobile(false) }, [pathname, setOpenMobile])
 
   function closeMobileMenu(event: React.KeyboardEvent) {
@@ -425,15 +456,7 @@ export function AppSidebar({
         {/* Veeam Backup & Replication Group */}
         {configuredPlatforms.includes("vbr") && <WorkspaceGroup section="vbr" label={sectionLabel('vbr')}>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <div className="relative flex items-center">
-                <SidebarMenuButton asChild isActive={!!activeLens || pathname === '/vbr/lens'} tooltip={t("Protection Lens")} className="pr-8 group-data-[collapsible=icon]:pr-2">
-                  <Link href="/vbr/lens" prefetch={false}><Aperture className="h-4 w-4"/><span>{t("Protection Lens")}</span></Link>
-                </SidebarMenuButton>
-                <button type="button" className="absolute right-1 rounded p-1 text-sidebar-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" aria-label={t(lensOpen ? 'Collapse {section}' : 'Expand {section}', { section: t('Protection Lens') })} aria-expanded={lensOpen} aria-controls="sidebar-protection-lens" onClick={() => setLensOpen(!lensOpen)}><ChevronDown className={`h-4 w-4 transition-transform ${lensOpen ? '' : '-rotate-90'}`}/></button>
-              </div>
-              {lensOpen && <SidebarMenuSub id="sidebar-protection-lens">{lenses.map(lens => <SidebarMenuSubItem key={lens.id}><SidebarMenuSubButton asChild isActive={activeLens === lens.id}><Link href={lens.href} aria-current={activeLens === lens.id ? 'page' : undefined}>{t(lens.title)}</Link></SidebarMenuSubButton></SidebarMenuSubItem>)}</SidebarMenuSub>}
-            </SidebarMenuItem>
+            <LensMenu id="sidebar-protection-lens" label={t("Protection Lens")} href="/vbr/lens" items={lenses} />
             {vbrItems.map((item) => {
               if (item.href === '/vbr/jobs') {
                 return <SidebarMenuItem key={item.title}>
@@ -567,15 +590,17 @@ export function AppSidebar({
 
         {configuredPlatforms.includes("vbazure") && <WorkspaceGroup section="vbazure" label={sectionLabel('vbazure')}>
           <SidebarMenu>
-            {azureViews.map(({href, title, icon: Icon}) => (
-              <SidebarMenuItem key={href}>
-                <SidebarMenuButton asChild isActive={pathname === href || (href === '/vbazure/recovery-center' && pathname === '/vbazure/restore')} tooltip={t(title)}>
-                  <Link href={href} prefetch={false} aria-current={pathname === href ? "page" : undefined}>
+            <LensMenu id="sidebar-azure-lens" label={t("Azure Lens")} href="/vbazure" items={azureLenses} prefetch={false} />
+            {azureWorkspaces.map(({id, href, title, icon: Icon}) => {
+              const active = pathname === href || pathname.startsWith(href + '/') || (id === 'recovery' && pathname === '/vbazure/restore')
+              return <SidebarMenuItem key={href}>
+                <SidebarMenuButton asChild isActive={active} tooltip={t(title)}>
+                  <Link href={href} prefetch={false} aria-current={active ? (pathname === href ? "page" : "location") : undefined}>
                     <Icon /><span>{t(title)}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            ))}
+            })}
           </SidebarMenu>
         </WorkspaceGroup>}
 

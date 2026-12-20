@@ -48,6 +48,7 @@ function loadRoutes() {
   } finally { Module._load = original }
 }
 const { access, costs, client, reader } = loadRoutes()
+const { azureReaderCommand } = require('../lib/vbazure/azure-access.ts')
 const app = 'https://console.example.test'
 const accessPath = '/api/vbazure/azure-access'
 const tenantId = randomUUID(), clientId = randomUUID(), subscriptionId = randomUUID(), accountId = randomUUID()
@@ -123,6 +124,34 @@ const post = (action, fields = {}, headers = {}, origin = app) => receive(access
 })))
 const save = (changes = {}) => post('save', { reader: { ...site.reader, ...changes } })
 const file = async () => path.join(scratch, 'data', 'azure-access', (await client()).historyScope + '.json')
+
+test('Cloud Shell creates one Reader app scoped exactly to the selected subscriptions', () => {
+  const other = randomUUID()
+  for (const ids of [[subscriptionId], [subscriptionId, other], [other]]) {
+    const command = azureReaderCommand(tenantId.toUpperCase(), [...ids, ids[0].toUpperCase()])
+    assert.equal(command.match(/\baz ad sp create-for-rbac\b/g)?.length, 1)
+    assert.match(command, /--role\s+["']?Reader\b/)
+    assert.doesNotMatch(command, /Owner|Contributor|--password|--client-secret|--client-id/i)
+    assert.match(command, /--scopes\b/)
+    assert.deepEqual(command.match(/\/subscriptions\/[a-f0-9-]+/gi)?.sort(), ids.map(id => '/subscriptions/' + id).sort())
+    assert.match(command, /az account show --query tenantId/)
+    assert.ok(command.includes(tenantId) && command.indexOf(tenantId) < command.indexOf('create-for-rbac'))
+  }
+})
+
+test('Cloud Shell respects the 20-subscription connection limit without silently dropping scopes', () => {
+  const ids = Array.from({ length: 20 }, () => randomUUID())
+  assert.equal(azureReaderCommand(tenantId, ids).match(/\/subscriptions\//g)?.length, 20)
+  assert.equal(azureReaderCommand(tenantId, [...ids, randomUUID()]), '')
+})
+
+test('Cloud Shell offers no command for empty selections or malformed tenant and subscription IDs', () => {
+  assert.equal(azureReaderCommand(tenantId, []), '')
+  for (const invalid of ['', 'not-an-id', 'a'.repeat(36), subscriptionId + '\n', subscriptionId + '; echo extra', '$(echo extra)']) {
+    assert.equal(azureReaderCommand(invalid, [subscriptionId]), '')
+    assert.equal(azureReaderCommand(tenantId, [subscriptionId, invalid]), '')
+  }
+})
 
 test('Settings exposes only Veeam application metadata and eligible subscriptions before Azure is connected', async t => {
   const s = fixture(t)

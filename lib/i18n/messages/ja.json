@@ -7083,5 +7083,20 @@
   "Inspect classic jobs, SLA policies and their latest results.": "従来のジョブ、SLA ポリシーとその最新の結果を確認します。",
   "Explore restore points and recover a protected resource.": "復元ポイントを確認し、保護されたリソースを復元します。",
   "Track restores, browse mounted files and compare VM placements.": "復元の進行状況を追跡し、マウントされたファイルを参照して VM の配置を比較します。",
-  "Trace a policy run to its object tasks and log.": "ポリシーの実行に関連するオブジェクトのタスクとログを確認します。"
+  "Trace a policy run to its object tasks and log.": "ポリシーの実行に関連するオブジェクトのタスクとログを確認します。",
+  "Create with Cloud Shell": "Cloud Shell で作成",
+  "Use an existing app": "既存のアプリを使用",
+  "Create a read-only app": "読み取り専用アプリを作成",
+  "Open Cloud Shell": "Cloud Shell を開く",
+  "Run in Azure Cloud Shell": "Azure Cloud Shell で実行",
+  "Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.": "Bash を選択します。このコマンドを 1 回実行すると、アプリが作成され、選択した各サブスクリプションで Reader ロールがアプリに割り当てられます。",
+  "Select at least one subscription to generate the command.": "コマンドを生成するには、サブスクリプションを 1 つ以上選択してください。",
+  "Select up to {count} subscriptions.": "サブスクリプションは最大 {count} 件まで選択できます。",
+  "Check the tenant and subscription IDs.": "テナント ID とサブスクリプション ID を確認してください。",
+  "Copy appId and password from the output. Store the password securely. Azure shows it only once.": "出力から appId と password の値をコピーしてください。パスワードは安全に保管してください。Azure での表示は 1 回限りです。",
+  "Subscription Reader includes VM details, IP addresses and cost queries.": "サブスクリプションの Reader ロールで、VM の詳細、IP アドレス、コストを照会できます。",
+  "For billing only, use Cost Management Reader on each selected subscription.": "請求情報のみが必要な場合は、選択した各サブスクリプションで Cost Management Reader ロールを使用してください。",
+  "Resource group filters limit the costs shown here. The app can read the entire subscription.": "リソースグループのフィルターは、ここに表示されるコストにのみ適用されます。アプリにはサブスクリプション全体の読み取り権限があります。",
+  "Check billing visibility and Reader or Cost Management Reader access.": "請求情報の表示設定と Reader または Cost Management Reader の権限を確認してください。",
+  "You need permission to register an app and assign roles in each subscription.": "アプリを登録し、各サブスクリプションでロールを割り当てる権限が必要です。"
 }

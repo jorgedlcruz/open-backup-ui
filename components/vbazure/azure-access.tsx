@@ -3,12 +3,12 @@
 import { useCallback, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useI18n } from '@/components/providers/i18n-provider'
-import { ArrowLeft, CheckCircle2, Cloud, KeyRound, ShieldCheck, Wallet } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, CheckCircle2, Cloud, Copy, KeyRound, ShieldCheck, Terminal, Wallet } from 'lucide-react'
 import { Notice, useEvidence } from '@/components/investigation/shared'
 import { DataLoading } from '@/components/ui/data-loading'
 import { Button } from '@/components/ui/button'
 import { applicationRequest } from '@/lib/api/application-request'
-import type { AccessInfo } from '@/lib/vbazure/azure-access'
+import { azureReaderCommand, maxAzureSubscriptions, type AccessInfo } from '@/lib/vbazure/azure-access'
 import ops from '@/components/operations/operations.module.css'
 import styles from './azure-access.module.css'
 
@@ -28,7 +28,7 @@ function accessError(message:string,t:(key:string)=>string) {
     case 'Sign-in succeeded but VM access could not be verified. Check Reader permissions and the VM inventory.':
       return t('Signed in. Check Reader access and the VM inventory.')
     case 'Azure denied billing access. Check Cost Management Reader and billing visibility.':
-      return t('Check Cost Management Reader access and billing visibility.')
+      return t('Check billing visibility and Reader or Cost Management Reader access.')
     case 'Azure is limiting cost requests. Try again later.':
     case 'Azure could not return the selected cost data.':
       return t('Azure cost data is unavailable. Try again later.')
@@ -80,9 +80,55 @@ export function AzureAccess() {
   </main>
 }
 
+function CloudShell({command,selected}:{command:string;selected:number}) {
+  const {t}=useI18n()
+  const script=useRef<HTMLTextAreaElement>(null)
+  const [feedback,setFeedback]=useState<'copied'|'manual'>()
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(command)
+      setFeedback('copied')
+    } catch {
+      // The Clipboard API is unavailable over LAN HTTP. Keep the whole script
+      // selected for manual copying if the browser also blocks legacy copy.
+      const field=script.current
+      if (!field) return
+      field.focus()
+      field.select()
+      try { if (document.execCommand('copy')) { setFeedback('copied'); return } } catch {}
+      setFeedback('manual')
+    }
+  }
+  return <section>
+    <div className={styles.heading}>
+      <h2><Terminal size={17}/>{t('Run in Azure Cloud Shell')}</h2>
+      <Button variant="outline" size="sm" asChild>
+        <a href="https://shell.azure.com/" target="_blank" rel="noopener noreferrer">{t('Open Cloud Shell')} <ArrowUpRight size={14}/></a>
+      </Button>
+    </div>
+    {command ? <>
+      <p>{t('Choose Bash. Run this command once to create a new app and grant Reader access across each selected subscription.')}</p>
+      <div className={styles.script}>
+        <div className={styles.commandBar}>
+          <code>Bash</code>
+          <Button type="button" size="sm" variant="ghost" onClick={copy}
+            aria-label={feedback==='copied'?t('Copied'):t('Copy command')}>
+            {feedback==='copied'?<Check/>:<Copy/>}
+            <span role="status">{feedback==='copied'?t('Copied'):t('Copy command')}</span>
+          </Button>
+        </div>
+        <textarea ref={script} aria-label={t('Run in Azure Cloud Shell')} readOnly spellCheck={false} dir="ltr" wrap="off"
+          value={command} rows={Math.min(15,command.split('\n').length)}/>
+      </div>
+      {feedback==='manual' && <p role="status">{t('Clipboard unavailable. The text is selected for copying.')}</p>}
+    </> : <p role="status">{selected ? t('Check the tenant and subscription IDs.') : t('Select at least one subscription to generate the command.')}</p>}
+  </section>
+}
+
 function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check & {saved:boolean})=>void}) {
   const {t,formatNumber}=useI18n()
   const {accounts,subscriptions,connection}=info
+  const [creating,setCreating]=useState(false)
   const [account,setAccount]=useState(connection ? connection.accountId || '' : accounts[0]?.accountId || '')
   const app=accounts.find(a=>a.accountId===account)
   const [tenant,setTenant]=useState(connection?.tenantId || subscriptions[0]?.tenantId || '')
@@ -99,6 +145,21 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
   const eligible=subscriptions.filter(s=>s.tenantId===tenantId && (!app || app.subscriptionIds.includes(s.id)))
   const scopes=eligible.filter(s=>s.id in selected).map(s=>({subscriptionId:s.id,groups:costs?parseGroups(selected[s.id]):[]}))
   const canCompare=costs && !!scopes.length && scopes.every(s=>s.groups.length>0)
+  const overLimit=scopes.length>maxAzureSubscriptions
+  const command=creating ? azureReaderCommand(tenantId,scopes.map(s=>s.subscriptionId)) : ''
+  function toggleCreation() {
+    // Start a separate app with the current tenant and selected subscriptions.
+    // Never carry an existing service account's credentials into the new form.
+    if (!creating) {
+      setTenant(tenantId)
+      setAccount('')
+      setApplication('')
+      if (secret.current) secret.current.value=''
+    }
+    setConfirmed(false)
+    setError('')
+    setCreating(!creating)
+  }
   function resetScope(){setSelected({});setConfirmed(false);setError('');if(secret.current)secret.current.value=''}
   async function submit(action:'save'|'check'|'remove') {
     setBusy(action);setError('')
@@ -111,11 +172,31 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
     } catch(e) {setError(e instanceof Error?e.message:'Unable to check Azure access.')}
     finally {setBusy('');if(secret.current)secret.current.value=''}
   }
+  const tenantField=<label>{t('Tenant ID')}<select value={tenant} onChange={e=>{setTenant(e.target.value);resetScope()}}>
+    {[...new Set(subscriptions.map(s=>s.tenantId))].map(id=><option key={id}>{id}</option>)}
+  </select></label>
+  const clientField=<label><span>{t('Client ID')}{creating && <code> · appId</code>}</span>
+    <input required value={application} onChange={e=>setApplication(e.target.value)}/></label>
+  const secretField=<label><span>{t('Client secret')}{creating && <code> · password</code>}</span>
+    <input type="password" ref={secret} required autoComplete="new-password" disabled={!info.secure}
+      placeholder={connection&&!creating?t('Re-enter the secret to save changes'):t('Enter the secret value')}/>
+  </label>
+  const secureWarning=!info.secure && <Notice>{t('Enter the secret over HTTPS or on localhost on the server.')}</Notice>
   return <div className={styles.layout}>
     <form className={ops.panel} onSubmit={e=>{e.preventDefault();void submit('save')}} autoComplete="off">
       <fieldset disabled={!!busy}>
         <section>
-          <h2><KeyRound size={17}/>{t('Application')}</h2>
+          <div className={styles.heading}>
+            <h2><KeyRound size={17}/>{creating?t('Create a read-only app'):t('Application')}</h2>
+            <Button type="button" variant="outline" size="sm" onClick={toggleCreation}>
+              {creating?<ArrowLeft/>:<Terminal/>}{creating?t('Use an existing app'):t('Create with Cloud Shell')}
+            </Button>
+          </div>
+          {creating ? <>
+            {tenantField}
+            <p>{t('You need permission to register an app and assign roles in each subscription.')}</p>
+            {secureWarning}
+          </> : <>
           <label>{t('Microsoft Entra application')}
             <select value={account} onChange={e=>{setAccount(e.target.value);setApplication('');resetScope()}}>
               {accounts.map(a=><option key={a.accountId} value={a.accountId}>{a.name} · {t('Veeam service account')}</option>)}
@@ -123,18 +204,11 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
             </select>
           </label>
           {app ? <dl><dt>{t('Tenant ID')}</dt><dd>{tenantId}</dd><dt>{t('Client ID')}</dt><dd>{clientId}</dd></dl> :
-            <div className={styles.fields}>
-              <label>{t('Tenant ID')}<select value={tenant} onChange={e=>{setTenant(e.target.value);resetScope()}}>
-                {[...new Set(subscriptions.map(s=>s.tenantId))].map(id=><option key={id}>{id}</option>)}
-              </select></label>
-              <label>{t('Client ID')}<input required value={application} onChange={e=>setApplication(e.target.value)}/></label>
-            </div>}
-          <label>{t('Client secret')}
-            <input type="password" ref={secret} required autoComplete="new-password" disabled={!info.secure}
-              placeholder={connection?t('Re-enter the secret to save changes'):t('Enter the secret value')}/>
-          </label>
+            <div className={styles.fields}>{tenantField}{clientField}</div>}
+          {secretField}
           <p>{t('Veeam shares IDs only. New secrets inherit all app permissions. Prefer a separate read-only app.')}</p>
-          {!info.secure && <Notice>{t('Enter the secret over HTTPS or on localhost on the server.')}</Notice>}
+          {secureWarning}
+          </>}
         </section>
         <section>
           <h2><Wallet size={17}/>{t('Subscriptions and spending')}</h2>
@@ -153,12 +227,20 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
                 setSelected({...selected,[s.id]:e.target.value});setConfirmed(false)
               }}/></label>}
           </div>)}
+          {overLimit && <Notice>{t('Select up to {count} subscriptions.',{count:formatNumber(maxAzureSubscriptions)})}</Notice>}
+          {creating && costs && scopes.some(s=>s.groups.length) && <p>{t('Resource group filters limit the costs shown here. The app can read the entire subscription.')}</p>}
           {canCompare && <label className={styles.tick}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
             {t('These groups match exactly the backup costs in this forecast. Show variance.')}</label>}
         </section>
+        {creating && !overLimit && <CloudShell key={command} command={command} selected={scopes.length}/>}
+        {creating && <section>
+          <h2><KeyRound size={17}/>{t('Application credentials')}</h2>
+          <p>{t('Copy appId and password from the output. Store the password securely. Azure shows it only once.')}</p>
+          <div className={styles.fields}>{clientField}{secretField}</div>
+        </section>}
         {error && <Notice error>{accessError(error,t)}</Notice>}
         <footer><span>{t('{count} selected',{count:formatNumber(scopes.length)})}</span>
-          <Button type="submit" disabled={!scopes.length || !info.secure || !clientId || (!!account && !app)}><ShieldCheck size={15}/>{busy==='save'?t('Checking…'):t('Test and save')}</Button>
+          <Button type="submit" disabled={!scopes.length || overLimit || (creating && !command) || !info.secure || !clientId || (!!account && !app)}><ShieldCheck size={15}/>{busy==='save'?t('Checking…'):t('Test and save')}</Button>
         </footer>
       </fieldset>
     </form>
@@ -176,8 +258,8 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
         </>}
       </section>
       <section><h2>{t('Azure permissions')}</h2>
-        <p><b>Reader</b> · {t('VMs, network interfaces and public IPs. The check samples one VM.')}</p>
-        <p><b>Cost Management Reader</b> · {t('Required on each selected subscription for billing.')}</p>
+        <p>{t('Subscription Reader includes VM details, IP addresses and cost queries.')}</p>
+        <p>{t('For billing only, use Cost Management Reader on each selected subscription.')}</p>
         <p>{t('Open Backup UI only reads data and encrypts the credential on this server.')}</p>
       </section>
     </aside>
