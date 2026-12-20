@@ -34,6 +34,7 @@ export type RecoveryProgress = {
   started?:string
   ended?:string
   fileUrl?:string
+  fileSession?:{vm:string;ready:boolean;active:boolean;stopping:boolean;pointTime?:string}
   log:{at?:string; status:AzureStatus; message:string}[]
 }
 

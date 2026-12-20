@@ -69,7 +69,8 @@ function SessionRows({history,days,source}:{history:RecoveryHistory;days:7|30;so
         {id:'point',label:'Restore point',value:row=>row.pointTime || row.pointId || '—',
           render:row=>row.pointTime ? <time>{stamp(row.pointTime)} UTC</time> : row.pointId || '—'},
         {id:'log',label:'Session log',value:row=>row.id,render:row=><Link prefetch={false} href={link(row)} className={ui.headerLink}>
-          {row.filesReady ? 'Files ready' : 'View log'}<ArrowUpRight size={14}/></Link>},
+          {row.type==='FileLevelRestore' && !row.end && row.status==='running' && row.state!=='Canceling'
+            ? row.filesReady ? 'Browse files' : 'Preparing files' : 'View log'}<ArrowUpRight size={14}/></Link>},
       ]}/>}
   </>
 }

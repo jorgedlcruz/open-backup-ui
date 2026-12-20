@@ -1,6 +1,30 @@
 // Open Backup UI v1.6.0
 import type { AzureObjectDetail, AzureRestorePoint } from './object-points'
+import type { AzureProtection } from './model'
 import { restoreActions } from './restore-actions'
+
+/** Use the complete, deduplicated detail feed, independent of explorer filters. */
+export function retainedPointSummary({object,points}:AzureObjectDetail) {
+  const byKind: Record<AzureProtection,number> = {Snapshot:0,Backup:0,Archive:0,Continuous:0,Other:0}
+  let retained = 0, knownFiles = 0, size = 0
+  let latest:AzureRestorePoint | undefined, oldest:AzureRestorePoint | undefined
+  for (const point of points) {
+    if (point.corrupted) continue
+    latest ??= point
+    oldest = point
+    retained++
+    byKind[point.kind]++
+    // Archive is a repository file tier. Snapshot sizes and repeated chain
+    // totals would overstate the amount stored in retained backup files.
+    if (point.kind !== 'Backup' && point.kind !== 'Archive') continue
+    if (point.sizeBytes == null) continue
+    size += point.sizeBytes
+    knownFiles++
+  }
+  const files = byKind.Backup + byKind.Archive
+  const complete = object.pointsComplete && knownFiles === files
+  return {retained,byKind,latest,oldest,files,knownFiles,complete,backupBytes:complete || knownFiles ? size : undefined}
+}
 
 export function actionLabel(point:AzureRestorePoint) {
   if (point.corrupted) return 'Corrupted'

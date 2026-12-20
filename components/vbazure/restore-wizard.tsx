@@ -22,7 +22,7 @@ import styles from './restore.module.css'
 const methods:Record<AzureRestoreAction,[LucideIcon,string]>={
   vm:[Monitor,'Recover the full VM, including its OS and data disks.'],
   disks:[HardDrive,'Choose individual managed disks to recover.'],
-  files:[FolderOpen,'Start a session to browse files and folders in the recovery portal.'],
+  files:[FolderOpen,'Open a temporary session to browse files and folders.'],
   retrieve:[ArchiveRestore,'Bring archived data online before restoring it.'],
   sql:[Database,'Recover the database on the original server or another server.'],
   postgres:[Database,'Recover the databases captured at this point.'],
@@ -126,7 +126,7 @@ function Wizard({context}:{context:RestoreContext}) {
                 <RestoreFields context={context} draft={draft} change={change} busy={busy} ready={setReady}/>
               </form>}
               {step===2 && review && <>
-                <Impact draft={draft}/>
+                <Impact draft={draft} vmFiles={draft.operation==='files' && point.source==='virtualMachines'}/>
                 <dl className={styles.review}>
                   {review.summary.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 </dl>

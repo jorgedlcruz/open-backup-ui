@@ -101,15 +101,27 @@ const recoveryRoute = /^\/restorePoints\/(virtualMachines|fileShares|sql|postgre
 
 export async function submitAzureRecovery(client: AzureClient, spec: {path:string; body:Record<string,unknown>}) {
   if (!recoveryRoute.test(spec.path)) throw new AzureSourceError('Invalid Azure recovery operation.',400)
+  return recoveryPost(client,spec.path,spec.body)
+}
+
+// No arbitrary endpoint, download, or write-to-guest operation is exposed here.
+export function azureFileOperation(client:AzureClient, session:string, browse?:{path:string;offset:number;limit:number}) {
+  if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(session)) throw new AzureSourceError('Invalid recovery session.',400)
+  if (!browse) return recoveryPost(client,'/jobSessions/'+session+'/stop')
+  const params = new URLSearchParams({Offset:String(browse.offset),Limit:String(browse.limit)})
+  return recoveryPost(client,'/flr/'+session+'/browse?'+params,{path:browse.path})
+}
+
+async function recoveryPost(client:AzureClient, path:string, body?:Record<string,unknown>) {
   const token = await tokenManager.getToken(client.id)
   const source = configStore.getById(client.id)
   if (!token || source?.platform !== 'vbazure' || source.protocol !== 'https' || sourceScope(source) !== client.scope) {
     throw new AzureSourceError('The appliance connection changed. Reopen the recovery wizard.',409)
   }
-  const url = new URL('/api/v10' + spec.path, vbrOrigin(source))
+  const url = new URL('/api/v10' + path, vbrOrigin(source))
   return fetch(url, {
     method:'POST', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(90_000),
     headers:{Authorization:'Bearer '+token, Accept:'application/json', 'Content-Type':'application/json'},
-    body:JSON.stringify(spec.body),
+    body:JSON.stringify(body),
   })
 }

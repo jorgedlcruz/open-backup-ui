@@ -30,7 +30,7 @@ const vmPath = '/api/v10/restorePoints/virtualMachines/'
 const store = path.join(scratch,'data','azure-recovery')
 let site
 
-function loadRoute() {
+function loadRoutes() {
   const original = Module._load, cwd = process.cwd()
   try {
     // Both cache settings and the recovery receipt directory resolve at import.
@@ -48,13 +48,16 @@ function loadRoute() {
       }}
       return original.call(this,name.startsWith('@/')?path.join(__dirname,'..',name.slice(2)):name,parent,...rest)
     }
-    return require('../app/api/vbazure/restore/route.ts')
+    return {
+      route:require('../app/api/vbazure/restore/route.ts'),
+      fileRoute:require('../app/api/vbazure/restore/files/route.ts'),
+    }
   } finally {
     Module._load = original
     process.chdir(cwd)
   }
 }
-const route = loadRoute()
+const {route,fileRoute} = loadRoutes()
 
 function appliance(t) {
   const source = {id:randomUUID(),name:'Test appliance',platform:'vbazure',protocol:'https',host:'azure.example.test',
@@ -77,8 +80,8 @@ function appliance(t) {
     const resourcePath = endpoint.pathname
     assert.equal(endpoint.host,site.sources.get(site.selected).host)
     if (init.method==='POST') {
-      site.writes.push({path:resourcePath,body:JSON.parse(init.body),redirect:init.redirect})
-      return site.accept()
+      site.writes.push({path:resourcePath,body:init.body ? JSON.parse(init.body) : undefined,redirect:init.redirect})
+      return site.accept(endpoint)
     }
     assert.equal(init.method,'GET')
     site.reads.push(resourcePath)
@@ -103,10 +106,10 @@ function appliance(t) {
   return site
 }
 
-async function post(input,headers={}) {
-  const request = new NextRequest(url,{method:'POST',headers:{origin:app,'content-type':'application/json',...headers},
+async function post(input,headers={},handler=route) {
+  const request = new NextRequest(handler===fileRoute ? url+'/files' : url,{method:'POST',headers:{origin:app,'content-type':'application/json',...headers},
     body:JSON.stringify(input)})
-  const response = await route.POST(request)
+  const response = await handler.POST(request)
   assert.equal(response.headers.get('cache-control'),'private, no-store')
   const body = await response.json()
   assert.doesNotMatch(JSON.stringify(body),/private-field|test-access|test-secret/)
@@ -248,8 +251,164 @@ test('Only one concurrent restore dispatches. The receipt is reusable and pollin
   assert.equal(fixture.writes.length,1)
 })
 
-test('File-level recovery links only appear for ready sessions with a secure portal URL',async t=>{
+function vmFiles(t) {
   const fixture=appliance(t)
+  Object.assign(fixture.session,{
+    type:'FileLevelRestore',status:'Running',
+    fileLevelRestoreJobInfo:{vmName:'West VM',isFlrSessionReady:true,initiator:'private-field'},
+  })
+  const source=fixture.source.id
+  const browse={source,session,action:'browse',path:'',offset:0}
+  const stop={source,session,action:'stop'}
+  return {fixture,browse,stop}
+}
+const filePost=(input,headers)=>post(input,headers,fileRoute)
+
+test('VM file browsing and stop reject untrusted origins, other appliances and arbitrary native actions',async t=>{
+  const {fixture,browse,stop}=vmFiles(t)
+  for (const input of [browse,stop]) {
+    assert.equal((await filePost(input,{origin:'https://other.example.test'})).status,403)
+    assert.equal((await filePost(input,{origin:''})).status,403)
+    assert.equal((await filePost(input,{'content-type':'text/plain'})).status,415)
+    assert.equal((await filePost({...input,source:fixture.other.id})).status,409)
+    assert.equal((await filePost({...input,session:'../another-session'})).status,400)
+  }
+  for (const input of [
+    {...stop,action:'restore'}, {...stop,path:'/jobSessions/another/stop'},
+    {...browse,body:{flrRto:true}}, {...browse,offset:-1}, {...browse,offset:1.5},
+    ...['../etc','/folder/../sibling','C:\\Windows\\..\\Users','/with\0nul'].map(path=>({...browse,path})),
+  ]) assert.equal((await filePost(input)).status,400)
+  assert.deepEqual(fixture.reads,[])
+  assert.deepEqual(fixture.writes,[])
+})
+
+test('VM file operations recheck the exact active session and readiness against live appliance state',async t=>{
+  const {fixture,browse,stop}=vmFiles(t)
+  const active=fixture.session
+  const progress=(await status()).body.fileSession
+  assert.equal(progress.vm,'West VM')
+  assert.equal(progress.active,true)
+  assert.equal(progress.ready,true)
+  assert.equal(progress.stopping,false)
+  for (const changes of [
+    {id:randomUUID()}, {type:'RestoreVms'}, {type:'FileShareFileRestore'},
+    {status:'Success'}, {status:'Canceled'}, {status:'Canceling'}, {executionStopTime:'2026-08-11T11:01:10Z'},
+  ]) {
+    fixture.session={...active,...changes}
+    for (const input of [browse,stop]) {
+      const result=await filePost(input)
+      assert.ok(result.status>=400 && result.status<500,JSON.stringify({changes,result}))
+    }
+  }
+  fixture.session={...active,fileLevelRestoreJobInfo:{vmName:'West VM',isFlrSessionReady:false}}
+  assert.equal((await filePost(browse)).status,409)
+  assert.deepEqual(fixture.writes,[])
+})
+
+test('Download-only sessions explain the portal restriction and poll through a provisional end time',async t=>{
+  const {fixture,browse,stop}=vmFiles(t)
+  fixture.accept=()=>Response.json({title:'Service account ID is not specified for the FLR to the original location session',traceId:'private-field'},{status:400})
+  const page=await filePost(browse)
+  assert.equal(page.body.portalOnly,true)
+  assert.doesNotMatch(JSON.stringify(page.body),/private-field/)
+  fixture.session.status='Canceling'
+  fixture.session.executionStopTime='2026-08-11T11:05:10Z'
+  const pending=(await status()).body.fileSession
+  assert.ok(pending.stopping && pending.active && !pending.ready)
+  assert.equal((await filePost(stop)).status,409)
+  fixture.session.status='Success'
+  assert.equal((await status()).body.fileSession.active,false)
+  assert.equal(fixture.writes.length,1)
+})
+
+test('Mounted Windows volumes with empty itemPath and parent-only paths open the actual guest folders',async t=>{
+  const {fixture,browse}=vmFiles(t)
+  const listing=(path,names)=>Response.json({offset:0,limit:100,results:names.map(name=>({type:'Folder',itemPath:path,name}))})
+  fixture.accept=()=>listing('',['Volume0','C:'])
+  const root=await filePost(browse)
+  assert.deepEqual(root.body.items.map(i=>i.path),['Volume0\\','C:\\'])
+  for (const [path,base,name] of [['C:\\','C:','Windows'],['C:\\Windows','C:\\Windows','System32'],['Volume0\\','Volume0','Boot']]) {
+    fixture.accept=()=>listing(base,[name])
+    const child=await filePost({...browse,path})
+    assert.equal(child.body.items[0].path,base+'\\'+name)
+  }
+})
+
+test('VM file browser pages folders and returns only item metadata, preserving zero-byte files',async t=>{
+  const {fixture,browse}=vmFiles(t)
+  const modified='2026-08-11T11:00:10.000Z'
+  const directory='C:\\Windows'
+  const queries=[]
+  fixture.accept=endpoint=>{
+    const offset=Number(endpoint.searchParams.get('Offset') ?? NaN)
+    const limit=Number(endpoint.searchParams.get('Limit'))
+    queries.push({offset,limit})
+    const results=offset===0 ? [{name:'C:',type:'Folder',itemPath:'C:\\'}] : [
+      {name:'System32',type:'Folder',itemPath:directory+'\\System32',internal:'private-field'},
+      {name:'empty.txt',type:'File',itemPath:directory+'\\empty.txt',size:0,lastModificationTime:modified,contents:'private-field'},
+    ]
+    return Response.json({results,offset,limit,totalCount:offset+results.length,_links:{self:'private-field'}})
+  }
+  const root=await filePost(browse)
+  assert.equal(root.status,200)
+  assert.equal(root.body.items[0].type,'Folder')
+  assert.ok(queries[0].limit>0)
+  const offset=queries[0].limit
+  const page=await filePost({...browse,path:directory,offset})
+  assert.equal(page.status,200)
+  assert.deepEqual(queries,[{offset:0,limit:offset},{offset,limit:offset}])
+  assert.equal(page.body.offset,offset)
+  assert.equal(page.body.total,offset+2)
+  assert.equal(page.body.hasMore,false)
+  assert.equal(page.body.items[0].type,'Folder')
+  assert.equal(page.body.items[0].path,directory+'\\System32')
+  assert.deepEqual(page.body.items[1],{type:'File',path:directory+'\\empty.txt',name:'empty.txt',size:0,modified})
+  assert.equal(fixture.writes.length,2)
+  assert.ok(fixture.writes.every(w=>w.path==='/api/v10/flr/'+session+'/browse' && w.redirect==='error'))
+  assert.deepEqual(fixture.writes[1].body,{path:directory})
+})
+
+test('VM file browser handles capped appliance pages and rejects stale or invalid listings',async t=>{
+  const {fixture,browse}=vmFiles(t)
+  const item={type:'Folder',itemPath:'/usr',name:'local'}
+  let page={offset:0,limit:1,totalCount:null,results:[item]}
+  fixture.accept=()=>Response.json(page)
+  const input={...browse,path:'/usr'}
+  const first=await filePost(input)
+  assert.equal(first.status,200)
+  assert.equal(first.body.hasMore,true)
+  assert.equal(first.body.items[0].path,'/usr/local')
+  assert.equal((await filePost({...input,offset:1})).status,502)
+  page={offset:0,limit:1,totalCount:0,results:[]}
+  assert.equal((await filePost(input)).body.hasMore,false)
+  page.results=[{...item,itemPath:'/usr/../other'}]
+  assert.equal((await filePost(input)).status,502)
+})
+
+test('Close session requests only the VM file session stop and follows its actual state',async t=>{
+  const {fixture,stop}=vmFiles(t)
+  fixture.session.fileLevelRestoreJobInfo.isFlrSessionReady=false
+  fixture.accept=()=>new Response(null,{status:204})
+  const result=await filePost(stop)
+  assert.ok(result.status===200 || result.status===202)
+  assert.deepEqual(result.body,{stopping:true})
+  assert.deepEqual(fixture.writes,[{path:'/api/v10/jobSessions/'+session+'/stop',body:undefined,redirect:'error'}])
+  fixture.session.status='Canceling'
+  assert.equal((await status()).body.fileSession.stopping,true)
+  fixture.session.status='Canceled'
+  assert.equal((await status()).body.fileSession.active,false)
+})
+
+test('A lost VM file session stop response never causes automatic replay',async t=>{
+  const {fixture,stop}=vmFiles(t)
+  fixture.accept=()=>{throw Error('private-field')}
+  assert.ok((await filePost(stop)).status>=500)
+  assert.equal(fixture.writes.length,1)
+  assert.equal(fixture.renewals,0)
+})
+
+test('File-level recovery links only appear for ready sessions with a secure portal URL',async t=>{
+  const {fixture}=vmFiles(t)
   fixture.session.fileLevelRestoreJobInfo={isFlrSessionReady:false,flrLink:{url:'https://helper.example.test/files'}}
   assert.equal((await status()).body.fileUrl,undefined)
   fixture.session.fileLevelRestoreJobInfo.isFlrSessionReady=true

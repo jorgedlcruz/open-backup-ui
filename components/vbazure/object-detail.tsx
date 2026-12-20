@@ -1,9 +1,9 @@
 'use client'
 // Open Backup UI v1.6.0
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, CalendarDays, Clock3, DatabaseBackup, FileStack, HardDrive, Info, Layers3, RefreshCw, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarDays, Clock3, DatabaseBackup, HardDrive, Info, Layers3, RefreshCw, type LucideIcon } from 'lucide-react'
 import { DataLoading } from '@/components/ui/data-loading'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -11,7 +11,7 @@ import { Notice, useEvidence } from '@/components/investigation/shared'
 import { applicationRequest } from '@/lib/api/application-request'
 import { cn } from '@/lib/utils'
 import type { AzureObjectDetail, AzureRestorePoint } from '@/lib/vbazure/object-points'
-import { actionLabel, pointStatus, policyHref, restoreHref } from '@/lib/vbazure/object-view'
+import { actionLabel, pointStatus, policyHref, restoreHref, retainedPointSummary } from '@/lib/vbazure/object-view'
 import { updateQuery } from './inventory-table'
 import { bytes, hrefFor, number, Protection, stamp, Status } from './presentation'
 import { PointHistory } from './object-history'
@@ -30,7 +30,7 @@ function age(value:string|undefined, asOf:string) {
   if (minutes<1440) return Math.floor(minutes/60) + ' h ' + minutes%60 + ' min'
   return Math.floor(minutes/1440) + ' d ' + Math.floor(minutes/60)%24 + ' h'
 }
-function Stat({label,icon:Icon,value,note}:{label:string;icon:LucideIcon;value:string;note:string}) {
+function Stat({label,icon:Icon,value,note}:{label:string;icon:LucideIcon;value:string;note:ReactNode}) {
   return <div className={cn(ops.metric,ui.metric,styles.stat)}>
     <div className={ops.metricLabel}>{label}<Icon size={17}/></div>
     <div className={ops.metricValue}>{value}</div><p>{note}</p>
@@ -39,33 +39,42 @@ function Stat({label,icon:Icon,value,note}:{label:string;icon:LucideIcon;value:s
 
 function Summary({detail}:{detail:AzureObjectDetail}) {
   const {object,points,asOf,policies} = detail
-  const retained = points.filter(p=>!p.corrupted)
-  const oldest = retained.at(-1), latest=retained[0]
+  const {retained,byKind,oldest,latest,backupBytes,files,knownFiles,complete} = retainedPointSummary(detail)
   const jobs = policies.filter(p=>object.policyIds.includes(p.id))
   const count = (n:number) => object.pointsComplete ? number(n) : n ? number(n)+'+' : '—'
+  const fileNote = !files ? object.pointsComplete ? 'No retained backups' : 'History unavailable'
+    : knownFiles < files ? 'Sizes reported for '+number(knownFiles)+' of '+number(files)+' files'
+    : !complete ? 'Partial backup history'
+    : byKind.Archive ? 'Backup and archive files' : 'Retained backup files only'
+  const kinds = (['Snapshot','Backup','Archive','Continuous','Other'] as const).filter(kind=>
+    byKind[kind] || (latest?.source==='virtualMachines' && (kind==='Snapshot' || kind==='Backup')))
   return <>
     <div className={ops.metrics}>
       <Stat label="Latest point age" icon={Clock3} value={age(latest?.at,asOf)}
         note={latest ? stamp(latest.at)+' UTC' : 'No retained point reported'}/>
-      <Stat label="Restore points" icon={Layers3} value={count(retained.length)}
-        note={oldest ? 'Oldest · '+date(oldest.at) : object.pointsComplete ? 'No retained history' : 'History unavailable'}/>
+      <Stat label="Restore points" icon={Layers3} value={count(retained)}
+        note={retained ? <span className={styles.breakdown}>{kinds.map(kind=>{
+          const n = byKind[kind]
+          return <button key={kind} type="button" className={styles.kind} data-kind={kind} disabled={!n}
+            onClick={()=>updateQuery({kind,date:null,status:null})}>
+            <strong>{count(n)}</strong> {kind.toLowerCase()}{n!==1 && kind!=='Continuous' && kind!=='Other' ? 's' : ''}
+          </button>
+        })}</span> : object.pointsComplete ? 'No retained history' : 'History unavailable'}/>
+      <Stat label="Total backup size" icon={DatabaseBackup}
+        value={(backupBytes != null && !complete ? '≥ ' : '')+bytes(backupBytes)} note={fileNote}/>
       <Stat label="Source size" icon={HardDrive} value={bytes(object.sizeBytes)}
         note={detail.properties.find(p=>p.label==='VM size')?.value || object.type}/>
-      <Stat label="Latest point size" icon={FileStack} value={bytes(latest?.sizeBytes)}
-        note={latest ? [latest.kind,latest.pointType,latest.tier].filter(Boolean).join(' · ') : 'No point size reported'}/>
     </div>
     <section className={cn(ops.panel,styles.summary)} aria-label="Protection summary">
       <div>
-        <h2>Protection</h2>
-        <div className={ui.tags}>
-          {object.protection.length ? object.protection.map(kind=><button key={kind} type="button"
-            className={styles.kind} onClick={()=>updateQuery({kind,date:null})}>
-            <Protection kinds={[kind]}/><strong>{number(retained.filter(p=>p.kind===kind).length)}</strong>
-          </button>) : <span className={ui.secondary}>No retained points reported.</span>}
-          {retained.length < points.length && <button type="button" className={ops.danger} onClick={()=>updateQuery({status:'Corrupted',kind:null,date:null})}>
-            {points.length-retained.length} corrupted
-          </button>}
-        </div>
+        <h2>Latest point size</h2>
+        {latest ? <button type="button" className={ui.headerLink} onClick={()=>updateQuery({point:latest.id,properties:null})}>
+          {[bytes(latest.sizeBytes),latest.kind,latest.pointType,latest.tier].filter(Boolean).join(' · ')}<ArrowUpRight size={13}/>
+        </button> : <span className={ui.secondary}>No retained points reported.</span>}
+        {oldest && <span className={ui.secondary}>Oldest · {date(oldest.at)}</span>}
+        {retained < points.length && <button type="button" className={ops.danger} onClick={()=>updateQuery({status:'Corrupted',kind:null,date:null})}>
+          {number(points.length-retained)} corrupted
+        </button>}
       </div>
       <div><h2>Jobs & policies</h2>
         {jobs.length ? jobs.map(job=><Link key={job.id} className={cn(ui.headerLink,styles.job)} href={policyHref(object.id,job.id)}>

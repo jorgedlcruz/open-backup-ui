@@ -79,11 +79,13 @@ function Disks({draft,options,change}:{draft:AzureRestoreDraft;options:AzureRest
   </fieldset>
 }
 
-export function Impact({draft}:{draft:AzureRestoreDraft}) {
+export function Impact({draft,vmFiles}:{draft:AzureRestoreDraft;vmFiles?:boolean}) {
   const {operation,mode}=draft
   const writes=mode==='original' && !['retrieve','files'].includes(operation)
   const message=operation==='retrieve'?'Retrieval may incur Azure charges and can take several hours. The original archive stays in place.'
-    :operation==='files'?'Starts a file recovery session. Choose the files in the Veeam recovery portal when it is ready.'
+    :vmFiles && mode==='download'?'Browse and download in the Veeam portal. To browse directly in Open Backup UI, choose Original location and a service account.'
+    :vmFiles?'Browse in Open Backup UI. The service account also enables recovery to the original VM through Veeam. Starting the session does not copy or replace files.'
+    :operation==='files'?'Starts a temporary file recovery session. No files are copied at startup. Close the session when finished to release the worker.'
     :writes?operation==='vm'?'Restoring in place can stop the original VM and replace its current disks. Changes since the selected point can be lost.'
     :'Restoring to the original location can overwrite current data. Changes since this point can be lost.'
     :'This restore creates resources at the selected destination and may incur Azure charges. Verify the target and name.'
@@ -132,7 +134,7 @@ export function RestoreFields({context,draft,change,busy,ready}:{context:Restore
       {modes.map(value=><button type="button" key={value} aria-pressed={mode===value}
         onClick={()=>{if(value!==mode) reset(value,serviceAccountId)}}>{destinations[value]}</button>)}
     </div>}
-    <Impact draft={draft}/>
+    <Impact draft={draft} vmFiles={operation==='files' && context.point.source==='virtualMachines'}/>
     {accountRequired && <Choice label="Azure service account" items={context.options.serviceAccounts}
       value={serviceAccountId} change={value=>reset(mode,value)}/>}
     {accountRequired && !context.options.serviceAccounts.length && <Notice>No service account has the required recovery role for this workload.</Notice>}

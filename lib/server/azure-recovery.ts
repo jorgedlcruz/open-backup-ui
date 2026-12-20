@@ -13,6 +13,7 @@ import { restoreActions, restoreModes } from '../vbazure/restore-actions'
 import { buildRestoreSpec, restoreDraftSchema, type AzureRestoreDraft, type AzureRestoreSpec } from '../vbazure/restore-spec'
 import { destinations, operations, type RecoveryProgress, type RecoveryReview, type RestoreContext } from '../vbazure/recovery'
 import { isAzureRecoveryType } from '../vbazure/recovery-sessions'
+import { vmFileSession } from './azure-files'
 
 const id = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i)
 const subject = z.object({ object: z.string().regex(/^[a-zA-Z]+:[\w-]{1,512}$/), point: id })
@@ -175,8 +176,10 @@ export async function getAzureRecoveryStatus(client:AzureClient, sessionId:strin
     throw new RecoveryError('The recovery session was not found.',404)
   }
   const log=record(await read(path+'/log').catch(()=>null))
-  return {sessionId, status:azureStatus(session.status), state:text(session.status),
-    started:instant(session.executionStartTime),ended:instant(session.executionStopTime),fileUrl:filePortal(session),
+  const fileSession=vmFileSession(session)
+  return {sessionId, status:azureStatus(session.status), state:text(session.status),fileSession,
+    started:instant(session.executionStartTime),ended:instant(session.executionStopTime),
+    fileUrl:!fileSession || fileSession.ready ? filePortal(session) : undefined,
     log:rows(!log.jobSessionId || log.jobSessionId===sessionId ? log.log : []).slice(-40).map(entry=>({
       at:instant(entry.logTime) || instant(entry.executionStartTime),
       message:text(entry.message),status:azureStatus(entry.status),

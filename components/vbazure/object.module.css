@@ -9,11 +9,17 @@
 .summary > div { padding:0 20px; min-width:0; overflow-wrap:anywhere }
 .summary > div + div { border-left:1px solid var(--border) }
 .summary h2 { font-size:var(--ops-small,12px); color:var(--muted-foreground); margin:0 0 8px; font-weight:500 }
-.kind,.views,.views button,.counts,.counts button,.restore,.lock { display:flex; align-items:center; gap:7px }
-.kind,.restore,.views button { cursor:pointer; font-size:var(--ops-small,12px); border-radius:var(--ops-control-radius,6px); font-weight:500 }
-.kind { border:1px solid var(--border); padding:5px 9px; font-variant-numeric:tabular-nums }
-.kind strong { font-weight:650 }
-.kind:hover,.views button:hover { background:color-mix(in srgb,var(--ops-accent) 9%,transparent) }
+.breakdown { display:flex; flex-wrap:wrap; gap:4px 12px; font-variant-numeric:tabular-nums }
+.kind { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; cursor:pointer }
+.kind::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--ops-chart-active) }
+.kind[data-kind=Snapshot]::before { background:var(--ops-chart-success) }
+.kind[data-kind=Archive]::before { background:var(--ops-chart-warning) }
+.kind strong { color:var(--foreground); font-weight:600 }
+.kind:disabled { cursor:default; opacity:.7 }
+.kind:not(:disabled):hover { color:var(--ops-accent); text-decoration:underline; text-underline-offset:3px }
+.views,.views button,.counts,.counts button,.restore,.lock { display:flex; align-items:center; gap:7px }
+.restore,.views button { cursor:pointer; font-size:var(--ops-small,12px); border-radius:var(--ops-control-radius,6px); font-weight:500 }
+.views button:hover { background:color-mix(in srgb,var(--ops-accent) 9%,transparent) }
 .job + .job { margin-top:6px }
 .pair { display:contents }
 .types { display:flex; gap:5px 14px; align-items:center; flex-wrap:wrap }

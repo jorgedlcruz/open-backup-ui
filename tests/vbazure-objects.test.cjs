@@ -23,7 +23,7 @@ test('a protected object link preserves its exact ID through the page and API ro
   }
 })
 const {collectObjectDetail,readAzureRestorePoint} = require('../lib/vbazure/object-points.ts')
-const {actionLabel, pointExport, pointList, policyHref, restoreHref} = require('../lib/vbazure/object-view.ts')
+const {actionLabel, pointExport, pointList, policyHref, restoreHref, retainedPointSummary} = require('../lib/vbazure/object-view.ts')
 const uid = n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
 const daysAgo = n=>new Date(Date.now()-n*86400000).toISOString()
 const vm = {id:'virtualMachines:vm-id',resourceId:'vm-id',name:'Demo',type:'Virtual machine',policyIds:['policy-a']}
@@ -88,6 +88,41 @@ test('all generations are paged by stable object ID, not name, with only support
   const rows=pointExport(detail,filtered.rows)
   assert.equal(rows.length,1);assert.equal(rows[0]['GFS flags'],'Daily, Monthly');assert.equal(rows[0]['Size bytes'],0)
   assert.equal(rows[0]['Complete history'],false)
+})
+
+test('retained totals count snapshots separately and sum unique backup and archive files, never whole chains',async()=>{
+  const full = {...point,backupSizeBytes:180,latestChainSizeBytes:240}
+  const incremental = {...point,id:uid(4),type:'Incremental',backupSizeBytes:60,latestChainSizeBytes:240}
+  const archive = {...point,id:uid(5),accessTier:'Archive',backupSizeBytes:100}
+  const {read}=appliance({
+    '/api/v10/protectedItem/virtualMachines/vm-id':protectedVm,
+    '/api/v10/restorePoints/virtualMachines':[full,snapshot,incremental,archive,full,{...corrupt,backupSizeBytes:450}],
+  })
+  const detail=await collectObjectDetail(read,inventory,vm)
+  const summary=retainedPointSummary(detail)
+  assert.deepEqual(summary.byKind,{Snapshot:1,Backup:2,Archive:1,Continuous:0,Other:0})
+  assert.equal(summary.retained,4)
+  assert.equal(summary.latest.id,snapshot.id)
+  assert.equal(summary.knownFiles,3)
+  assert.equal(summary.backupBytes,340)
+  assert.equal(summary.complete,true)
+})
+
+test('backup totals distinguish zero bytes, unknown file sizes and incomplete history',()=>{
+  const summary=(sizes,pointsComplete=true)=>retainedPointSummary({object:{pointsComplete},points:[
+    {kind:'Snapshot',sizeBytes:300},{kind:'Continuous',sizeBytes:500},...sizes.map(sizeBytes=>({kind:'Backup',sizeBytes})),
+  ]})
+  assert.equal(summary([]).backupBytes,0)
+  assert.equal(summary([0]).complete,true)
+  assert.equal(summary([0]).backupBytes,0)
+  assert.equal(summary([undefined]).backupBytes,undefined)
+  assert.equal(summary([],false).backupBytes,undefined)
+  assert.equal(summary([24],false).complete,false)
+  const partial=summary([15,undefined,5])
+  assert.equal(partial.backupBytes,20)
+  assert.equal(partial.complete,false)
+  assert.equal(partial.knownFiles,2)
+  assert.equal(partial.files,3)
 })
 
 test('authoritative restore validation rejects another owner, another point, invalid routes, expired authentication and malformed evidence',async()=>{

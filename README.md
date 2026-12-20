@@ -18,6 +18,7 @@ See what is protected, investigate failures, plan storage and recover data from 
 - **Cost Explorer** saves daily predictions automatically. Compare changes by policy and region across 7, 30, 90 or 365 days.
 - **SLA Radar** shows planned and achieved protection for each VM. **Worker Insights** shows regional capacity, worker wait times and quota or storage bottlenecks.
 - **Jobs & Policies** and **Sessions** connect classic and SLA-based schedules to individual runs, workload results and logs. **Protected Data** shows each resource's full retained history. Start a recovery from a point and follow its session. Add Azure licensing and protection metrics in **Kiosk Builder**.
+- **Protected Data** breaks down snapshots, backups and archive points per resource and totals the retained backup file sizes. Select a VM point and choose **Restore → File-level recovery → Original location** with a service account to browse files inside Open Backup UI. Browsing is read-only. Choose **Close session** when finished. For download-only sessions, use the Veeam portal.
 
 [Read about the Azure views and how estimates are calculated](docs/releases/v1.6.0.md)
 
