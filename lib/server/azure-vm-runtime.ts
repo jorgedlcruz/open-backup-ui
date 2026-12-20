@@ -5,6 +5,7 @@ import type { VmPlacement, VmRuntime, VmRecoveryDetails } from '../vbazure/recov
 import type { AzureClient } from './vbazure'
 import { readAzureVmRuntime } from './azure-vm-arm'
 import { rememberVmDetails } from './azure-vm-details'
+import { checkSelection, discoverAccess, readReader } from './azure-access'
 
 const equal=(a:unknown,b:unknown)=>!!text(a) && text(a).toLowerCase()===text(b).toLowerCase()
 const region=(s:unknown)=>text(s).replace(/\s/g,'').toLowerCase()
@@ -35,14 +36,25 @@ async function resolveVm(client:AzureClient,vm:VmPlacement,signal:AbortSignal) {
 
 // Veeam may omit a public IP even for a VM with an associated static address.
 // Only a complete Azure NIC read can positively establish an empty list.
-export async function vmRuntime(client:AzureClient,vm:VmPlacement,inventoryOnly=false):Promise<VmRuntime|undefined> {
+async function verifiedReader(client:AzureClient) {
+  const reader=await readReader(client)
+  if (reader) {
+    const signal=AbortSignal.timeout(4000)
+    const selected=await discoverAccess({...client,request:(path,options)=>client.request(path,{...options,signal})},false)
+    checkSelection(selected,reader)
+  }
+  return reader
+}
+
+export async function vmRuntime(client:AzureClient,vm:VmPlacement,inventoryOnly=false,
+  getReader=()=>verifiedReader(client)):Promise<VmRuntime|undefined> {
   const signal=AbortSignal.timeout(inventoryOnly ? 2500 : 7500)
   const row=await resolveVm(client,vm,signal).catch(()=>undefined)
   if (!row) return vm.runtime
-  const arm=inventoryOnly ? undefined : await readAzureVmRuntime(client.id,{
+  const arm=inventoryOnly ? undefined : await getReader().then(reader=>readAzureVmRuntime(client.id,{
     azureId:text(row.azureId),tenantId:text(row.tenantId),subscriptionId:text(row.subscriptionId),
     azureEnvironment:text(row.azureEnvironment),
-  },signal).catch(()=>undefined)
+  },signal,reader)).catch(()=>undefined)
   const observed:VmRuntime={...vm.runtime}
   const at=new Date().toISOString()
   if (arm?.powerState) observed.powerState={at,via:'Azure',value:arm.powerState}
@@ -59,10 +71,12 @@ export async function vmRuntime(client:AzureClient,vm:VmPlacement,inventoryOnly=
 
 export async function observeVmRecovery(client:AzureClient,id:string,details:VmRecoveryDetails,finished:boolean) {
   const {source,target}=details
+  let access:ReturnType<typeof verifiedReader>|undefined
+  const getReader=()=>access ??= verifiedReader(client)
   const [from,to]=await Promise.all([
-    vmRuntime(client,source,!finished),
+    vmRuntime(client,source,!finished,getReader),
     // Until the restore completes a matching VM might be a pre-existing resource.
-    finished ? vmRuntime(client,target) : target.runtime,
+    finished ? vmRuntime(client,target,false,getReader) : target.runtime,
   ])
   if (JSON.stringify(from)===JSON.stringify(source.runtime) && JSON.stringify(to)===JSON.stringify(target.runtime)) return
   source.runtime=from

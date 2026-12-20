@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import Link from 'next/link'
 import { CalendarClock, Cloud, Cpu, DatabaseBackup, Folder, Globe, HardDrive, MapPin, Network, Power } from 'lucide-react'
 import { RecoveryConnector, RecoveryDiagram, RecoveryNode, type RecoveryFact, type RecoveryPhase } from '@/components/activity/recovery-diagram'
 import type { AzureStatus } from '@/lib/vbazure/model'
@@ -104,7 +105,7 @@ export function VmRestoreDiagram({details,status,compact=false,appliance,tier}:P
     {status && <details className={styles.evidence}>
       <summary>How current are these readings?</summary>
       <p>Power shows the last Azure check. Portal readings stay at the time shown. Refresh checks Veeam inventory and, when configured, Azure Resource Manager. Hover over an IP to see its source and timestamp.</p>
-      {target.runtime?.powerState?.via!=='Azure' && <p>For live checks, configure a read-only Azure application for this appliance using the VBAZURE_ARM settings on the Open Backup UI server.</p>}
+      {target.runtime?.powerState?.via!=='Azure' && <p>For automatic power and network checks, configure <Link className="underline" href="/settings/data-sources/azure">Azure access</Link> in Data Sources.</p>}
     </details>}
     {!compact && fields.length>0 && <table className={styles.details} aria-label="Azure placement details">
       <thead><tr><th scope="col">Placement</th><th scope="col">Source VM</th><th scope="col">{targetLabel}</th></tr></thead>

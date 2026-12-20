@@ -37,6 +37,7 @@ export type AzureObject = {
     byKind: Partial<Record<AzureProtection, number>>
     gfs: string[]
     latest?: import('./object-points').AzureRestorePoint
+    direct?: import('./object-points').AzureRestorePoint
   }
   points: AzureEvent[]
   tasks: AzureEvent[]

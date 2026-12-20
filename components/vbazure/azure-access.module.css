@@ -1,0 +1,33 @@
+/* Open Backup UI v1.6.0 */
+.page { max-width:1220px }
+.back,.layout h2,.message { display:flex; gap:8px; align-items:center }
+.back { color:var(--ops-accent); font-size:12px; width:fit-content }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(275px,31%); gap:20px; align-items:start }
+.layout fieldset,.layout form,.layout aside { min-width:0 }
+.layout section,.layout footer { padding:20px 23px; display:grid; gap:15px; font-size:13px }
+.layout section + section,.layout footer { border-top:1px solid var(--border) }
+.layout h2 { font-size:15px; font-weight:650; overflow-wrap:anywhere }
+.layout h2 svg,.message svg { color:var(--ops-accent); flex:none }
+.layout p,.layout small,.layout dt,.layout footer span { font-size:12px; line-height:1.6; color:var(--muted-foreground); font-weight:400 }
+.layout small { display:block; font-size:11px; font-variant-numeric:tabular-nums }
+.layout label { display:grid; gap:7px; min-width:0; font-weight:550; overflow-wrap:anywhere }
+.fields { display:grid; grid-template-columns:1fr 1fr; gap:15px }
+.layout select,.layout input:not([type=checkbox]) {
+  width:100%; min-width:0; min-height:38px; padding:7px 10px; border-radius:8px; border:1px solid var(--border);
+  background:color-mix(in srgb,var(--background) 28%,transparent); color:var(--foreground); font-size:13px; font-weight:400;
+}
+.layout input:disabled { opacity:.55 }
+.layout option { background:var(--popover); color:var(--popover-foreground) }
+.layout input:focus-visible { outline:2px solid var(--ops-accent); outline-offset:2px }
+.layout dl { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:5px 20px }
+.layout dd { font-size:12px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.layout .tick { display:flex; gap:10px; line-height:1.5; align-items:flex-start; cursor:pointer }
+.tick input { margin-top:3px; width:14px; height:14px; flex:none; accent-color:var(--ops-accent) }
+.scope { padding:12px 14px; border:1px solid var(--border); border-radius:8px; display:grid; gap:12px }
+.scope:has(input:checked) { border-color:color-mix(in srgb,var(--ops-accent) 50%,var(--border)); background:color-mix(in srgb,var(--ops-accent) 5%,transparent) }
+.layout footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center }
+.layout summary { cursor:pointer; font-size:12px; color:var(--muted-foreground) }
+.layout details p { margin:12px 0 }
+.message { margin:0 0 18px; padding:12px 15px; border-radius:9px; background:color-mix(in srgb,var(--ops-accent) 9%,transparent) }
+@media(max-width:970px) { .layout,.fields { grid-template-columns:1fr } }
+@media(max-width:600px) { .layout dl { grid-template-columns:1fr } .layout section { padding:16px } }

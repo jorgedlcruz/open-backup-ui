@@ -10,6 +10,8 @@ import { DataLoading } from '@/components/ui/data-loading'
 import { atlasScope } from '@/lib/vbazure/cost-atlas'
 import { AzureHeader } from './azure-header'
 import { CostPredictions } from './cost-predictions'
+import { ActualSpend } from './cost-variance'
+import { CostOptimization } from './cost-optimization'
 import { PredictionHistory, historyRanges } from './cost-explorer'
 import { updateQuery } from './inventory-table'
 import { useAzureCosts, useCostHistory } from './use-costs'
@@ -24,6 +26,7 @@ export function CostAtlas() {
   const range = Number(params.get('days'))
   const days = historyRanges.includes(range) ? range : 30
   const [annual, setAnnual] = useState(false)
+  const [revision,setRevision]=useState(0)
   const predictions = useAzureCosts()
   const history = useCostHistory(days)
   // Load both panels independently, but never compare different appliances
@@ -38,7 +41,7 @@ export function CostAtlas() {
 
   return <div className={ops.console}>
     <AzureHeader view="costs" sourceName={source?.name} asOf={live?.asOf ?? saved?.asOf}
-      refreshing={predictions.loading || history.loading} onRefresh={() => { predictions.refresh(); history.refresh() }} />
+      refreshing={predictions.loading || history.loading} onRefresh={() => { predictions.refresh(); history.refresh(); setRevision(n=>n+1) }} />
     {live?.data.warnings?.length ? <Notice>{live.data.warnings.join(' ')} Predictions may be partial.</Notice> : null}
     <section key={source?.id} className={ops.panel} aria-label="Cost Atlas">
       <FilterWorkspace label="Cost Atlas filters" activeCount={filterCount} onClear={clear}
@@ -66,6 +69,8 @@ export function CostAtlas() {
             selectRegion={region => updateQuery({ region: filters.regions.length === 1 && filters.regions[0] === region ? null : region })} />
           : <DataLoading status="Calculating monthly costs for Azure policies…" />}
         {saved?.warning && <Notice>{saved.warning}</Notice>}
+        {source && !mismatch && <ActualSpend source={source.id} revision={revision}/>}
+        {live && <CostOptimization estimates={live.data.estimates} filters={filters}/>}
         {history.error ? <Notice error>{history.error}</Notice> : mismatch
           ? <Notice>Azure connection changed. Refresh Cost Atlas to compare predictions.</Notice> : saved
           ? <PredictionHistory data={saved} filters={filters} clear={clear} changeDays={n => updateQuery({ days: String(n) })} />

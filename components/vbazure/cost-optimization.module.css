@@ -1,0 +1,31 @@
+/* Open Backup UI v1.6.0 */
+.section {
+  border-top:1px solid var(--border);
+  font-size:var(--ops-small,12px);
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+}
+.section header { padding:16px 20px 12px; }
+.section :is(h2,a,button) { display:flex; align-items:center; gap:7px; width:fit-content; }
+.section h2 { font-weight:600; font-size:var(--ops-text,13px); }
+.section :is(h2,a) svg { flex:none; color:var(--ops-accent); }
+.section p { color:var(--muted-foreground); margin-top:4px; }
+.section li {
+  display:grid;
+  grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.1fr);
+  gap:12px 24px;
+  padding:12px 20px;
+  border-top:1px solid var(--border);
+  overflow-wrap:anywhere;
+}
+.section :is(strong,a,button) { font-weight:550; }
+.section :is(a,button,summary):hover { color:var(--ops-accent); text-decoration:underline; }
+.section .flag { color:var(--ops-warning); }
+.section button { cursor:pointer; margin:4px 20px 12px; }
+.section button[aria-expanded=true] svg { transform:rotate(180deg); }
+.section details { padding:12px 20px; color:var(--muted-foreground); border-top:1px solid var(--border); }
+.section summary { width:fit-content; cursor:pointer; }
+.section details p { max-width:100ch; }
+@container (max-width:690px) {
+  .section li { grid-template-columns:1fr; }
+}

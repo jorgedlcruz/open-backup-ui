@@ -3,6 +3,8 @@ import { request } from 'node:https'
 import { isIP } from 'node:net'
 import { record, rows, text } from '../vbazure/collect'
 import { readCacheScope } from './read-cache-scope'
+import type { AzureReader } from './azure-access'
+import { queryAzureSpend, type AzureSpend } from '../vbazure/cost-variance'
 
 type AzureVm = {azureId:string;subscriptionId:string;tenantId:string;azureEnvironment:string}
 type Runtime = {powerState?:string;publicIps?:string[];privateIps?:string[]}
@@ -17,18 +19,28 @@ const powerStates=new Map([
 
 // The appliance may use a self-signed certificate. Always verify TLS to Microsoft,
 // use fixed hosts, and never follow redirects or provider-supplied URLs.
-function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:string}) {
+function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:string;query?:string}) {
   return new Promise<Record<string,unknown>>((resolve,reject)=>{
     const login='form' in auth
+    const query=login ? undefined : auth.query
     const req=request({
       hostname:login?'login.microsoftonline.com':'management.azure.com',
-      method:login?'POST':'GET',path,signal,rejectUnauthorized:true,
-      headers:login?{'Content-Type':'application/x-www-form-urlencoded'}:{Authorization:'Bearer '+auth.token},
+      method:login || query?'POST':'GET',path,signal,rejectUnauthorized:true,
+      headers:login?{'Content-Type':'application/x-www-form-urlencoded'}:
+        {Authorization:'Bearer '+auth.token,...(query && {'Content-Type':'application/json'})},
     },res=>{
       res.on('error',reject)
+      if (query && res.statusCode===204) {
+        res.resume()
+        resolve({properties:{columns:[],rows:[]}})
+        return
+      }
       if (res.statusCode!==200) {
         res.destroy()
-        reject(new Error('Microsoft request unavailable'))
+        reject(new ArmError(login?'Microsoft Entra rejected the application sign-in. Check its tenant, ID and secret.':
+          res.statusCode===429?'Azure is limiting cost requests. Try again later.':
+          res.statusCode===403?'Azure denied billing access. Check Cost Management Reader and billing visibility.':
+            'Azure could not return the selected cost data.'))
         return
       }
       const chunks:Buffer[]=[]
@@ -45,7 +57,7 @@ function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:stri
       })
     })
     req.on('error',reject)
-    req.end(login?auth.form:undefined)
+    req.end(login?auth.form:query)
   })
 }
 
@@ -57,10 +69,24 @@ async function bearer(source:string,tenant:string,id:string,secret:string,signal
     grant_type:'client_credentials'}).toString()
   const reply=await microsoft('/'+tenant+'/oauth2/v2.0/token',signal,{form})
   const token=text(reply.access_token)
-  if (!same(reply.token_type,'Bearer') || !token || /\s/.test(token)) throw new Error('No Azure token')
+  if (!same(reply.token_type,'Bearer') || !token || /\s/.test(token)) throw new ArmError('Microsoft Entra did not return an access token.')
   const seconds=Math.min(Number(reply.expires_in),3600)-60
   if (seconds>0) cached={scope,token,until:Date.now()+seconds*1000}
   return token
+}
+
+export class ArmError extends Error {}
+
+// The only billing operation is a fixed, read-only Cost Management query.
+export async function readSpend(source:string,reader:AzureReader,now=new Date()) {
+  const signal=AbortSignal.timeout(28_000)
+  const token=await bearer(source,reader.tenantId,reader.clientId,reader.secret,signal)
+  const results:AzureSpend[]=[]
+  if (reader.costs) for (const scope of reader.scopes) {
+    results.push(await queryAzureSpend(scope.subscriptionId,scope.groups,
+      (path,body)=>microsoft(path,signal,{token,query:JSON.stringify(body)}),now))
+  }
+  return results
 }
 
 type Kind='Microsoft.Compute/virtualMachines'|'Microsoft.Network/networkInterfaces'|'Microsoft.Network/publicIPAddresses'
@@ -74,8 +100,12 @@ function validId(id:unknown,subscription:string,kind:Kind):id is string {
 }
 
 /** Read only the VM identified by Veeam and its associated NICs and IP addresses. */
-export async function readAzureVmRuntime(sourceId:string,resource:AzureVm,signal:AbortSignal):Promise<Runtime|undefined> {
-  const {VBAZURE_ARM_SOURCE_ID:source,VBAZURE_ARM_TENANT_ID:tenant,VBAZURE_ARM_CLIENT_ID:id,VBAZURE_ARM_CLIENT_SECRET:secret}=process.env
+export async function readAzureVmRuntime(sourceId:string,resource:AzureVm,signal:AbortSignal,reader?:AzureReader):Promise<Runtime|undefined> {
+  if (reader && !reader.scopes.some(scope=>same(scope.subscriptionId,resource.subscriptionId))) return
+  const source=reader ? sourceId : process.env.VBAZURE_ARM_SOURCE_ID
+  const tenant=reader?.tenantId ?? process.env.VBAZURE_ARM_TENANT_ID
+  const id=reader?.clientId ?? process.env.VBAZURE_ARM_CLIENT_ID
+  const secret=reader?.secret ?? process.env.VBAZURE_ARM_CLIENT_SECRET
   const {azureId,subscriptionId}=resource
   if (signal.aborted || !source || source!==sourceId || !secret || !id || !uuid.test(id) || !tenant || !uuid.test(tenant) ||
     !same(resource.tenantId,tenant) || resource.azureEnvironment!=='Global' || !uuid.test(subscriptionId) ||

@@ -13,6 +13,13 @@ export type CostCategory = keyof typeof costCategories
 export const costKeys = Object.keys(costCategories) as CostCategory[]
 export type CostComponents = Partial<Record<CostCategory, number | null>>
 
+export type CostRetention = {
+  snapshots: string[]
+  longTermBackup?: string
+  archiveConfigured?: boolean
+  snapshotWarning?: boolean
+}
+
 export type AzureCostRow = {
   id: string
   objectId?: string
@@ -26,6 +33,7 @@ export type AzureCostPolicy = Pick<AzurePolicy, 'id' | 'name' | 'mode' | 'type' 
   currency: string | null
   rows: AzureCostRow[]
   issue?: string
+  retention?: CostRetention
   warnings: string[]
   assumptions: { label: string; ratio: number }[]
 }

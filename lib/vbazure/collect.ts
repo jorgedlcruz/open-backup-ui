@@ -1,6 +1,7 @@
 // Open Backup UI v1.6.0
 import type { AzureEvent, AzureInventory, AzureLicense, AzureObject, AzureOverview, AzurePolicy,
   AzureProtection, AzureRead, AzureSession, AzureStatus } from './model'
+import { directRecovery } from './readiness'
 
 type Row = Record<string, unknown>
 type Page = { items: Row[]; complete: boolean }
@@ -353,11 +354,11 @@ export async function collectAzureCostInputs(read: AzureRead) {
 
 type Group = Awaited<ReturnType<typeof collectFamily>>
 
-async function collectPoints(read: AzureRead, group: Group, sessions: Map<string, AzureSession>, start: string, warn: (message: string) => void) {
+async function collectPoints(read: AzureRead, group: Group, sessions: Map<string, AzureSession>, start: string, asOf: number, warn: (message: string) => void) {
   const { family, objects, resources } = group
   if (!objects.size) return
   for (const item of objects.values()) item.retained = {count:0, corrupted:0, byKind:{}, gfs:[]}
-  const seen = new Set<string>()
+  const seen = new Map<string,boolean>()
   for (const endpoint of family.points) {
     const page = await readAzurePages(read, '/restorePoints/' + endpoint)
     if (!page.complete) {
@@ -377,12 +378,18 @@ async function collectPoints(read: AzureRead, group: Group, sessions: Map<string
         continue
       }
       const key = item.id + ':' + id.toLowerCase()
-      if (seen.has(key)) continue
-      seen.add(key)
+      const corrupted = row.isCorrupted === true || text(row.state).toLowerCase() === 'corrupted'
+      if (seen.has(key)) {
+        if (seen.get(key)!==corrupted) {
+          item.pointsComplete=false
+          warn(family.type + ' restore points include conflicting corruption flags.')
+        }
+        continue
+      }
+      seen.set(key,corrupted)
       const sessionId = text(row.jobSessionId) || undefined
       const session = sessionId ? sessions.get(sessionId) : undefined
-      const kind = pointKind(row)
-      const corrupted = row.isCorrupted === true || row.state === 'Corrupted'
+      const kind = endpoint==='cosmosDb/continuous' ? 'Continuous' : pointKind(row)
       const event: AzureEvent = {
         id, at, kind, sessionId, policyId: session?.policyId, status: corrupted ? 'failed' : 'retained',
         message: corrupted ? 'Corrupted' : undefined,
@@ -399,14 +406,16 @@ async function collectPoints(read: AzureRead, group: Group, sessions: Map<string
         retained.byKind[kind] = (retained.byKind[kind] ?? 0) + 1
         const gfs = text(row.gfsFlags).split(',').map(s=>s.trim()).filter(s=>s && s !== 'None')
         for (const flag of gfs) if (!retained.gfs.includes(flag)) retained.gfs.push(flag)
-        if (!retained.latest || at > retained.latest.at) {
-          retained.latest = {
+        if (!retained.latest || at > retained.latest.at || !retained.direct || at > retained.direct.at) {
+          const candidate = {
             ...event, gfs, corrupted, source: endpoint as NonNullable<typeof retained.latest>['source'],
             state: text(row.state) || undefined, destination: text(row.backupDestination) || undefined,
             retrieval: text(row.dataRetrievalStatus) || undefined, retrievedUntil: instant(row.retrievedDataExpirationDate),
             hasOsDisk: typeof row.hasOsDisk === 'boolean' ? row.hasOsDisk : undefined,
             indexed: typeof row.indexed === 'boolean' ? row.indexed : undefined,
           }
+          if (!retained.latest || at>retained.latest.at) retained.latest=candidate
+          if ((!retained.direct || at>retained.direct.at) && directRecovery(candidate,asOf)) retained.direct=candidate
         }
       }
       if (at >= start) item.points.push(event)
@@ -541,9 +550,12 @@ export async function collectAzureInventory(read: AzureRead, options: ReadOption
     }
   }
   if (!jobPage.complete) warn('Job session history is incomplete.')
-  await parallel(groups, 3, group => collectPoints(read, group, bySession, start, warn))
+  await parallel(groups, 3, group => collectPoints(read, group, bySession, start, Date.parse(asOf), warn))
   if (options.history && objects.length) await collectTasks(read, groups, sessions, options, warn)
   for (const item of objects) {
+    // Keep at most one fallback when the latest retained point needs retrieval
+    // or cannot restore the whole object. Avoid duplicating the normal case.
+    if (item.retained?.direct && item.retained.direct === item.retained.latest) delete item.retained.direct
     item.points.sort((a, b) => b.at.localeCompare(a.at))
     if (!jobPage.complete) item.tasksComplete = false
   }

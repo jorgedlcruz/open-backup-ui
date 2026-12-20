@@ -1,6 +1,8 @@
 // Open Backup UI v1.6.0
 import type { AzureClient } from '../server/vbazure'
 import { costRegion } from './cost-regions'
+import { costRetention } from './cost-retention'
+import { isAzureId } from './job-session'
 import { costKeys, type AzureCostPolicy, type AzureCostRow, type AzureCosts, type CostComponents } from './costs'
 import type { AzureInventory, AzureObject, AzurePolicy } from './model'
 
@@ -97,7 +99,8 @@ const assumptionLabels = {
   dailyChurnRatio: 'Daily change', dataCompressionRatio: 'Compression', diskOccupiedSizeRatio: 'Disk usage',
 }
 
-async function estimate(client: Client, policy: AzurePolicy, inventoryById: ReadonlyMap<string, AzureObject>): Promise<AzureCostPolicy> {
+async function estimate(client: Client, policy: AzurePolicy, inventoryById: ReadonlyMap<string, AzureObject>,
+  template: (id: string) => Promise<Item | undefined>): Promise<AzureCostPolicy> {
   const { id, name, type, mode, enabled, path } = policy
   const output: AzureCostPolicy = { id, name, type, mode, enabled, currency: null, rows: [], warnings: [], assumptions: [] }
   const fields = estimateFields.get(path)
@@ -117,10 +120,14 @@ async function estimate(client: Client, policy: AzurePolicy, inventoryById: Read
     body.selectedItems = policyItems(included.items)
     body.excludedItems = policyItems(excluded.items)
     body.regions = regions.items.map(region => ({ regionId: required(region.id) }))
-    const { items, metadata } = await page(client, path + '/estimateCost', body)
+    const [{ items, metadata }, sla] = await Promise.all([
+      page(client, path + '/estimateCost', body),
+      mode === 'SLA' ? template(text(settings.slaPolicyTemplateId)) : undefined,
+    ])
     const currency = text(metadata.currencyIsoCode).toUpperCase()
     if (!/^[A-Z]{3}$/.test(currency)) throw new EstimateIssue('The appliance did not identify the currency.')
     output.currency = currency
+    output.retention = costRetention(settings, mode, sla, records(metadata.warningGroups))
     output.warnings = records(metadata.warningGroups).map(warning => text(warning.text)).filter(Boolean)
     for (const [field, label] of Object.entries(assumptionLabels)) {
       const ratio = record(metadata.assumptions)[field]
@@ -170,10 +177,24 @@ export async function collectAzureCosts(client: Client, inventory: Pick<AzureInv
   const unique = new Map(inventory.policies.map(policy => [policy.id, policy]))
   const policies = Array.from(unique.values())
   const estimates: AzureCostPolicy[] = []
+  // A template can cover many policies. A missing or unreadable schedule must
+  // never prevent the appliance from providing its own estimate.
+  const templates = new Map<string, Promise<Item | undefined>>()
+  function template(id: string) {
+    if (!isAzureId(id)) return Promise.resolve(undefined)
+    const key = id.toLowerCase()
+    const existing = templates.get(key)
+    if (existing) return existing
+    const read = request(client, '/policyTemplates/slaTemplate/' + key)
+      .then(data => text(data.id).toLowerCase() === key ? record(data.slaConfiguration) : undefined)
+      .catch(() => undefined)
+    templates.set(key, read)
+    return read
+  }
   // Estimation can be expensive. Keep simultaneous simulations bounded.
   for (let index = 0; index < policies.length; index += 3) {
     const batch = policies.slice(index, index + 3)
-    estimates.push(...await Promise.all(batch.map(policy => estimate(client, policy, inventoryById))))
+    estimates.push(...await Promise.all(batch.map(policy => estimate(client, policy, inventoryById, template))))
   }
   const warnings = inventory.warnings?.filter(warning => warning.includes('inventory is incomplete'))
   return { estimates, warnings }

@@ -22,6 +22,7 @@ export const navigationLabels: Record<string,string> = {
   '/analytics/threat-center':'Threat Center', '/analytics/alarms':'Alarms Overview', '/analytics/dashboards':'Dashboards',
   '/analytics/reports':'Report Catalog', '/analytics/saved-reports':'Saved Reports',
   '/settings/licensing':'Licensing', '/settings/data-sources':'Data Sources', '/settings/branding':'Branding',
+  '/settings/data-sources/azure':'Azure access',
   '/settings/ai-settings':'AI Integrations', '/settings/mcp':'MCP', '/settings/telemetry':'Telemetry',
   '/settings/identity/users':'Users', '/settings/identity/roles':'Roles', '/settings/identity/applications':'Applications',
   '/vro':'Recovery Plans', '/k10':'Overview',
@@ -29,6 +30,7 @@ export const navigationLabels: Record<string,string> = {
   '/vbazure/sla':'SLA Radar', '/vbazure/workers':'Worker Insights',
   '/vbazure/jobs':'Jobs & Policies', '/vbazure/objects':'Protected Data', '/vbazure/sessions':'Sessions',
   '/vbazure/recovery-center':'Recovery Center',
+  '/vbazure/recovery-readiness':'Recovery Readiness',
 }
 export type Breadcrumb = { label:string; href?:string; reference?:string }
 type Section = 'vbr'|'vbm'|'vbazure'|'analytics'|'administration'|'vro'|'k10'
@@ -54,6 +56,7 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
     const label=navigationLabels[path]
     if(!label)return []
     const trail:Breadcrumb[]=[{label:'Settings',href:'/settings'}]
+    if(path==='/settings/data-sources/azure')trail.push({label:'Data Sources',href:'/settings/data-sources'})
     if(path.startsWith('/settings/identity/'))trail.push({label:'Identity'})
     return [...trail,{label}]
   }
