@@ -68,7 +68,8 @@ function appliance(t) {
   const other = {...source,id:randomUUID(),host:'second.example.test'}
   site = {
     source,other,selected:source.id,sources:new Map([[source.id,source],[other.id,other]]),token:'test-access',renewals:0,
-    reads:[],writes:[],point:{id:point,resourceHashId:'west-vm',pointInTime:'2026-08-10T12:00:00Z',hasOsDisk:true},
+    reads:[],writes:[],checks:[],validation:{id:randomUUID(),status:'Success',result:[]},
+    point:{id:point,resourceHashId:'west-vm',pointInTime:'2026-08-10T12:00:00Z',hasOsDisk:true},
     account:{accountId:serviceAccountId,purposes:['VirtualMachineRestore'],name:'Restore operator',password:'private-field'},
     network:{id:'net',name:'Recovery network',subscriptionId:'lab',regionName:'UK West',addressSpaces:['10.0.0.0/16']},
     session:{id:session,status:'Success',executionStartTime:'2026-08-11T11:00:00Z'},
@@ -83,11 +84,16 @@ function appliance(t) {
     const resourcePath = endpoint.pathname
     assert.equal(endpoint.host,site.sources.get(site.selected).host)
     if (init.method==='POST') {
+      if(resourcePath===vmPath+'validateRestoreVirtualMachines') {
+        site.checks.push(JSON.parse(init.body))
+        return Response.json(site.validation,{status:202})
+      }
       site.writes.push({path:resourcePath,body:init.body ? JSON.parse(init.body) : undefined,redirect:init.redirect})
       return site.accept(endpoint)
     }
     assert.equal(init.method,'GET')
     site.reads.push(resourcePath)
+    if (resourcePath==='/api/v10/operations/'+site.validation.id) return Response.json(site.finalValidation)
     if (resourcePath==='/api/v10/jobSessions/'+site.session.id) return Response.json(site.session)
     if (site.taskPath && resourcePath===site.taskPath) return Response.json(site.task)
     switch(resourcePath) {
@@ -98,7 +104,7 @@ function appliance(t) {
       case vmPath+'snapshots':return page({vmId:resource.id,name:resource.name,osDisk:disk,serviceAccountId:'source-account'})
       case vmPath+'diskSnapshots':return page(disk)
       case '/api/v10/accounts/azure/service':return page(site.account)
-      case '/api/v10/cloudInfrastructure/subscriptions':return page({id:'lab',name:'Lab'})
+      case '/api/v10/cloudInfrastructure/subscriptions':return page({id:'lab',name:'Lab',tenantId:'lab-tenant',environment:'Global'})
       case '/api/v10/cloudInfrastructure/regions':return page({id:'ukwest',name:'UK West'})
       case '/api/v10/cloudInfrastructure/resourceGroups':return page({id:'rg',name:'New group',subscriptionId:'lab'})
       case '/api/v10/cloudInfrastructure/virtualNetworks':return page(site.network)
@@ -224,6 +230,9 @@ test('Alternate VM recovery binds the selected subnet and the resolved native de
   const selection={...draft,mode:'new',name:'NewVM',subscriptionId:'lab',regionId:'ukwest',resourceGroupId:'rg',
     networkId:'net',subnet:'recovered',vmSizeName:'Standard_B2s'}
   const submit=await approved(selection)
+  assert.equal(fixture.checks.length,1)
+  assert.ok(fixture.checks[0].validationSteps.includes('Permissions'))
+  assert.ok(fixture.checks[0].validationSteps.includes('Subnet'))
   assert.equal((await post({...submit,draft:{...selection,subnet:'different'}})).status,409)
   // A change invisible in the display summary must still break the native payload seal.
   fixture.network.addressSpaces=['10.1.0.0/16']
@@ -233,9 +242,70 @@ test('Alternate VM recovery binds the selected subnet and the resolved native de
   assert.equal((await post(submit)).status,202)
   assert.equal(fixture.writes.length,1)
   const target=fixture.writes[0].body.toAlternative
+  assert.deepEqual(fixture.checks[0].restoreOptions,[{...fixture.writes[0].body,restorePointId:point}])
+  assert.equal(target.subscription.tenantId,'lab-tenant')
+  fixture.session.type='RestoreVms'
+  const details=(await status()).body.vmRestore
+  assert.equal(details.source.name,'West VM')
+  assert.equal(details.target.name,'NewVM')
+  assert.equal(details.target.subnet,'recovered')
+  assert.equal(details.startVmAfterRestore,false)
   assert.equal(target.virtualNetwork.name,'Recovery network')
   assert.equal(target.osDisk.name,'NewVM-os')
   assert.equal(target.subnet.name,'recovered')
+})
+
+test('Native asynchronous placement validation shows warnings and blocks item errors even on operation success',async t=>{
+  const fixture=appliance(t)
+  const selection={...draft,mode:'new',name:'NewVM',subscriptionId:'lab',regionId:'ukwest',resourceGroupId:'rg',
+    networkId:'net',subnet:'recovered',vmSizeName:'Standard_B2s'}
+  const input={...review(),draft:selection}
+  fixture.finalValidation={...fixture.validation,result:[
+    {severity:'Warning',messageId:'The original public IP address is not available',message:'private-field'},
+    {severity:'Warning',messageId:'The CPU quota limit has been exceeded',message:'Maximum allowed: 10, current in use: 4, requested: 2. Workers may take up to: 12.'},
+  ]}
+  fixture.validation.status='Running'
+  const reviewed=await post(input)
+  assert.equal(reviewed.status,200)
+  assert.match(reviewed.body.validationWarnings[0],/public IP/)
+  assert.match(reviewed.body.validationWarnings[1],/quota is 10/)
+  assert.equal(reviewed.body.vmRestore.target.region,'UK West')
+  fixture.validation={...fixture.finalValidation,result:[{severity:'Error',messageId:'Cannot find the resource',message:'Missing subnet private-field'}]}
+  const invalid=await post(input)
+  assert.equal(invalid.status,409)
+  assert.match(invalid.body.error,/subnet/)
+  assert.equal(invalid.body.ticket,undefined)
+  fixture.validation.result=null
+  assert.equal((await post(input)).status,502)
+  assert.deepEqual(fixture.writes,[])
+})
+
+test('New location blocks the native overwrite warning on review and if the name is taken after review',async t=>{
+  const fixture=appliance(t)
+  const selection={...draft,mode:'new',name:'NewVM',subscriptionId:'lab',regionId:'ukwest',resourceGroupId:'rg',
+    networkId:'net',subnet:'recovered',vmSizeName:'Standard_B2s'}
+  const submit=await approved(selection)
+  for(const resource of ['machine','disk']) {
+    fixture.validation.result=[{severity:'Warning',messageId:'The original virtual '+resource+' will be overwritten'}]
+    for (const input of [{...review(),draft:selection},submit]) {
+      const blocked=await post(input)
+      assert.equal(blocked.status,409)
+      assert.match(blocked.body.error,/overwritten/)
+      assert.equal(blocked.body.uncertain,false)
+    }
+  }
+  assert.equal(fixture.writes.length,0)
+})
+
+test('Native rejection identifies the field without showing raw problem details',async t=>{
+  const fixture=appliance(t)
+  const submit=await approved()
+  fixture.accept=()=>Response.json({errors:{'toAlternative.subscription.tenantId':['private-field']},detail:'private-field'},{status:400})
+  const result=await post(submit)
+  assert.equal(result.status,400)
+  assert.equal(result.body.uncertain,false)
+  assert.match(result.body.error,/tenant/)
+  assert.equal(fixture.writes.length,1)
 })
 
 test('Only one concurrent restore dispatches. The receipt is reusable and polling reports the same session',async t=>{

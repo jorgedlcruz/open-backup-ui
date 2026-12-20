@@ -3,6 +3,8 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { ArrowUp, ChevronLeft, ChevronRight, CircleStop, File, Folder, FolderOpen, HardDrive, Loader2, RefreshCw, ShoppingCart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { SearchBox, useEvidence } from '@/components/investigation/shared'
 import { applicationRequest } from '@/lib/api/application-request'
 import { cn } from '@/lib/utils'
@@ -12,32 +14,22 @@ import ops from '@/components/operations/operations.module.css'
 import styles from './file-browser.module.css'
 
 type Session = {source:string; session:string}
-type Props = Session & {vm:string; ready:boolean; stopping:boolean; onStopRequested:()=>void}
+type Props = Session & {vm:string; transferring:boolean; onBusy:(busy:boolean)=>void}
 type FolderLocation = {name:string; path:string; offset:number}
 type Page = {items:FileItem[]; offset:number; limit:number; total?:number; hasMore:boolean; downloadOnly:boolean}
 const route = '/api/vbazure/restore/files'
 const headers = {'Content-Type':'application/json'}
 
-export function AzureFileBrowser(props:Props) {
-  return <SessionBrowser key={JSON.stringify([props.source,props.session])} {...props}/>
-}
-
-function SessionBrowser({source,session,vm,ready,stopping,onStopRequested}:Props) {
-  const [items,setItems] = useState<CartItem[]>([])
-  const [downloadOnly,setDownloadOnly] = useState<boolean>()
-  const [open,setOpen] = useState(false)
-  const [transferring,setTransferring] = useState(false)
-  const cartId=useId()
-  const downloadFrame=useId()
-  const browseButton=useRef<HTMLButtonElement>(null)
+export function CloseFileSession({source,session,transferring,onStopRequested}:Session & {
+  transferring:boolean; onStopRequested:()=>void
+}) {
   const [confirm,setConfirm] = useState(false)
   const [closing,setClosing] = useState(false)
   const [error,setError] = useState('')
   const lock = useRef(false)
-  const busy = closing || stopping
 
   async function closeSession() {
-    if (lock.current || stopping || transferring) return
+    if (lock.current || transferring) return
     lock.current = true
     setClosing(true)
     setError('')
@@ -52,40 +44,52 @@ function SessionBrowser({source,session,vm,ready,stopping,onStopRequested}:Props
     onStopRequested()
   }
 
-  return <section className={cn(ops.panel,styles.browser)} aria-label="File browser">
+  return <AlertDialog open={confirm} onOpenChange={open=>{
+    if (!closing) {setConfirm(open);setError('')}
+  }}>
+    <AlertDialogTrigger asChild>
+      <Button variant="outline" size="sm" disabled={transferring}><CircleStop/>Close session</Button>
+    </AlertDialogTrigger>
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Close this file recovery session?</AlertDialogTitle>
+        <AlertDialogDescription>Veeam will stop the recovery helper and clear your cart. Wait for downloads to finish before closing.</AlertDialogDescription>
+      </AlertDialogHeader>
+      {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={closing}>Cancel</AlertDialogCancel>
+        <AlertDialogAction disabled={closing || transferring} onClick={event=>{event.preventDefault();void closeSession()}}>
+          {closing ? <><Loader2 className="motion-safe:animate-spin"/>Closing…</> : 'Close session'}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+}
+
+export function AzureFileBrowser({source,session,vm,transferring,onBusy}:Props) {
+  const [items,setItems] = useState<CartItem[]>([])
+  const [downloadOnly,setDownloadOnly] = useState<boolean>()
+  const [open,setOpen] = useState(false)
+  const cartId=useId()
+  const downloadFrame=useId()
+  const browseButton=useRef<HTMLButtonElement>(null)
+  return <section className={styles.browser} aria-label="File browser">
     <header className={cn(ops.panelHeading,styles.heading)}>
-      {ready && !busy ? <div className={styles.navigation}>
-        <Button ref={browseButton} variant="ghost" size="sm" aria-pressed={!open} disabled={transferring || confirm}
+      <div className={styles.navigation}>
+        <Button ref={browseButton} variant="ghost" size="sm" aria-pressed={!open} disabled={transferring}
           onClick={()=>setOpen(false)}><FolderOpen/>Browse files</Button>
-        <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={cartId} disabled={transferring || confirm}
+        <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={cartId} disabled={transferring}
           onClick={()=>setOpen(true)}><ShoppingCart/>Recovery cart<span className={styles.count} aria-live="polite">{number(items.length)}</span></Button>
-      </div> : <div><FolderOpen size={18}/><h2>File browser</h2></div>}
-      {!busy && !confirm && <div>
-        {ready && downloadOnly !== undefined && <span className={styles.mode}>{downloadOnly ? 'Download only' : 'Original location'}</span>}
-        <Button variant="outline" size="sm" disabled={transferring} onClick={()=>setConfirm(true)}>
-          <CircleStop/>Close session
-        </Button>
-      </div>}
+      </div>
+      {downloadOnly !== undefined && <span className={styles.mode}>{downloadOnly ? 'Download only' : 'Original location'}</span>}
     </header>
-    {!busy && confirm && <div className={styles.confirm} role="group" aria-label="Confirm session closure">
-      <div><strong>Close this file recovery session?</strong>
-        <p>Veeam will stop the recovery helper and clear your cart. Wait for downloads to finish before closing.</p>
-        {error && <p role="alert">{error}</p>}
-      </div>
-      <Button variant="ghost" size="sm" onClick={()=>{setConfirm(false);setError('')}}>Cancel</Button>
-      <Button size="sm" onClick={closeSession}>Close session</Button>
-    </div>}
-    {busy || !ready ? <div className={ops.empty} role="status"><Loader2 className="animate-spin" size={20}/>
-      {busy ? 'Closing the file recovery session…' : 'Waiting for Veeam to mount the restore point…'}
-    </div> : <div inert={confirm}>
-      <div hidden={open}><Explorer source={source} session={session} cart={items} onMode={setDownloadOnly}
-        toggle={item=>setItems(previous=>toggleItem(previous,item))}/></div>
-      <div id={cartId} hidden={!open}>
-        {open && <AzureFileCart source={source} session={session} vm={vm} downloadOnly={downloadOnly !== false}
-          items={items} setItems={setItems} downloadFrame={downloadFrame}
-          onBusy={setTransferring} onBrowse={()=>{setOpen(false);browseButton.current?.focus()}}/>}
-      </div>
-    </div>}
+    <div hidden={open}><Explorer source={source} session={session} cart={items} onMode={setDownloadOnly}
+      toggle={item=>setItems(previous=>toggleItem(previous,item))}/></div>
+    <div id={cartId} hidden={!open}>
+      {open && <AzureFileCart source={source} session={session} vm={vm} downloadOnly={downloadOnly !== false}
+        items={items} setItems={setItems} downloadFrame={downloadFrame}
+        onBusy={onBusy} onBrowse={()=>{setOpen(false);browseButton.current?.focus()}}/>}
+    </div>
     <iframe title="Recovery ZIP download" name={downloadFrame} hidden/>
   </section>
 }

@@ -6,7 +6,7 @@ import { applicationRequest } from '@/lib/api/application-request'
 import { destinations, needsAccount, type RestoreContext } from '@/lib/vbazure/recovery'
 import { restoreModes, type AzureRestoreMode } from '@/lib/vbazure/restore-actions'
 import type { AzureRestoreDraft, AzureRestoreOptions, RestoreChoice } from '@/lib/vbazure/restore-spec'
-import { RestorePlacement } from './restore-placement'
+import { RestorePlacement, validVmSubnet } from './restore-placement'
 import { Notice } from '@/components/investigation/shared'
 import styles from './restore.module.css'
 
@@ -92,36 +92,37 @@ export function Impact({draft,vmFiles}:{draft:AzureRestoreDraft;vmFiles?:boolean
   return <div className={styles.impact} data-risk={writes}>{vmFiles ? <Info size={16}/> : <AlertTriangle size={16}/>}{message}</div>
 }
 
-export function RestoreFields({context,draft,change,busy,ready}:{context:RestoreContext;draft:AzureRestoreDraft;
-  change:Change;busy:boolean;ready:(ready:boolean)=>void}) {
-  const {operation,mode,serviceAccountId,subscriptionId,regionId}=draft
+export function RestoreFields({context,draft,change,busy,ready,onOptions}:{context:RestoreContext;draft:AzureRestoreDraft;
+  change:Change;busy:boolean;ready:(ready:boolean)=>void;onOptions?:(options:AzureRestoreOptions)=>void}) {
+  const {operation,mode,serviceAccountId,subscriptionId,regionId,networkId}=draft
   const [options,setOptions]=useState(context.options)
   const [error,setError]=useState('')
   const [retry,setRetry]=useState(0)
   const [loading,setLoading]=useState(true)
   const accountRequired=needsAccount(operation,mode)
   const modes=restoreModes(operation,context.point)
+  useEffect(()=>{onOptions?.(options)},[options,onOptions])
+  const canReview=!loading && !error && validVmSubnet(draft,options)
+  useEffect(()=>{ready(canReview)},[ready,canReview])
   useEffect(()=>{
     const controller=new AbortController()
     setError('')
     const needsMore=['sql','postgres','cosmos'].includes(operation) || (mode==='new' && !!serviceAccountId)
     if (!needsMore) {
-      setLoading(false);setOptions(context.options);ready(true)
+      setLoading(false);setOptions(context.options)
       return
     }
     setLoading(true)
-    ready(false)
     recoveryPost<RestoreContext>({step:'options',object:context.object.id,point:context.point.id,
-      selection:{operation,mode,serviceAccountId,subscriptionId,regionId}},controller.signal)
+      selection:{operation,mode,serviceAccountId,subscriptionId,regionId,networkId}},controller.signal)
       .then(result=>{
         if (controller.signal.aborted) return
         if (result.source.id!==context.source.id) throw Error('The selected Azure appliance changed. Reopen this wizard.')
         setOptions(result.options)
-        ready(true)
       }).catch(e=>{if (!controller.signal.aborted) setError(e.message)})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false)})
     return ()=>controller.abort()
-  },[context,operation,mode,serviceAccountId,subscriptionId,regionId,retry,ready])
+  },[context,operation,mode,serviceAccountId,subscriptionId,regionId,networkId,retry])
 
   function reset(next:AzureRestoreMode,account?:string) {
     const defaults=defaultDraft(context,operation,next)

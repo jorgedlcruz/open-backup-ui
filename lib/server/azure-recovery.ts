@@ -14,12 +14,14 @@ import { buildRestoreSpec, restoreDraftSchema, type AzureRestoreDraft, type Azur
 import { destinations, operations, type RecoveryProgress, type RecoveryReview, type RestoreContext } from '../vbazure/recovery'
 import { isAzureRecoveryType } from '../vbazure/recovery-sessions'
 import { vmFileSession } from './azure-files'
+import { vmDetails, rememberVmDetails, sessionVmDetails } from './azure-vm-details'
+import { validateVmRestore, recoveryProblem } from './azure-vm-validation'
 
 const id = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i)
 const subject = z.object({ object: z.string().regex(/^[a-zA-Z]+:[\w-]{1,512}$/), point: id })
 export const recoveryRequest = z.discriminatedUnion('step', [
   subject.extend({ step:z.literal('options'), selection:restoreDraftSchema.pick({
-    operation:true, mode:true, serviceAccountId:true, subscriptionId:true, regionId:true,
+    operation:true, mode:true, serviceAccountId:true, subscriptionId:true, regionId:true, networkId:true,
   }).partial() }).strict(),
   subject.extend({ step:z.literal('review'), source:z.string(), draft:restoreDraftSchema }).strict(),
   subject.extend({ step:z.literal('submit'), source:z.string(), draft:restoreDraftSchema,
@@ -111,7 +113,7 @@ export function prepareReview(client:AzureClient, context:RestoreContext, draft:
   const nonce=randomUUID(), expiresAt=now+10*60_000
   const summary=reviewDetails(context,draft,spec)
   const ticket=[nonce,expiresAt,seal(client,context,draft,spec,summary,nonce,expiresAt)].join('.')
-  return {ticket,expiresAt,summary}
+  return {ticket,expiresAt,summary,vmRestore:vmDetails(context,draft,spec)}
 }
 
 export function verifyReview(client:AzureClient, context:RestoreContext, draft:AzureRestoreDraft, spec:AzureRestoreSpec,
@@ -127,12 +129,11 @@ export function verifyReview(client:AzureClient, context:RestoreContext, draft:A
 const uncertain = () => new RecoveryError('The appliance did not confirm the outcome. Check Azure Sessions before starting another restore.',502,true)
 export async function acceptRestoreResponse(response:Response) {
   if (!response.ok) {
-    await response.body?.cancel().catch(()=>undefined)
     if ([400,401,403,404,409,415,422].includes(response.status)) {
-      const hint = response.status === 403 ? 'Check the operator and service account permissions.' :
-        'Check the restore point, account and destination settings.'
+      const hint = await recoveryProblem(response)
       throw new RecoveryError('Azure rejected this recovery request (HTTP '+response.status+'). '+hint,response.status)
     }
+    await response.body?.cancel().catch(()=>undefined)
     throw uncertain()
   }
   const session = record(await response.json().catch(()=>null))
@@ -145,16 +146,32 @@ export async function runAzureRecovery(client:AzureClient, input:Request) {
   const context = await contextFor(client,input)
   if (input.step==='options') return context
   const spec = buildRestoreSpec(context.point,input.draft,context.options)
-  if (input.step==='review') return prepareReview(client,context,input.draft,spec)
+  if (input.step==='review') {
+    const validationWarnings=input.draft.operation==='vm' && input.draft.mode==='new'
+      ? await validateVmRestore(client,context.point.id,spec.body) : undefined
+    return {...prepareReview(client,context,input.draft,spec),validationWarnings}
+  }
   const workflow = verifyReview(client,context,input.draft,spec,input.ticket)
   const binding = {secret:client.scope,sourceKey:client.id,principalKey:client.historyScope}
-  return receipts.submit(binding,context.point.id,workflow,input.draft.operation,spec,async()=>{
+  const receipt=await receipts.submit(binding,context.point.id,workflow,input.draft.operation,spec,async()=>{
+    // A target may have been created during the review. Check again inside
+    // the reservation so re-opening an accepted receipt never replays a write.
+    if (input.draft.operation==='vm' && input.draft.mode==='new') {
+      try { await validateVmRestore(client,context.point.id,spec.body) }
+      catch (error) {
+        throw new RecoveryError(error instanceof RecoveryError ? error.message :
+          'Veeam could not recheck the VM destination. No restore was started.',409)
+      }
+    }
     try { return await acceptRestoreResponse(await submitAzureRecovery(client,spec)) }
     catch(error) {
       if(error instanceof RecoveryError || error instanceof AzureSourceError) throw error
       throw uncertain()
     }
   })
+  const details=vmDetails(context,input.draft,spec)
+  if (details) await rememberVmDetails(client,receipt.sessionId,details)
+  return receipt
 }
 
 function fileSharePortal(session:Record<string,unknown>) {
@@ -175,9 +192,10 @@ export async function getAzureRecoveryStatus(client:AzureClient, sessionId:strin
   if (text(session.id)!==sessionId || (session.type && !isAzureRecoveryType(text(session.type)))) {
     throw new RecoveryError('The recovery session was not found.',404)
   }
-  const log=record(await read(path+'/log').catch(()=>null))
+  const [entries,vmRestore]=await Promise.all([read(path+'/log').catch(()=>null),sessionVmDetails(client,session)])
+  const log=record(entries)
   const fileSession=vmFileSession(session)
-  return {sessionId, status:azureStatus(session.status), state:text(session.status),fileSession,
+  return {sessionId, status:azureStatus(session.status), state:text(session.status),fileSession,vmRestore,
     started:instant(session.executionStartTime),ended:instant(session.executionStopTime),
     fileUrl:fileSharePortal(session),
     log:rows(!log.jobSessionId || log.jobSessionId===sessionId ? log.log : []).slice(-40).map(entry=>({

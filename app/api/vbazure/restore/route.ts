@@ -30,7 +30,7 @@ export async function POST(request:NextRequest) {
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') || '')) return json({error:'Use JSON for recovery requests.'},415)
   try {
     const input=recoveryRequest.safeParse(await request.json().catch(()=>null))
-    if (!input.success) return json({error:'Check the selected point, recovery options and confirmation.'},400)
+    if (!input.success) return json({error:'Check the selected point and recovery options.'},400)
     return json(await runAzureRecovery(await azureClient(),input.data),input.data.step==='submit'?202:200)
   } catch(error) {return failure(error)}
 }

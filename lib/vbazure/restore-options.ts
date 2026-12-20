@@ -1,5 +1,5 @@
 // Open Backup UI v1.6.0
-import { readAzurePages, record, rows, text } from './collect'
+import { number, readAzurePages, record, rows, text } from './collect'
 import type { AzureObject, AzureRead } from './model'
 import type { AzureRestorePoint } from './object-points'
 import { AzureRestoreError, restoreActions, type AzureDisk, type AzureRestoreDraft, type AzureRestoreOptions,
@@ -8,12 +8,14 @@ import { AzureRestoreError, restoreActions, type AzureDisk, type AzureRestoreDra
 type Row = Record<string, unknown>
 type Query = Record<string, string | number | boolean>
 type Keys = 'subscriptionId' | 'regionId' | 'resourceId' | 'regionName' | 'resourceGroupName' | 'azureId'
+  | 'tenantId' | 'environment' | 'azureEnvironment' | 'availability' | 'status'
 
 const purpose = {
   virtualMachines: 'VirtualMachineRestore', fileShares: 'AzureFiles', sql: 'AzureSqlRestore',
   postgresFlexible: 'PostgresFlexibleServerRestore', 'cosmosDb/repository': 'CosmosRestore', vnets: 'VnetRestore',
 } as const
-const groupFields = ['subscriptionId', 'regionId', 'resourceId'] as const
+const subscriptionFields = ['tenantId','environment','status','availability'] as const
+const groupFields = ['subscriptionId', 'regionId', 'resourceId', 'tenantId', 'azureEnvironment'] as const
 const securityFields = ['subscriptionId', 'regionId', 'resourceGroupName'] as const
 const same = (a: unknown, b: string) => !!b && text(a).toLowerCase() === b.toLowerCase()
 
@@ -48,10 +50,12 @@ function snapshot(row: Row): AzureVmSnapshot {
   if (content.length !== dataDisks.length || (row.osDisk && !osDisk)) throw new AzureRestoreError('Some source disks are missing identifiers.')
   return {
     name: text(row.name), serviceAccountId: text(row.serviceAccountId) || undefined,
-    subscription: choice(record(row.subscription)), region: choice(record(row.region)),
+    subscription: choice(record(row.subscription),subscriptionFields), region: choice(record(row.region)),
+    diskSizeInGb:number(row.diskSizeInGb),
     resourceGroup: choice(record(row.resourceGroup), groupFields), size: text(row.size),
     virtualNetwork: network(record(row.virtualNetwork)), networkSecurityGroup: choice(record(row.networkSecurityGroup), securityFields),
-    subnet: subnet ? { name: subnet } : undefined, availabilityZone: zone ? { name: zone } : undefined, osDisk, dataDisks,
+    subnet: subnet ? { name: subnet, addressSpace:text(record(row.subnet).addressSpace)||undefined } : undefined,
+    availabilityZone: zone ? { name: zone } : undefined, osDisk, dataDisks,
   }
 }
 
@@ -73,7 +77,11 @@ async function vmOptions(read: AzureRead, object: AzureObject, point: AzureResto
       !fromVm.every(item => fromDisks.some(other => item.diskId === other.diskId)))) {
     throw new AzureRestoreError('The source disk lists disagree. Refresh the restore point.')
   }
-  return { snapshot: vm, disks: fromVm.length ? fromVm : fromDisks }
+  // Match the appliance wizard's source account for snapshots. Repository
+  // backups can have an empty account list and use the VM's stored account.
+  const snapshotAccount=disks.complete && disks.items.flatMap(item=>
+    Array.isArray(item.snapshotAccounts) ? item.snapshotAccounts.map(text) : []).find(Boolean)
+  return { snapshot: vm, disks: fromVm.length ? fromVm : fromDisks, sourceServiceAccountId:snapshotAccount || vm?.serviceAccountId }
 }
 
 async function sourceOptions(read: AzureRead, object: AzureObject, point: AzureRestorePoint): Promise<Partial<AzureRestoreOptions>> {
@@ -106,7 +114,7 @@ async function placement(read: AzureRead, options: AzureRestoreOptions, account:
   const get = async (name: string, query: Query) => (await readAzurePages(read, '/cloudInfrastructure/' + name, query)).items
   const vm = options.snapshot
   const subscriptions = await get('subscriptions', { AccountId: account })
-  options.subscriptions = choices(subscriptions.filter(item => item.status !== 'Disabled' && item.availability !== 'NotAvailable'))
+  options.subscriptions = choices(subscriptions.filter(item => item.status !== 'Disabled' && item.availability !== 'NotAvailable'),subscriptionFields)
   const subscriptionId = selected.subscriptionId || vm?.subscription?.id || options.sourceId
   if (!subscriptionId || !options.subscriptions.some(item => item.id === subscriptionId)) return
   const scope = { SubscriptionId: subscriptionId, ServiceAccountId: account }
@@ -130,8 +138,31 @@ async function placement(read: AzureRead, options: AzureRestoreOptions, account:
   })
   options.securityGroups = choices(security.filter(row => (!row.subscriptionId || same(row.subscriptionId, subscriptionId)) &&
     (!row.regionId || same(row.regionId, region))), securityFields)
+  const originalGroup=vm?.networkSecurityGroup
+  if (originalGroup) for (const group of options.securityGroups) {
+    if (same(group.id,originalGroup.id)) group.id=originalGroup.id
+  }
   options.sizes = [...new Set(rows(sizes).filter(item => !item.subscriptionId || same(item.subscriptionId, subscriptionId))
     .map(item => text(item.name)).filter(Boolean))].sort()
+  // Veeam expands a single network by its base64 Azure resource ID.
+  // Only use IDs resolved in the current account, subscription and region.
+  const selectedNet=options.networks.find(net=>net.id===(selected.networkId || vm?.virtualNetwork?.id))
+  if (!selectedNet) return
+  const encoded=encodeURIComponent(Buffer.from(selectedNet.id,'utf8').toString('base64'))
+  const detail=record(await read('/api/v10/cloudInfrastructure/virtualNetworks/'+encoded,
+    {accountId:account,Expand:'Subnets'}).catch(error=>{
+      if ([404,405].includes(Number(record(error).status))) return undefined
+      throw error
+    }))
+  const subnets=record(detail._embeddedResources).subnets
+  if (subnets===undefined) return
+  if (!same(detail.id,selectedNet.id) || !Array.isArray(subnets)) {
+    throw new AzureRestoreError('The subnet list does not match the selected network. Refresh the destination.')
+  }
+  options.subnets=rows(subnets).flatMap(item=>{
+    const name=text(item.name), addressSpace=text(item.addressSpace)
+    return name ? [{id:name,name,...(addressSpace && {addressSpaces:[addressSpace]})}] : []
+  })
 }
 
 /** Run again with freshly resolved object and point immediately before building a request. */

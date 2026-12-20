@@ -14,6 +14,11 @@ export type RestoreChoice = {
   resourceGroupName?: string
   addressSpaces?: string[]
   azureId?: string
+  tenantId?: string
+  environment?: string
+  azureEnvironment?: string
+  status?: string
+  availability?: string
 }
 export type AzureDisk = { diskId: string; diskName: string }
 export type AzureVmSnapshot = {
@@ -23,10 +28,11 @@ export type AzureVmSnapshot = {
   resourceGroup?: RestoreChoice
   region?: RestoreChoice
   size?: string
+  diskSizeInGb?: number
   osDisk?: AzureDisk
   dataDisks?: AzureDisk[]
   virtualNetwork?: RestoreChoice
-  subnet?: { name: string }
+  subnet?: { name: string; addressSpace?: string }
   networkSecurityGroup?: RestoreChoice
   availabilityZone?: { name: string }
 }
@@ -40,6 +46,7 @@ export type AzureRestoreOptions = {
   regions?: RestoreChoice[]
   resourceGroups?: RestoreChoice[]
   networks?: RestoreChoice[]
+  subnets?: RestoreChoice[]
   securityGroups?: RestoreChoice[]
   sizes?: string[]
   targets?: RestoreChoice[]
@@ -115,10 +122,19 @@ function location(options: AzureRestoreOptions, draft: AzureRestoreDraft) {
   const group = choose(options.resourceGroups, draft.resourceGroupId, 'resource group', sameSubscription ? source?.resourceGroup : undefined)
   // Azure permits the resource group itself to be located outside the VM's region.
   checkPlacement(group, sub)
-  const subscription = { id: sub.id, name: sub.name }
+  // Veeam resolves the Azure account in the destination tenant. Keep the
+  // inventory identity from this subscription, even for a simple rename.
+  const tenantId = sub.tenantId || (sameSubscription && source?.subscription?.tenantId) || group.tenantId
+  requireValue(!tenantId || !group.tenantId || tenantId.toLowerCase()===group.tenantId.toLowerCase(),
+    'Select a resource group in the destination tenant.')
+  const subscription = { id: sub.id, name: sub.name,
+    ...(tenantId && {tenantId}), ...(sub.environment && {environment:sub.environment}),
+    ...(sub.status && {status:sub.status}), ...(sub.availability && {availability:sub.availability}) }
   const region = { id: site.id, name: site.name }
   const resourceGroup = {
     id: group.id, name: group.name, subscriptionId: sub.id,
+    ...(tenantId && {tenantId}),
+    ...(group.azureEnvironment && {azureEnvironment:group.azureEnvironment}),
     ...(group.resourceId && { resourceId: group.resourceId }),
     ...(group.regionId && { regionId: group.regionId }),
   }
@@ -141,6 +157,9 @@ function alternativeVm(options: AzureRestoreOptions, draft: AzureRestoreDraft) {
   const originalNetwork = network.id === source.virtualNetwork?.id
   const subnet = draft.subnet || (originalNetwork ? source.subnet?.name : undefined)
   requireValue(subnet && !/[\\/?#]/.test(subnet), 'Enter a subnet name for the selected virtual network.')
+  const liveSubnet=options.subnets && choose(options.subnets,subnet,'subnet')
+  const addressSpace=liveSubnet ? liveSubnet.addressSpaces?.[0] :
+    originalNetwork && subnet===source.subnet?.name ? source.subnet.addressSpace : undefined
   const security = draft.securityGroupId || (sameSite && source.networkSecurityGroup?.id)
     ? choose(options.securityGroups, draft.securityGroupId, 'network security group', sameSite ? source.networkSecurityGroup : undefined)
     : undefined
@@ -155,7 +174,7 @@ function alternativeVm(options: AzureRestoreOptions, draft: AzureRestoreDraft) {
       id: network.id, name: network.name, regionName: network.regionName || region.name,
       ...(network.addressSpaces && { addressSpaces: network.addressSpaces }),
     },
-    subnet: { name: subnet },
+    subnet: { name: subnet, ...(addressSpace && {addressSpace}) },
     ...(security && { networkSecurityGroup: {
       id: security.id, name: security.name, subscriptionId: subscription.id, regionId: region.id,
       ...(security.resourceGroupName && { resourceGroupName: security.resourceGroupName }),

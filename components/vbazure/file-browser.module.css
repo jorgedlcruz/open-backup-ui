@@ -1,8 +1,8 @@
 /* Open Backup UI v1.6.0 */
-.browser { margin-bottom:22px; container-type:inline-size }
-.heading,.heading>div,.toolbar,.crumbs,.crumbs>span,.crumbs button,.item,.confirm { display:flex; align-items:center; gap:9px }
-.heading,.toolbar,.crumbs,.confirm { flex-wrap:wrap }
-.heading { border-bottom:1px solid var(--border) }
+.browser { container-type:inline-size }
+.heading,.heading>div,.toolbar,.crumbs,.crumbs>span,.crumbs button,.item { display:flex; align-items:center; gap:9px }
+.heading,.toolbar,.crumbs { flex-wrap:wrap }
+.browser .heading { padding-block:12px; border-bottom:1px solid var(--border) }
 .mode { font-size:var(--ops-small,12px); color:var(--muted-foreground) }
 .heading svg:first-child:not(:only-child),.crumbs svg,.item svg { flex-shrink:0 }
 .heading>div>svg,.crumbs button svg,button.item svg { color:var(--ops-accent) }
@@ -10,10 +10,6 @@
 .heading .navigation { gap:3px; border:1px solid var(--border); border-radius:9px; padding:3px }
 .navigation [aria-pressed=true],.navigation [aria-expanded=true] { background:color-mix(in srgb,var(--primary) 12%,transparent); color:var(--primary) }
 .count { display:inline-grid; place-items:center; min-width:20px; padding:2px 5px; border-radius:12px; background:color-mix(in srgb,var(--primary) 16%,transparent); font-variant-numeric:tabular-nums }
-.confirm { padding:14px 20px; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--ops-warning) 7%,transparent) }
-.confirm>div { flex:1 1 320px }
-.confirm p { margin-top:4px; color:var(--muted-foreground); font-size:var(--ops-small,12px) }
-.confirm [role=alert] { color:var(--ops-danger,var(--destructive)) }
 .toolbar { padding:13px 18px; gap:10px }
 .toolbar label { flex:0 1 235px; min-width:0 }
 .toolbar input { min-width:0 }
@@ -41,9 +37,8 @@ button.item { font-weight:550 }
 .crumbs bdi,.item bdi { overflow:hidden; white-space:pre; text-overflow:ellipsis }
 .pager { padding-block:7px; font-variant-numeric:tabular-nums }
 @container (max-width:600px) {
-  .heading,.toolbar,.confirm { padding:12px 14px }
+  .heading,.toolbar { padding:12px 14px }
   .toolbar label { flex:1 1 calc(100% - 50px) }
   .crumbs { flex-basis:calc(100% - 50px) }
-  .confirm>div { flex-basis:100% }
   .heading>div { flex-wrap:wrap }
 }

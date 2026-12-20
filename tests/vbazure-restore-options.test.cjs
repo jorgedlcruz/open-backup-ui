@@ -43,7 +43,12 @@ test('VM discovery is point-scoped, role-filtered and produces a valid minimal a
     }
     if (path.endsWith('/subscriptions')) {
       assert.equal(query.AccountId, serviceAccountId)
-      return page([subscription, { id: 'disabled', name: 'Disabled', status: 'Disabled' }])
+      return page([{...subscription,tenantId:'target-tenant',environment:'Global',password:'private'}, { id: 'disabled', name: 'Disabled', status: 'Disabled' }])
+    }
+    if (path.includes('/virtualNetworks/')) {
+      assert.equal(Buffer.from(decodeURIComponent(path.split('/').pop()),'base64').toString(),network.id)
+      assert.deepEqual(query,{accountId:serviceAccountId,Expand:'Subnets'})
+      return {...network,_embeddedResources:{subnets:[{name:'default',addressSpace:'10.1.2.0/24',_links:'private'}]}}
     }
     assert.equal(query.SubscriptionId, 'sub')
     assert.equal(query.ServiceAccountId, serviceAccountId)
@@ -65,12 +70,18 @@ test('VM discovery is point-scoped, role-filtered and produces a valid minimal a
   assert.deepEqual(initial.disks, [disk])
   assert.doesNotMatch(JSON.stringify(initial), /private|hidden|tenant|applicationId|_links/)
   const placements = await getRestoreOptions(read, object, point, draft)
-  assert.deepEqual(placements.subscriptions, [subscription])
+  assert.deepEqual(placements.subscriptions, [{...subscription,tenantId:'target-tenant',environment:'Global'}])
   assert.deepEqual(placements.sizes, [snapshot.size])
   assert.equal(placements.networks[0].id, network.id)
   const spec = buildRestoreSpec(point, draft, placements)
   assert.equal(spec.body.toAlternative.osDisk.diskId, 'os')
   assert.equal(spec.body.toAlternative.virtualNetwork.id, network.id)
+  assert.equal(spec.body.toAlternative.subscription.tenantId,'target-tenant')
+  assert.equal(spec.body.toAlternative.osDisk.resourceGroup.tenantId,'target-tenant')
+  assert.deepEqual(spec.body.toAlternative.subnet,{name:'default',addressSpace:'10.1.2.0/24'})
+  assert.doesNotMatch(JSON.stringify(spec),/private|_links/)
+  assert.throws(()=>buildRestoreSpec(point,{...draft,subnet:'foreign'},placements),/subnet/)
+  assert.throws(()=>buildRestoreSpec(point,draft,{...placements,resourceGroups:[{...group,tenantId:'different'}]}),/tenant/)
   assert.throws(() => buildRestoreSpec(point, draft, { ...placements, networks: [] }), AzureRestoreError)
 })
 

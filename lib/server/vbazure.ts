@@ -22,6 +22,7 @@ const estimates = /^\/(?:policies\/(?:virtualMachines|sql|fileShares|cosmosDb|po
 const reads = [
   /^\/accounts\/(?:azure\/service|standard\/names)$/,
   /^\/cloudInfrastructure\/(?:virtualMachineSizes|virtualNetworks|networkSecurityGroups|sqlServers)$/,
+  /^\/cloudInfrastructure\/virtualNetworks\/(?:[a-zA-Z0-9]|%2[BbFf]|%3[Dd])+$/,
   /^\/(?:system\/(?:about|serverInfo|status|time)|license(?:\/resources)?|overview\/[a-zA-Z]+|operations\/[\w-]+)$/,
   /^\/(?:cloudInfrastructure\/(?:regions|subscriptions|resourceGroups|tenants)|repositories|virtualMachines|databases|fileShares|cosmosDb|postgresFlexibleServers|workers)(?:\/[\w-]+)?$/,
   /^\/(?:policies\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible)|policy\/slaBased\/virtualMachines)(?:\/[\w-]+)?(?:\/(?:selectedItems|regions|excludedItems|excludedDiskItems|protectedItems))?$/,
@@ -103,6 +104,15 @@ const recoveryRoute = /^\/restorePoints\/(virtualMachines|fileShares|sql|postgre
 export async function submitAzureRecovery(client: AzureClient, spec: {path:string; body:Record<string,unknown>}) {
   if (!recoveryRoute.test(spec.path)) throw new AzureSourceError('Invalid Azure recovery operation.',400)
   return recoveryPost(client,spec.path,spec.body)
+}
+
+// The native wizard validates an array even for a single new VM.
+export function checkAzureVmPlacement(client:AzureClient,point:string,body:Record<string,unknown>) {
+  return recoveryPost(client,'/restorePoints/virtualMachines/validateRestoreVirtualMachines',{
+    restoreOptions:[{...body,restorePointId:point}],
+    validationSteps:['Snapshot','Region','Subscription','Permissions','ResourceGroup','StorageAccount',
+      'DiskType','Name','VmSize','AvailabilityZone','AvailabilitySet','Disks','Network','Subnet','SecurityGroup'],
+  })
 }
 
 const fileSessionId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i

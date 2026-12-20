@@ -20,13 +20,39 @@ export type RestoreContext = {
   options: AzureRestoreOptions
 }
 
+export type VmPlacement = {
+  name?:string
+  region?:string
+  size?:string
+  subscription?:string
+  resourceGroup?:string
+  network?:string
+  subnet?:string
+  securityGroup?:string
+  zone?:string
+}
+export type VmRecoveryDetails = {
+  source:VmPlacement
+  target:VmPlacement
+  mode?:'original'|'new'
+  pointTime?:string
+  pointSizeBytes?:number
+  pointKind?:string
+  startVmAfterRestore?:boolean
+  diskCount?:number
+  diskSizeInGb?:number
+}
+
 export type RecoveryReview = {
+  validationWarnings?:string[]
+  vmRestore?:VmRecoveryDetails
   ticket: string
   expiresAt: number
   summary: [string,string][]
 }
 
 export type RecoveryProgress = {
+  vmRestore?:VmRecoveryDetails
   sessionId:string
   status:AzureStatus
   state:string

@@ -1,0 +1,23 @@
+/* Open Backup UI v1.6.0 */
+.diagram { min-width:0; overflow-wrap:anywhere }
+.preview { min-width:0 }
+.diagram[data-compact=false] > section { border:0; border-radius:0; background:transparent }
+.summary {
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px;
+  padding:16px 20px; font-size:12px; font-variant-numeric:tabular-nums;
+}
+.summary:empty { display:none }
+.summary span { display:flex; gap:7px; align-items:center }
+.summary svg { flex:none; width:14px; height:14px; color:var(--muted-foreground) }
+.change { color:color-mix(in srgb,var(--ops-accent) 72%,var(--foreground)); font-weight:650 }
+.absent { color:var(--muted-foreground); font-weight:400 }
+.details { width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px; text-align:start }
+.details :is(td,th) { padding:11px clamp(8px,2vw,21px); border-top:1px solid var(--border); text-align:start }
+.details th { color:var(--muted-foreground); font-weight:500; font-size:12px }
+.details thead { background:color-mix(in srgb,var(--muted) 45%,transparent) }
+@media(min-width:921px) and (min-height:760px) {
+  .preview { position:sticky; top:84px }
+}
+@media(min-width:921px) {
+  .layout[data-vm=true] { grid-template-columns:minmax(0,1fr) clamp(270px,32%,360px) }
+}

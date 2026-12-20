@@ -15,6 +15,8 @@ import type { AzureRestoreDraft } from '@/lib/vbazure/restore-spec'
 import { bytes, hrefFor, Protection } from './presentation'
 import { defaultDraft, Impact, recoveryPost, RestoreFields } from './restore-fields'
 import { RecoveryMonitor } from './restore-monitor'
+import { VmRestoreDiagram, vmPreview } from './vm-restore-diagram'
+import diagram from './vm-restore-diagram.module.css'
 import ops from '@/components/operations/operations.module.css'
 import ui from './azure.module.css'
 import styles from './restore.module.css'
@@ -37,6 +39,7 @@ function Wizard({context}:{context:RestoreContext}) {
   const {source,object,point}=context
   const available = restoreActions(point)
   const [draft,setDraft]=useState(()=>defaultDraft(context,available[0]))
+  const [options,setOptions]=useState(context.options)
   const [step,setStep]=useState(0)
   const [ready,setReady]=useState(false)
   const [review,setReview]=useState<RecoveryReview>()
@@ -85,6 +88,7 @@ function Wizard({context}:{context:RestoreContext}) {
   }
   const canReview=ready && !!draft.reason.trim() && (!needsAccount(draft.operation,draft.mode) || !!draft.serviceAccountId)
     && (draft.operation!=='disks' || !!draft.diskIds?.length)
+  const vm=step>0 && draft.operation==='vm' ? review?.vmRestore ?? vmPreview(context,options,draft) : undefined
   return <main className={ops.console}>
     <div className={styles.root}>
       <header className={ops.header}>
@@ -100,7 +104,7 @@ function Wizard({context}:{context:RestoreContext}) {
             <span>{step>i?<Check size={13}/>:i+1}</span>{label}
           </button>
         </li>)}</ol>
-      <div className={styles.layout}>
+      <div className={styles.layout+' '+diagram.layout} data-vm={!!vm}>
         <div>
           <section className={ops.panel}>
             <header className={styles.sectionTitle}>
@@ -120,16 +124,22 @@ function Wizard({context}:{context:RestoreContext}) {
                 </button>
               })}</div>}
               {step===1 && <form id="azure-settings" onSubmit={e=>{e.preventDefault();if(canReview)void requestReview()}}>
-                <RestoreFields context={context} draft={draft} change={change} busy={busy} ready={setReady}/>
+                <RestoreFields context={context} draft={draft} change={change} busy={busy} ready={setReady} onOptions={setOptions}/>
               </form>}
               {step===2 && review && <>
                 <Impact draft={draft} vmFiles={draft.operation==='files' && point.source==='virtualMachines'}/>
+                {review.validationWarnings && <div role="status" className={styles.impact} data-risk={!!review.validationWarnings.length}>
+                  <ShieldCheck size={16}/>
+                  <div><strong>{review.validationWarnings.length ? 'Veeam checked the destination with warnings' : 'Veeam verified the destination'}</strong>
+                    {review.validationWarnings.map(warning=><p key={warning} className="mt-1">{warning}</p>)}
+                  </div>
+                </div>}
                 <dl className={styles.review}>
                   {review.summary.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 </dl>
                 {!uncertain && <small className={styles.muted}>This review expires at {new Date(review.expiresAt).toISOString().slice(11,16)} UTC.</small>}
               </>}
-              {error && <div role="alert"><Notice error>{error}</Notice></div>}
+              {error && <div role="alert" className={styles.impact} data-risk="true"><ShieldCheck size={16}/>{error}</div>}
             </div>
           </section>
           <footer className={styles.buttons}>
@@ -142,7 +152,9 @@ function Wizard({context}:{context:RestoreContext}) {
             {uncertain && <Button asChild><Link href={sessionList}>Check recovery sessions<ExternalLink/></Link></Button>}
           </footer>
         </div>
-        <aside className={ops.panel+' '+styles.aside}>
+        {vm ? <aside className={diagram.preview}>
+          <VmRestoreDiagram details={vm} compact tier={point.tier} appliance={source.name}/>
+        </aside> : <aside className={ops.panel+' '+styles.aside}>
           <div className={styles.source}><Cloud size={17}/>Recovery source</div>
           <strong>{object.name}</strong>
           <p>{object.type}</p>
@@ -153,7 +165,7 @@ function Wizard({context}:{context:RestoreContext}) {
             ['Size',point.sizeBytes!=null?bytes(point.sizeBytes):''],['Method',operations[draft.operation]],
             ['Destination',step && draft.operation!=='retrieve'?destinations[draft.mode]:''],
           ].map(([label,value])=>value?<div key={String(label)}><dt>{label}</dt><dd>{value}</dd></div>:null)}</dl>
-        </aside>
+        </aside>}
       </div>
     </div>
   </main>
