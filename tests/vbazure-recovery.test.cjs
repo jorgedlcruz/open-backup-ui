@@ -52,6 +52,7 @@ function loadRoutes() {
     }
     return {
       route:require('../app/api/vbazure/restore/route.ts'),
+      history:require('../app/api/vbazure/recovery-sessions/route.ts'),
       fileRoute:require('../app/api/vbazure/restore/files/route.ts'),
       cartRoute:require('../app/api/vbazure/restore/files/restore/route.ts'),
     }
@@ -60,7 +61,7 @@ function loadRoutes() {
     process.chdir(cwd)
   }
 }
-const {route,fileRoute,cartRoute} = loadRoutes()
+const {route,history,fileRoute,cartRoute} = loadRoutes()
 
 function appliance(t) {
   const source = {id:randomUUID(),name:'Test appliance',platform:'vbazure',protocol:'https',host:'azure.example.test',
@@ -93,6 +94,11 @@ function appliance(t) {
     }
     assert.equal(init.method,'GET')
     site.reads.push(resourcePath)
+    if (resourcePath==='/api/v10/jobSessions') {
+      if (site.historyError) return new Response(null,{status:site.historyError})
+      return page(...(site.currentRows || []))
+    }
+    if (resourcePath==='/api/v10/jobSessions/'+session && site.sessionError) return new Response(null,{status:site.sessionError})
     if (resourcePath==='/api/v10/operations/'+site.validation.id) return Response.json(site.finalValidation)
     if (resourcePath==='/api/v10/jobSessions/'+site.session.id) return Response.json(site.session)
     if (site.taskPath && resourcePath===site.taskPath) return Response.json(site.task)
@@ -145,6 +151,101 @@ async function status(source=site.source.id,id=session) {
   assert.equal(response.headers.get('cache-control'),'private, no-store')
   return {status:response.status,body:await response.json()}
 }
+
+async function historyPage(days='all') {
+  const response=await history.GET(new NextRequest(app+'/api/vbazure/recovery-sessions?refresh=1&days='+days))
+  assert.equal(response.headers.get('cache-control'),'private, no-store')
+  const body=await response.json()
+  assert.doesNotMatch(JSON.stringify(body),/private-field|test-access|test-secret|flrLink/)
+  return {status:response.status,rows:body.data?.rows}
+}
+
+test('Recovery Center keeps the reviewed VM diagram when the native session expires, scoped to its appliance and account',async t=>{
+  const fixture=appliance(t)
+  const selection={...draft,mode:'new',name:'Copy',subscriptionId:'lab',regionId:'ukwest',resourceGroupId:'rg',
+    networkId:'net',subnet:'recovered',vmSizeName:'Standard_B2s'}
+  const submit=await approved(selection)
+  assert.equal((await post(submit)).status,202)
+  const first=(await historyPage()).rows
+  assert.equal(first.length,1)
+  assert.equal(first[0].target,'Copy')
+  assert.ok(first[0].saved && !first[0].filesReady)
+  const at=new Date(Date.now()-45*86400000).toISOString()
+  Object.assign(fixture.session,{type:'RestoreVms',executionStartTime:at,executionStopTime:at,status:'Success'})
+  fixture.currentRows=[fixture.session]
+  const active=(await historyPage()).rows
+  assert.equal(active.length,1)
+  assert.equal(active[0].target,'Copy')
+  assert.equal(active[0].status,'success')
+  assert.equal(active[0].saved,undefined)
+  fixture.currentRows=[]
+  fixture.sessionError=404
+  const saved=(await historyPage()).rows
+  assert.equal(saved[0].status,'success')
+  assert.ok(saved[0].saved)
+  assert.equal((await historyPage('30')).rows.length,0)
+  const old=(await status()).body
+  assert.equal(old.saved,true)
+  assert.equal(old.vmRestore.source.name,'West VM')
+  assert.equal(old.vmRestore.target.name,'Copy')
+  assert.equal(old.vmRestore.target.subnet,'recovered')
+  assert.deepEqual(old.log,[])
+  fixture.sessionError=403
+  fixture.historyError=403
+  assert.equal((await status()).status,403)
+  assert.equal((await historyPage()).status,403)
+  fixture.sessionError=410
+  fixture.historyError=0
+  fixture.selected=fixture.other.id
+  assert.equal((await historyPage()).rows.length,0)
+  assert.equal((await status(fixture.other.id)).status,410)
+  fixture.selected=fixture.source.id
+  fixture.source.username='another-operator'
+  assert.equal((await historyPage()).rows.length,0)
+  assert.equal((await status()).status,410)
+  assert.equal(fixture.writes.length,1)
+})
+
+test('Native VM restore parameters and logs open for externally started sessions across outcomes',async t=>{
+  const fixture=appliance(t)
+  const vmRestoreParameters={sourceVmName:'VM-A',reason:'private-field',configParameters:{virtualMachine:{
+    name:'VM-B',region:'East',vmSizeName:'Standard_D2',virtualNetworkSubnetName:'Private'}}}
+  Object.assign(fixture.session,{type:'RestoreVms',_embeddedResources:{vmRestoreParameters}})
+  fixture.log.log=Array.from({length:53},(_,i)=>({status:'Success',message:'Step '+i}))
+  for(const state of ['Running','Failed','Warning','Canceled','Success']){
+    fixture.session.status=state
+    const progress=(await status()).body
+    assert.equal(progress.vmRestore.source.name,'VM-A')
+    assert.equal(progress.vmRestore.target.name,'VM-B')
+    assert.equal(progress.vmRestore.target.region,'East')
+    assert.equal(progress.log.length,53)
+    assert.equal(progress.state,state)
+    assert.doesNotMatch(JSON.stringify(progress),/private-field/)
+  }
+  fixture.sessionError=404
+  const saved=(await status()).body
+  assert.equal(saved.saved,true)
+  assert.equal(saved.vmRestore.target.region,'East')
+  assert.equal(saved.vmRestore.target.subnet,'Private')
+  assert.deepEqual(saved.log,[])
+  assert.deepEqual(fixture.writes,[])
+})
+
+test('Saved file recovery summaries never resurrect ended workers or expose file links',async t=>{
+  const fixture=appliance(t)
+  Object.assign(fixture.session,{type:'FileLevelRestore',status:'Running',fileLevelRestoreJobInfo:{
+    isFlrSessionReady:true,vmName:'Files VM',flrLink:{url:'https://private-field.test/session?token=private-field'}}})
+  assert.equal((await status()).body.fileSession.ready,true)
+  fixture.sessionError=404
+  const old=(await status()).body
+  assert.equal(old.resource,'Files VM')
+  assert.equal(old.status,'other')
+  assert.equal(old.fileSession,undefined)
+  assert.equal(old.fileUrl,undefined)
+  const rows=(await historyPage()).rows
+  assert.ok(rows[0].saved && !rows[0].filesReady)
+  assert.equal((await historyPage('1')).status,400)
+})
 
 test('Azure restore HTTP guards and strict inputs reject requests before any appliance calls',async t=>{
   const fixture = appliance(t)

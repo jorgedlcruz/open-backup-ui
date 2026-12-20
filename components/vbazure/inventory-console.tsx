@@ -5,7 +5,6 @@ import { redirect, useSearchParams } from 'next/navigation'
 import { Activity, CircleCheck, CircleX, Clock, DatabaseBackup, History, Timer, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Objects } from './object-inventory'
-import { RecoverySessions } from './recovery-sessions'
 import { Notice } from '@/components/investigation/shared'
 import { DataLoading } from '@/components/ui/data-loading'
 import type { AzureInventory, AzureStatus } from '@/lib/vbazure/model'
@@ -99,7 +98,11 @@ function Sessions({data, days}:{data:AzureInventory; days:7 | 30}) {
 
 export function InventoryConsole({view}:{view:View}) {
   const query = useSearchParams()
-  if (view==='sessions' && query.get('view')==='recovery') return <RecoverySessions/>
+  if (view==='sessions' && query.get('view')==='recovery') {
+    const filters=new URLSearchParams(query.toString())
+    filters.delete('view')
+    redirect('/vbazure/recovery-center'+(filters.size ? '?'+filters : ''))
+  }
   return <Inventory view={view}/>
 }
 
@@ -114,7 +117,7 @@ function Inventory({view}:{view:View}) {
   return <div className={ops.console}>
     <AzureHeader view={view} asOf={asOf} sourceName={sourceName} refreshing={loading} onRefresh={refresh}
       actions={view==='sessions' && <Button size="sm" variant="outline" asChild>
-        <Link href="/vbazure/sessions?view=recovery"><History/>Recovery sessions</Link>
+        <Link href="/vbazure/recovery-center"><History/>Recovery Center</Link>
       </Button>}/>
     {error && <Notice error>{error} <Link href="/settings/data-sources" className="underline">Data Sources</Link></Notice>}
     {!data && loading && <DataLoading status="Reading Azure policies and protected resources…"/>}

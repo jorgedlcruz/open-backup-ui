@@ -48,7 +48,7 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
         if (control.signal.aborted) return
         setError(undefined)
         setData(result)
-        if (result.fileSession?.stopping || (!result.ended && ['running','other'].includes(result.status))) {
+        if (!result.saved && (result.fileSession?.stopping || (!result.ended && ['running','other'].includes(result.status)))) {
           timer=setTimeout(read,closing || result.fileSession?.stopping ? 2500 : 6000)
         }
       } catch (err) {
@@ -61,8 +61,8 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
   const files=data?.fileSession
   const vm=data?.vmRestore
   const pointTime=files?.pointTime || vm?.pointTime
-  const name=files?.vm || vm?.source.name || vm?.target.name
-  const title=files ? 'File recovery' : vm ? 'VM recovery' : 'Recovery session'
+  const name=files?.vm || vm?.source.name || vm?.target.name || data?.resource
+  const title=files ? 'File recovery' : vm ? 'VM recovery' : data?.operation || 'Recovery session'
   const browsing=files?.active && files.ready && !closing && !files.stopping
   // Follow the mount as it becomes ready unless the operator chose the log.
   const activeTab=tab==='session-log' ? tab : browsing ? 'guest-files' : vm ? 'recovery-map' : 'session-log'
@@ -70,7 +70,7 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
   const ended=data && files && !files.active && !files.stopping && (data.ended || ['success','warning','failed'].includes(data.status))
   // Veeam reports an operator closing the file browser as Canceled.
   const closed=ended && data.state==='Canceled'
-  const heading=ended && (closed || data.status!=='failed') ? 'File recovery closed' :
+  const heading=data?.saved ? 'Last known state · '+data.state : ended && (closed || data.status!=='failed') ? 'File recovery closed' :
     files?.active && (closing || files.stopping) ? 'Closing file recovery' :
     files?.active && !files.ready ? 'Mounting the restore point' : data?.state || 'Awaiting status'
   const back=hrefFor('objects',files?.objectId ? {object:files.objectId} : files?.vm ? {q:files.vm} : {})
@@ -80,7 +80,7 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
   return <main className={ops.console}>
     <header className={ops.header}>
       <div className="min-w-0 break-words">
-        <Link className={activity.back} href="/vbazure/sessions?view=recovery"><ArrowLeft size={14}/>Recovery sessions</Link>
+        <Link className={activity.back} href="/vbazure/recovery-center"><ArrowLeft size={14}/>Recovery Center</Link>
         <h1>{title}{name && ' · '+name}</h1>
         {pointTime && <p>Restore point · {stamp(pointTime)} UTC</p>}
       </div>
@@ -95,11 +95,12 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
     {unavailable ? <section className={ops.panel}>
       <div className={styles.sectionTitle}>
         <div role="status"><h2>Recovery session unavailable</h2>
-          <p>Veeam could not find this session. Check Recovery sessions before starting another recovery.</p></div>
+          <p>Veeam could not find this session. Check Recovery Center before starting another recovery.</p></div>
         {returnLink}
       </div>
     </section> : error && <Notice error>{error.message} Check the appliance session before starting another recovery.</Notice>}
     {!data && !error && <DataLoading status="Reading the recovery session…"/>}
+    {data?.saved && <Notice>Saved recovery summary. Veeam no longer returns this session. Live logs and recovery actions are unavailable.</Notice>}
     {data && !unavailable && <section className={ops.panel}>
       <Tabs value={activeTab} onValueChange={selectTab} className="gap-0">
         <TabsList className={activity.tabs} aria-label="Recovery session">
@@ -120,7 +121,7 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
             {!files && data.fileUrl && !data.ended && <Button asChild variant="outline" size="sm"><a href={data.fileUrl} target="_blank" rel="noreferrer"><FolderOpen/>Open Veeam portal<ArrowUpRight/></a></Button>}
           </div>
           <div className={styles.content}>
-            <h3>Latest log entries</h3>
+            <h3>Session log</h3>
             {!data.log.length && <p className={styles.muted}>No log entries are available yet.</p>}
             <div>{data.log.map((entry,i)=><div key={i} className={ui.event}>
               <div className={ui.line}><time>{stamp(entry.at)} UTC</time><Status status={entry.status}/></div>

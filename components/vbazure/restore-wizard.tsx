@@ -32,7 +32,7 @@ const methods:Record<AzureRestoreAction,[LucideIcon,string]>={
   vnet:[Network,'Recover the network configuration for this subscription.'],
 }
 const titles=['Recovery method','Restore settings','Review']
-const sessionList='/vbazure/sessions?view=recovery'
+const sessionList='/vbazure/recovery-center'
 const actionName = (operation:AzureRestoreAction)=>operation==='retrieve'?'Start retrieval':operation==='files'?'Start file recovery':'Start restore'
 
 function Wizard({context}:{context:RestoreContext}) {

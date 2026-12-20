@@ -1,5 +1,5 @@
 // Open Backup UI v1.6.0
-import { Activity, Aperture, BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, Earth, Radar, Server, ShieldCheck } from 'lucide-react'
+import { Activity, Aperture, BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, Earth, Radar, RotateCcw, Server, ShieldCheck } from 'lucide-react'
 
 export const azureViews = [
   {id:'overview', href:'/vbazure', title:'Overview', icon:Aperture, detail:'Review protected workloads, policy health and storage.'},
@@ -10,6 +10,7 @@ export const azureViews = [
   {id:'workers', href:'/vbazure/workers', title:'Worker Insights', icon:Server, detail:'Review worker capacity and processing delays.'},
   {id:'jobs', href:'/vbazure/jobs', title:'Jobs & Policies', icon:BriefcaseBusiness, detail:'Inspect classic jobs, SLA policies and their latest results.'},
   {id:'objects', href:'/vbazure/objects', title:'Protected Data', icon:ShieldCheck, detail:'Explore restore points and recover a protected resource.'},
+  {id:'recovery', href:'/vbazure/recovery-center', title:'Recovery Center', icon:RotateCcw, detail:'Track restores, browse mounted files and compare VM placements.'},
   {id:'sessions', href:'/vbazure/sessions', title:'Sessions', icon:Activity, detail:'Trace a policy run to its object tasks and log.'},
 ] as const
 export type AzureView = typeof azureViews[number]['id']

@@ -98,7 +98,8 @@ export async function sessionVmDetails(client:AzureClient,session:Record<string,
   try {
     return display.parse(JSON.parse(await fs.readFile(filename(client,id),'utf8')))
   } catch { /* Older or externally started sessions can still have appliance metadata. */ }
-  const info=record(session.restoreSessionParameters ?? session.restoreJobInfo)
+  const embedded=record(session._embeddedResources)
+  const info=record(embedded.vmRestoreParameters ?? embedded.restoreParameters ?? session.restoreSessionParameters ?? session.restoreJobInfo)
   const config=record(info.configParameters)
   let target=location(record(config.virtualMachine))
   if (!target.name && (instant(session.executionStopTime) || ['success','warning','failed'].includes(azureStatus(session.status)))) {
@@ -109,5 +110,8 @@ export async function sessionVmDetails(client:AzureClient,session:Record<string,
     source:{name:name(info.sourceVmName)}, target, pointTime:instant(info.restorePointCreatedDateUtc),
     diskCount:Array.isArray(config.disks) ? config.disks.length || undefined : undefined,
   })
+  if (details.success && details.data.source.name && details.data.target.name && session._embeddedResources) {
+    await rememberVmDetails(client,id,details.data)
+  }
   return details.success ? details.data : {source:{},target:{}}
 }

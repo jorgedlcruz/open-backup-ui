@@ -52,6 +52,9 @@ export type RecoveryReview = {
 }
 
 export type RecoveryProgress = {
+  saved?:boolean
+  operation?:string
+  resource?:string
   vmRestore?:VmRecoveryDetails
   sessionId:string
   status:AzureStatus

@@ -569,7 +569,7 @@ export function AppSidebar({
           <SidebarMenu>
             {azureViews.map(({href, title, icon: Icon}) => (
               <SidebarMenuItem key={href}>
-                <SidebarMenuButton asChild isActive={pathname === href} tooltip={t(title)}>
+                <SidebarMenuButton asChild isActive={pathname === href || (href === '/vbazure/recovery-center' && pathname === '/vbazure/restore')} tooltip={t(title)}>
                   <Link href={href} prefetch={false} aria-current={pathname === href ? "page" : undefined}>
                     <Icon /><span>{t(title)}</span>
                   </Link>

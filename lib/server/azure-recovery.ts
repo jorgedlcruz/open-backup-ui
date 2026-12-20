@@ -12,7 +12,8 @@ import { getRestoreOptions } from '../vbazure/restore-options'
 import { restoreActions, restoreModes } from '../vbazure/restore-actions'
 import { buildRestoreSpec, restoreDraftSchema, type AzureRestoreDraft, type AzureRestoreSpec } from '../vbazure/restore-spec'
 import { destinations, operations, type RecoveryProgress, type RecoveryReview, type RestoreContext } from '../vbazure/recovery'
-import { isAzureRecoveryType } from '../vbazure/recovery-sessions'
+import { isAzureRecoveryType, recoveryRow } from '../vbazure/recovery-sessions'
+import { acceptedRecovery, archivedRecovery, rememberRecovery } from './azure-recovery-history'
 import { vmFileSession } from './azure-files'
 import { vmDetails, rememberVmDetails, sessionVmDetails } from './azure-vm-details'
 import { validateVmRestore, recoveryProblem } from './azure-vm-validation'
@@ -171,6 +172,8 @@ export async function runAzureRecovery(client:AzureClient, input:Request) {
   })
   const details=vmDetails(context,input.draft,spec)
   if (details) await rememberVmDetails(client,receipt.sessionId,details)
+  const row=acceptedRecovery(context,input.draft,receipt,details)
+  if (row) await rememberRecovery(client,row,true)
   return receipt
 }
 
@@ -188,17 +191,40 @@ export async function getAzureRecoveryStatus(client:AzureClient, sessionId:strin
   if (!id.safeParse(sessionId).success) throw new RecoveryError('Select a recovery session.')
   const read=azureRead(client)
   const path='/api/v10/jobSessions/'+sessionId
-  const session=record(await read(path))
+  let session:Record<string,unknown>
+  try {
+    session=record(await read(path,{Expand:'RestoreParameters'}).catch(error=>{
+      if (error instanceof AzureSourceError && [400,404,405,415,422,500,501].includes(error.status)) return read(path)
+      throw error
+    }))
+  } catch(error) {
+    if (error instanceof AzureSourceError && [404,410].includes(error.status)) {
+      const saved=await archivedRecovery(client,sessionId)
+      if (saved) return saved
+    }
+    throw error
+  }
   if (text(session.id)!==sessionId || (session.type && !isAzureRecoveryType(text(session.type)))) {
     throw new RecoveryError('The recovery session was not found.',404)
   }
   const [entries,vmRestore]=await Promise.all([read(path+'/log').catch(()=>null),sessionVmDetails(client,session)])
   const log=record(entries)
   const fileSession=vmFileSession(session)
+  const row=recoveryRow(session)
+  if (row) {
+    if (vmRestore) {
+      row.resource ||= vmRestore.source.name || ''
+      row.target ||= vmRestore.target.name
+      row.pointTime ||= vmRestore.pointTime
+      if (!row.regions.length && vmRestore.target.region) row.regions=[vmRestore.target.region]
+    }
+    await rememberRecovery(client,row)
+  }
   return {sessionId, status:azureStatus(session.status), state:text(session.status),fileSession,vmRestore,
+    operation:row?.operation,resource:row?.resource,
     started:instant(session.executionStartTime),ended:instant(session.executionStopTime),
     fileUrl:fileSharePortal(session),
-    log:rows(!log.jobSessionId || log.jobSessionId===sessionId ? log.log : []).slice(-40).map(entry=>({
+    log:rows(!log.jobSessionId || log.jobSessionId===sessionId ? log.log : []).map(entry=>({
       at:instant(entry.logTime) || instant(entry.executionStartTime),
       message:session.type==='FileLevelRestore' ? text(entry.message).replace(/https?:\/\/\S+/gi,'[recovery link]') : text(entry.message),
       status:azureStatus(entry.status),
