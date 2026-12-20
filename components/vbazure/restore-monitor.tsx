@@ -49,7 +49,7 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
     </header>
     {error && <Notice error>{error} Check the appliance session before starting another recovery.</Notice>}
     {!data && !error && <DataLoading status="Reading the recovery session…"/>}
-    {files?.active && !error && <AzureFileBrowser source={source} session={session} ready={files.ready}
+    {files?.active && <AzureFileBrowser source={source} session={session} vm={files.vm} ready={files.ready}
       stopping={closing || files.stopping} onStopRequested={()=>setClosing(true)}/>}
     {data && <section className={ops.panel}>
       <div className={styles.sectionTitle}>

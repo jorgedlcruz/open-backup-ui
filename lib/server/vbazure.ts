@@ -29,6 +29,7 @@ const reads = [
   /^\/policyTemplates\/(?:slaTemplate|storageTemplate)(?:\/[\w-]+(?:\/assignedProtectionPolicies)?)?$/,
   /^\/(?:restorePoints|protectedItem)\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible|vnets?)(?:\/[\w-]+){0,2}$/,
   /^\/jobSessions(?:\/[\w-]+(?:\/(?:protectedItems|log|checkedItems|restoredItems))?)?$/,
+  /^\/flr\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\/restore\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}\/status$/i,
 ]
 
 // Several appliance operations (including startEnabled) are GET routes.
@@ -104,12 +105,23 @@ export async function submitAzureRecovery(client: AzureClient, spec: {path:strin
   return recoveryPost(client,spec.path,spec.body)
 }
 
-// No arbitrary endpoint, download, or write-to-guest operation is exposed here.
+const fileSessionId = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
+
+// Browsing and closing cannot issue a write to the guest.
 export function azureFileOperation(client:AzureClient, session:string, browse?:{path:string;offset:number;limit:number}) {
-  if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(session)) throw new AzureSourceError('Invalid recovery session.',400)
+  if (!fileSessionId.test(session)) throw new AzureSourceError('Invalid recovery session.',400)
   if (!browse) return recoveryPost(client,'/jobSessions/'+session+'/stop')
   const params = new URLSearchParams({Offset:String(browse.offset),Limit:String(browse.limit)})
   return recoveryPost(client,'/flr/'+session+'/browse?'+params,{path:browse.path})
+}
+
+// Only a reviewed selection can reach this native operation. The server fixes
+// the endpoint and omits alternativePath to keep the target on the original VM.
+export function submitAzureFileRestore(client:AzureClient, session:string, itemPaths:string[], restoreType:'Keep'|'Overwrite') {
+  if (!fileSessionId.test(session) || !itemPaths.length || !['Keep','Overwrite'].includes(restoreType)) {
+    throw new AzureSourceError('Invalid Azure file restore operation.',400)
+  }
+  return recoveryPost(client,'/flr/'+session+'/restore',{itemPaths,restoreType})
 }
 
 async function recoveryPost(client:AzureClient, path:string, body?:Record<string,unknown>) {

@@ -51,13 +51,14 @@ function loadRoutes() {
     return {
       route:require('../app/api/vbazure/restore/route.ts'),
       fileRoute:require('../app/api/vbazure/restore/files/route.ts'),
+      cartRoute:require('../app/api/vbazure/restore/files/restore/route.ts'),
     }
   } finally {
     Module._load = original
     process.chdir(cwd)
   }
 }
-const {route,fileRoute} = loadRoutes()
+const {route,fileRoute,cartRoute} = loadRoutes()
 
 function appliance(t) {
   const source = {id:randomUUID(),name:'Test appliance',platform:'vbazure',protocol:'https',host:'azure.example.test',
@@ -85,6 +86,8 @@ function appliance(t) {
     }
     assert.equal(init.method,'GET')
     site.reads.push(resourcePath)
+    if (resourcePath==='/api/v10/jobSessions/'+site.session.id) return Response.json(site.session)
+    if (site.taskPath && resourcePath===site.taskPath) return Response.json(site.task)
     switch(resourcePath) {
       case '/api/v10/protectedItem/virtualMachines':return page(resource)
       case '/api/v10/protectedItem/virtualMachines/west-vm':return Response.json(resource)
@@ -107,7 +110,8 @@ function appliance(t) {
 }
 
 async function post(input,headers={},handler=route) {
-  const request = new NextRequest(handler===fileRoute ? url+'/files' : url,{method:'POST',headers:{origin:app,'content-type':'application/json',...headers},
+  const endpoint = handler===cartRoute ? url+'/files/restore' : handler===fileRoute ? url+'/files' : url
+  const request = new NextRequest(endpoint,{method:'POST',headers:{origin:app,'content-type':'application/json',...headers},
     body:JSON.stringify(input)})
   const response = await handler.POST(request)
   assert.equal(response.headers.get('cache-control'),'private, no-store')
@@ -327,6 +331,7 @@ test('Mounted Windows volumes with empty itemPath and parent-only paths open the
   fixture.accept=()=>listing('',['Volume0','C:'])
   const root=await filePost(browse)
   assert.deepEqual(root.body.items.map(i=>i.path),['Volume0\\','C:\\'])
+  assert.ok(root.body.items.every(item=>!item.token),'Mounted volumes must not be selectable')
   for (const [path,base,name] of [['C:\\','C:','Windows'],['C:\\Windows','C:\\Windows','System32'],['Volume0\\','Volume0','Boot']]) {
     fixture.accept=()=>listing(base,[name])
     const child=await filePost({...browse,path})
@@ -362,7 +367,9 @@ test('VM file browser pages folders and returns only item metadata, preserving z
   assert.equal(page.body.hasMore,false)
   assert.equal(page.body.items[0].type,'Folder')
   assert.equal(page.body.items[0].path,directory+'\\System32')
-  assert.deepEqual(page.body.items[1],{type:'File',path:directory+'\\empty.txt',name:'empty.txt',size:0,modified})
+  const {token,...metadata}=page.body.items[1]
+  assert.ok(token && page.body.items[0].token && token!==page.body.items[0].token)
+  assert.deepEqual(metadata,{type:'File',path:directory+'\\empty.txt',name:'empty.txt',size:0,modified})
   assert.equal(fixture.writes.length,2)
   assert.ok(fixture.writes.every(w=>w.path==='/api/v10/flr/'+session+'/browse' && w.redirect==='error'))
   assert.deepEqual(fixture.writes[1].body,{path:directory})
@@ -405,6 +412,183 @@ test('A lost VM file session stop response never causes automatic replay',async 
   assert.ok((await filePost(stop)).status>=500)
   assert.equal(fixture.writes.length,1)
   assert.equal(fixture.renewals,0)
+})
+
+const cartPost=(input,headers)=>post(input,headers,cartRoute)
+async function rejectedCart(input) {
+  const result=await cartPost(input)
+  assert.ok(result.status>=400 && result.status<500,JSON.stringify(result.body))
+}
+
+// Obtain signatures from the live route code. The user selects a file and a
+// folder on one page, then browses into the folder on a separate request.
+async function fileCart(t,mode='Keep') {
+  const {fixture}=vmFiles(t)
+  const context={source:fixture.source.id,session:randomUUID()}
+  fixture.session.id=context.session
+  Object.assign(fixture.session.fileLevelRestoreJobInfo,{vmId:'west-vm',restorePointCreatedDateUtc:fixture.point.pointInTime})
+  const base='/api/v10/flr/'+context.session
+  const restore=base+'/restore'
+  const stop='/api/v10/jobSessions/'+context.session+'/stop'
+  const taskId=randomUUID()
+  const entries={
+    '':[['C:','Folder']],
+    'C:\\Data':[['report.txt','File'],['Archive','Folder']],
+    'C:\\Data\\Archive':[['note.txt','File']],
+  }
+  fixture.taskPath=restore+'/'+taskId+'/status'
+  fixture.transfer=()=>Response.json({restoreTaskId:taskId,internal:'private-field'})
+  fixture.accept=endpoint=>{
+    if (endpoint.pathname===restore) return fixture.transfer()
+    if (endpoint.pathname===stop) return new Response(null,{status:204})
+    assert.equal(endpoint.pathname,base+'/browse')
+    if (fixture.portalOnly) return Response.json({title:'Service account ID is not specified for the FLR to the original location session'},{status:400})
+    const parent=fixture.writes.at(-1).body.path
+    return Response.json({offset:0,limit:100,results:entries[parent].map(([name,type])=>({name,type,itemPath:parent}))})
+  }
+  async function list(path) {
+    const page=await filePost({...context,action:'browse',path,offset:0})
+    assert.equal(page.status,200)
+    return page.body.items.map(({path,type,token})=>({path,type,token}))
+  }
+  const items=await list('C:\\Data')
+  const paths=items.map(item=>item.path)
+  const review={...context,step:'review',items,mode}
+  const progress={...context,step:'status',taskId}
+  const transfers=()=>fixture.writes.filter(w=>w.path===restore)
+  const close=()=>filePost({...context,action:'stop'})
+  fixture.task={restoreTaskId:taskId,results:paths.map(path=>({path,status:'Running',internal:'private-field'}))}
+  async function approve() {
+    const result=await cartPost(review)
+    assert.equal(result.status,200,JSON.stringify(result.body))
+    const {ticket,confirmation,expiresAt}=result.body
+    assert.ok(ticket && expiresAt>Date.now())
+    assert.equal(confirmation,'West VM')
+    return {...review,step:'submit',ticket,confirmation,confirmed:true}
+  }
+  return {fixture,review,progress,approve,transfers,close,list,restore,stop,paths}
+}
+
+test('File cart accepts only signed, distinct items from the current appliance and mounted VM',async t=>{
+  const {fixture,review,list,transfers}=await fileCart(t)
+  const [file,folder]=review.items
+  const [nested]=await list(folder.path)
+  assert.equal((await cartPost(review,{origin:'https://other.example.test'})).status,403)
+  assert.equal((await cartPost(review,{'content-type':'text/plain'})).status,415)
+  for (const patch of [
+    {mode:'Download'}, {alternativePath:'C:\\Other'}, {source:fixture.other.id},
+    {items:[]}, {items:[file,file]}, {items:[folder,nested]}, {items:[nested,folder]},
+    {items:[{...file,type:'Folder'}]}, {items:[{...file,token:folder.token}]},
+    {items:[{...file,path:'C:\\Other.txt'}]}, {items:[{...file,path:'C:\\Data\\..\\Other.txt'}]},
+    {items:[{...folder,path:'C:\\'}]},
+  ]) {
+    await rejectedCart({...review,...patch})
+  }
+  // Switch the active fixture too, so the currently selected appliance and
+  // session still match the request, but not the original signatures.
+  fixture.selected=fixture.other.id
+  await rejectedCart({...review,source:fixture.selected})
+  fixture.selected=fixture.source.id
+  fixture.session.id=randomUUID()
+  await rejectedCart({...review,session:fixture.session.id})
+  fixture.session.id=review.session
+  fixture.source.password='rotated'
+  await rejectedCart(review)
+  assert.deepEqual(transfers(),[])
+})
+
+test('Original location review binds the mode, selected entries and typed VM name, and expires',async t=>{
+  const {fixture,review,approve,transfers}=await fileCart(t)
+  const submit=await approve()
+  for (const patch of [
+    {mode:'Overwrite'}, {items:review.items.slice(0,1)}, {confirmation:'west vm'},
+    {confirmed:false}, {ticket:submit.ticket.slice(0,-1)},
+  ]) await rejectedCart({...submit,...patch})
+  fixture.portalOnly=true
+  await rejectedCart(review)
+  await rejectedCart(submit)
+  fixture.portalOnly=false
+  fixture.session.fileLevelRestoreJobInfo.vmName='Other VM'
+  await rejectedCart({...submit,confirmation:'Other VM'})
+  fixture.session.fileLevelRestoreJobInfo.vmName='West VM'
+  fixture.session.fileLevelRestoreJobInfo.isFlrSessionReady=false
+  await rejectedCart(submit)
+  fixture.session.fileLevelRestoreJobInfo.isFlrSessionReady=true
+  const now=Date.now()
+  const clock=t.mock.method(Date,'now',()=>now+60*60*1000)
+  try { await rejectedCart(submit) } finally { clock.mock.restore() }
+  assert.deepEqual(transfers(),[])
+})
+
+test('Reviewed cart posts only the exact original paths, tracks the correct task and protects an active restore from closure',async t=>{
+  const {fixture,progress,approve,transfers,close,restore,stop,paths}=await fileCart(t)
+  const submit=await approve()
+  assert.deepEqual(transfers(),[])
+  const accepted=await cartPost(submit)
+  assert.equal(accepted.status,202,JSON.stringify(accepted.body))
+  assert.equal(accepted.body.taskId,progress.taskId)
+  assert.deepEqual(transfers(),[{path:restore,body:{itemPaths:paths,restoreType:'Keep'},redirect:'error'}])
+  const running=await cartPost(progress)
+  assert.equal(running.status,200)
+  assert.equal(running.body.finished,false)
+  assert.equal(running.body.success,false)
+  assert.deepEqual(running.body.results,paths.map(path=>({path,status:'Running'})))
+  assert.ok(fixture.reads.includes(fixture.taskPath))
+  assert.equal((await close()).status,409)
+  assert.equal(fixture.writes.some(w=>w.path===stop),false)
+  await rejectedCart({...progress,source:fixture.other.id})
+  fixture.session.type='RestoreVms'
+  await rejectedCart(progress)
+  fixture.session.type='FileLevelRestore'
+  fixture.task.restoreTaskId=randomUUID()
+  assert.equal((await cartPost(progress)).status,502)
+  fixture.task.restoreTaskId=progress.taskId
+  const rows=fixture.task.results
+  rows[0].status='Success'
+  for (const partial of [[],[rows[0]],[rows[0],rows[0]],rows]) {
+    fixture.task.results=partial
+    const pending=await cartPost(progress)
+    assert.equal(pending.body.finished,false)
+    assert.equal(pending.body.success,false)
+    assert.equal((await close()).status,409)
+  }
+  fixture.task.results=rows
+  fixture.task.results[1].status='Success'
+  const completed=await cartPost(progress)
+  assert.equal(completed.body.finished,true)
+  assert.equal(completed.body.success,true)
+  assert.equal((await close()).status,200)
+  assert.equal(fixture.writes.filter(w=>w.path===stop).length,1)
+  assert.equal(transfers().length,1)
+})
+
+test('An explicit overwrite review cannot be replayed into a second task',async t=>{
+  const {fixture,progress,approve,transfers}=await fileCart(t,'Overwrite')
+  const submit=await approve()
+  const attempts=await Promise.all([cartPost(submit),cartPost(submit)])
+  assert.ok(attempts.some(result=>result.status===202 && result.body.taskId===progress.taskId))
+  assert.ok(attempts.every(result=>result.status===409 || result.body.taskId===progress.taskId))
+  assert.equal(transfers()[0].body.restoreType,'Overwrite')
+  const repeat=await cartPost(submit)
+  assert.ok(repeat.status===409 || repeat.body.taskId===progress.taskId)
+  assert.equal(transfers().length,1)
+  fixture.task.results[0].status='Success'
+  fixture.task.results[1].status='Failed'
+  const result=await cartPost(progress)
+  assert.equal(result.body.finished,true)
+  assert.equal(result.body.success,false)
+})
+
+test('Missing native restore task ID leaves the cart reserved without an automatic or manual replay',async t=>{
+  const {fixture,approve,transfers,close,stop}=await fileCart(t)
+  const submit=await approve()
+  fixture.transfer=()=>Response.json({internal:'private-field'})
+  const result=await cartPost(submit)
+  assert.equal(result.body.uncertain,true)
+  assert.equal((await cartPost(submit)).status,409)
+  assert.equal((await close()).status,409)
+  assert.equal(fixture.writes.some(w=>w.path===stop),false)
+  assert.equal(transfers().length,1)
 })
 
 test('File-level recovery links only appear for ready sessions with a secure portal URL',async t=>{

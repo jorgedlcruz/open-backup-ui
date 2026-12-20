@@ -5,7 +5,10 @@
 .heading { border-bottom:1px solid var(--border) }
 .heading svg:first-child:not(:only-child),.crumbs svg,.item svg { flex-shrink:0 }
 .heading>div>svg,.crumbs button svg,button.item svg { color:var(--ops-accent) }
-.heading span { color:var(--muted-foreground); font-size:var(--ops-small,11px); border-left:1px solid var(--border); padding-left:10px }
+.browser [hidden] { display:none }
+.heading .navigation { gap:3px; border:1px solid var(--border); border-radius:9px; padding:3px }
+.navigation [aria-pressed=true],.navigation [aria-expanded=true] { background:color-mix(in srgb,var(--primary) 12%,transparent); color:var(--primary) }
+.count { display:inline-grid; place-items:center; min-width:20px; padding:2px 5px; border-radius:12px; background:color-mix(in srgb,var(--primary) 16%,transparent); font-variant-numeric:tabular-nums }
 .confirm { padding:14px 20px; border-bottom:1px solid var(--border); background:color-mix(in srgb,var(--ops-warning) 7%,transparent) }
 .confirm>div { flex:1 1 320px }
 .confirm p { margin-top:4px; color:var(--muted-foreground); font-size:var(--ops-small,12px) }
@@ -26,8 +29,14 @@
 .files th:last-child { width:100px }
 .files th:last-child,.files td:last-child { text-align:right; padding-right:21px }
 .files td { padding-block:8px; color:var(--muted-foreground); white-space:nowrap }
-.item { width:100%; padding:3px 0; text-align:left; color:var(--foreground); font-size:var(--ops-text,13px) }
+.entry { display:flex; align-items:center; gap:12px }
+.entry>input,.entry>svg { width:16px; height:16px; flex:none; accent-color:var(--primary); color:var(--ops-accent) }
+.entry>input:enabled { cursor:pointer }
+.files tr[data-selected=true] { background:color-mix(in srgb,var(--primary) 7%,transparent) }
+.item { min-width:0; flex:1; padding:3px 0; text-align:left; color:var(--foreground); font-size:var(--ops-text,13px) }
 button.item { font-weight:550 }
+.item[aria-pressed] { font-weight:400 }
+.item[aria-pressed] svg { color:var(--muted-foreground) }
 .crumbs bdi,.item bdi { overflow:hidden; white-space:pre; text-overflow:ellipsis }
 .pager { padding-block:7px; font-variant-numeric:tabular-nums }
 @container (max-width:600px) {
