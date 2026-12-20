@@ -16,8 +16,7 @@ const scope=z.object({source:z.string().min(1),session:id})
 const selection=scope.extend({items:cartItems,mode:z.enum(['Keep','Overwrite'])})
 export const fileRestoreRequest=z.discriminatedUnion('step',[
   selection.extend({step:z.literal('review')}).strict(),
-  selection.extend({step:z.literal('submit'),ticket:z.string().max(160),confirmation:z.string().min(1).max(2048),
-    confirmed:z.literal(true)}).strict(),
+  selection.extend({step:z.literal('submit'),ticket:z.string().min(1).max(160)}).strict(),
   scope.extend({step:z.literal('status'),taskId:id}).strict(),
 ])
 type Request=z.infer<typeof fileRestoreRequest>
@@ -32,8 +31,8 @@ function seal(client:AzureClient,input:z.infer<typeof selection>,vm:string,paths
   ])).digest()
 }
 
-// v10 also marks download-only mounts ready. A native browse requires an
-// original-location service account and rejects those portal-only sessions.
+// A ready download-only mount can be browsed through the worker. Verify
+// original-location access on the appliance itself before permitting writes.
 async function checkOriginalLocation(client:AzureClient,session:string) {
   const check=await azureFileOperation(client,session,{path:'',offset:0,limit:1})
   if (!check.ok) {
@@ -143,12 +142,11 @@ export async function runFileRestore(client:AzureClient,input:Request) {
     await checkOriginalLocation(client,session)
     const nonce=randomUUID(),expiresAt=Date.now()+10*60_000
     const ticket=[nonce,expiresAt,seal(client,input,vm,paths,nonce,expiresAt).toString('hex')].join('.')
-    return {ticket,confirmation:vm,expiresAt}
+    return {ticket,vm,expiresAt}
   }
   const [nonce,expiry,proof,...extra]=input.ticket.split('.')
   if (extra.length || !id.safeParse(nonce).success || !/^\d{13}$/.test(expiry) || Number(expiry)<=Date.now() ||
       !/^[a-f0-9]{64}$/.test(proof) || !timingSafeEqual(Buffer.from(proof,'hex'),seal(client,input,vm,paths,nonce,Number(expiry)))) throw invalid()
-  if (input.confirmation!==vm) throw new RecoveryError('Type the exact VM name to confirm the file restore.')
   return withSessionLease(client,session,async marker=>{
     const binding={secret:client.scope,sourceKey:client.id,principalKey:client.historyScope}
     const receipt=await receipts.submit(binding,session,nonce,input.mode,{vm,paths},async()=>{

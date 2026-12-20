@@ -6,6 +6,7 @@ import { instant, number, record, text } from '../vbazure/collect'
 import { fileItemToken, vmFileSession } from './azure-file-selection'
 import { withAzureFileStop } from './azure-file-restore'
 import { checkFileDownload } from './azure-file-download'
+import { browseWorker } from './azure-worker-download'
 export { vmFileSession } from './azure-file-selection'
 
 const requester = z.object({source:z.string().min(1),session:z.string().uuid()})
@@ -41,7 +42,7 @@ function fileItem(value:unknown,parent:string) {
   return {name,path,type,size:type==='File' ? number(row.size) : undefined,modified:instant(row.lastModificationTime)}
 }
 
-export async function runFileRequest(client:AzureClient, input:z.infer<typeof fileRequest>) {
+export async function runFileRequest(client:AzureClient, input:z.infer<typeof fileRequest>,signal?:AbortSignal) {
   if (input.source!==client.id) throw new AzureSourceError('Select the original Azure appliance for this session.',409)
   // Never use the cached session list for a live browse or stop. The native
   // stop endpoint can also terminate backup jobs, so match both ID and type.
@@ -64,7 +65,12 @@ export async function runFileRequest(client:AzureClient, input:z.infer<typeof fi
     if (response.status===400) {
       const problem=record(await response.json().catch(()=>null))
       if (/service account id is not specified/i.test(text(problem.title))) {
-        return {portalOnly:true,items:[],offset:0,limit,total:0,hasMore:false}
+        // v10 limits its browse endpoint to original-location sessions. The
+        // download-only worker exposes the same mount through its own API.
+        const link=record(record(session.fileLevelRestoreJobInfo).flrLink)
+        const page=await browseWorker({link,session:input.session,pointTime:info.pointTime},input.path,input.offset,limit,signal)
+        const items=page.items.map(row=>({...row,token:fileItemToken(client,input.session,row.path,row.type,true)}))
+        return {...page,items,downloadOnly:true}
       }
     } else await response.body?.cancel()
     throw new AzureSourceError('The appliance could not open this folder (HTTP '+response.status+').',response.status)
@@ -81,5 +87,5 @@ export async function runFileRequest(client:AzureClient, input:z.infer<typeof fi
   const pageSize=number(page.limit)
   const effective=pageSize && pageSize>0 ? pageSize : limit
   const hasMore=items.length>0 && (total===undefined ? items.length>=effective : input.offset+items.length<total)
-  return {items,offset:input.offset,limit:effective,total,hasMore}
+  return {items,offset:input.offset,limit:effective,total,hasMore,downloadOnly:false}
 }

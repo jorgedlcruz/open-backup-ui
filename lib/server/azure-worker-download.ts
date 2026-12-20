@@ -4,7 +4,7 @@ import { request } from 'node:https'
 import { connect } from 'node:tls'
 import type { IncomingMessage } from 'node:http'
 import { isIP } from 'node:net'
-import { instant, record } from '../vbazure/collect'
+import { instant, number, record } from '../vbazure/collect'
 import { AzureSourceError } from './vbazure'
 
 type Row=Record<string,unknown>
@@ -15,6 +15,8 @@ const invalid=()=>error('The Veeam file recovery worker returned an unexpected r
 const missing=()=>new AzureSourceError('The selected files could not be matched to this restore point. Refresh the folder and check your cart.',409)
 
 export function workerAddress(link:Row) {
+  if (!link.url) throw new AzureSourceError('The worker link is unavailable. Refresh this session or start a new file recovery session.',409)
+  if (typeof link.url!=='string' || !URL.canParse(link.url)) throw invalid()
   const url=new URL(String(link.url))
   const pin=String(link.thumbprint).replace(/:/g,'').toLowerCase()
   if (url.protocol!=='https:' || url.port || url.username || url.password || url.hash ||
@@ -55,14 +57,24 @@ function workerClient(link:Row,session:string,signal:AbortSignal) {
       })
       if (response.statusCode!==200) {
         response.destroy()
-        throw error('The Azure file recovery worker rejected this download (HTTP '+response.statusCode+').')
+        if (response.statusCode===404 || response.statusCode===410) {
+          throw new AzureSourceError('The file browser is no longer available. Refresh the session or reopen the restore point.',409)
+        }
+        throw error('The Azure file recovery worker rejected the request (HTTP '+response.statusCode+').')
       }
       for (const cookie of response.headers['set-cookie']??[]) {
         const pair=cookie.split(';')[0],i=pair.indexOf('=')
         if (i>0) cookies.set(pair.slice(0,i),pair.slice(i+1))
       }
       return response
-    } catch (err) {socket.destroy();throw err}
+    } catch (err) {
+      socket.destroy()
+      const code=record(err).code
+      if (code==='ENOTFOUND' || code==='EAI_AGAIN') {
+        throw error('Open Backup UI could not resolve the temporary worker hostname. Refresh the session. If it has closed, start file recovery again.')
+      }
+      throw err
+    }
   }
   async function read(resource:string,body?:Row) {
     const response=await send(resource,body)
@@ -109,7 +121,54 @@ async function list(call:Call,location?:Row) {
 }
 
 function workerPath(path:string) {
-  return path.replaceAll('\\','/').replace(/^\/+/,'')
+  // The worker expects "C:" at the root of a Windows drive. The leading
+  // slash in a Linux path is significant, including "/" itself.
+  return path.replaceAll('\\','/').replace(/^([a-z]:|Volume\d+)\/$/i,'$1')
+}
+
+async function workerPoint(call:Call,pointTime?:string) {
+  const available=await call('GetAvailableRestorePoints')
+  if (!pointTime || !Array.isArray(available.data)) throw missing()
+  const points=available.data.map(record).filter(row=>instant(row.creationDate)===pointTime)
+  if (points.length!==1 || typeof points[0].id!=='string' || !points[0].id) throw missing()
+  return points[0].id
+}
+
+function workerItem(row:Row,parent:string,point:string) {
+  if (row.restorePointId!==point || typeof row.isLeaf!=='boolean' || typeof row.name!=='string' ||
+      typeof row.path!=='string' || workerPath(row.path)!==parent ||
+      (row.type!=null && typeof row.type!=='string')) throw invalid()
+  const name=row.name+(row.type??'')
+  const type=row.isLeaf ? 'File' : 'Folder'
+  const drive=/^(?:[a-z]:|Volume\d+)$/i
+  let path:string
+  if (!parent && !row.isLeaf && (name==='/' || drive.test(name))) {
+    path=name==='/' ? '/' : name+'\\'
+  } else {
+    if (!name || name==='.' || name==='..' || /[\\/\x00-\x1f]/.test(name)) throw invalid()
+    path=parent.replace(/\/$/,'')+'/'+name
+    if (!path.startsWith('/')) path=path.replaceAll('/','\\')
+  }
+  if (path.length>32767) throw invalid()
+  return {name,path,type,size:row.isLeaf ? number(row.size) : undefined,modified:instant(row.lastModified)}
+}
+
+// Only expose metadata for this page of the session's mounted point. The
+// worker session cookie, access URL and portal identifiers stay server-side.
+export async function workerPage(call:Call,pointTime:string|undefined,path:string,offset:number,limit:number) {
+  const restorePointId=await workerPoint(call,pointTime)
+  const parent=workerPath(path)
+  const {data,total}=await call('GetContent',{location:{path:parent || null,restorePointId},skip:offset,count:limit})
+  if (!Array.isArray(data) || typeof total!=='number' || !Number.isSafeInteger(total) || total<0 ||
+      data.length>limit || (data.length ? offset+data.length>total : offset<total)) throw invalid()
+  const items=data.map(value=>workerItem(record(value),parent,restorePointId))
+  return {items,offset,limit,total,hasMore:offset+items.length<total}
+}
+
+export async function browseWorker(context:Omit<Context,'items'>,path:string,offset:number,limit:number,signal?:AbortSignal) {
+  const worker=workerClient(context.link,context.session,signal??AbortSignal.timeout(60_000))
+  await worker.open()
+  return workerPage(worker.call,context.pointTime,path,offset,limit)
 }
 
 // A worker list can also be open in Veeam. Resolve exact rows, never send
@@ -117,11 +176,7 @@ function workerPath(path:string) {
 export async function prepareArchive(call:Call,items:Item[],pointTime?:string) {
   const enabled=await call('EnabledDownload')
   if (!enabled.enabled || !enabled.support) throw new AzureSourceError('Downloads are disabled on this Azure recovery worker.',403)
-  const available=await call('GetAvailableRestorePoints')
-  if (!pointTime || !Array.isArray(available.data)) throw missing()
-  const points=available.data.map(record).filter(row=>instant(row.creationDate)===pointTime)
-  if (points.length!==1 || typeof points[0].id!=='string' || !points[0].id) throw missing()
-  const restorePointId=points[0].id
+  const restorePointId=await workerPoint(call,pointTime)
   function match(rows:Row[],item:Item) {
     const target=workerPath(item.path)
     return rows.filter(row=>row.restorePointId===restorePointId && row.isLeaf===(item.type==='File') &&
@@ -133,7 +188,7 @@ export async function prepareArchive(call:Call,items:Item[],pointTime?:string) {
   for (const item of items) {
     if (match(existing,item).length) continue
     const file=workerPath(item.path)
-    const parent=file.includes('/')?file.slice(0,file.lastIndexOf('/')):''
+    const parent=file.slice(0,file.lastIndexOf('/')) || '/'
     folders.set(parent,[...folders.get(parent)??[],item])
   }
   const add:Row[]=[]

@@ -1,6 +1,6 @@
 /* Open Backup UI v1.6.0 */
 .cart { min-width:0; padding:18px 21px; font-size:var(--ops-text,13px); line-height:1.5 }
-.heading,.heading h2,.items li,.choices label,.check,.warning,.footer,.footer div,.footer span { display:flex; align-items:center; gap:10px }
+.heading,.heading h2,.items li,.choices label,.warning,.footer,.footer div,.footer span { display:flex; align-items:center; gap:10px }
 .heading,.footer { flex-wrap:wrap; justify-content:space-between }
 .heading>div { min-width:0; flex:1 1 220px }
 .heading h2 { font-size:15px; font-weight:600; overflow-wrap:anywhere; outline:none }
@@ -19,13 +19,11 @@
 .review { display:grid; gap:14px; margin-top:18px }
 .choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; min-width:0 }
 .choices legend { margin-bottom:9px; font-weight:600 }
-.choices label { border:1px solid var(--border); border-radius:8px; padding:11px 14px; cursor:pointer }
+.choices label { align-items:flex-start; border:1px solid var(--border); border-radius:8px; padding:11px 14px; cursor:pointer }
 .choices label:has(:checked) { background:color-mix(in srgb,var(--primary) 6%,transparent); border-color:var(--primary) }
 .choices label:last-child:has(:checked) { background:color-mix(in srgb,var(--destructive) 6%,transparent); border-color:var(--destructive) }
-.choices label,.check { align-items:flex-start }
-.choices input,.check input { flex:none; width:15px; height:15px; margin-top:2px; accent-color:var(--primary); cursor:pointer }
-.choices strong,.choices small,.field input { display:block }
-.field input { width:min(390px,100%); margin-top:6px }
+.choices input { flex:none; width:15px; height:15px; margin-top:2px; accent-color:var(--primary); cursor:pointer }
+.choices strong,.choices small { display:block }
 .choices small { margin-top:3px }
 .footer { margin-top:18px }
 .footer div { flex-wrap:wrap }

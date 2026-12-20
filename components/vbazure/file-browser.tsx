@@ -14,7 +14,7 @@ import styles from './file-browser.module.css'
 type Session = {source:string; session:string}
 type Props = Session & {vm:string; ready:boolean; stopping:boolean; onStopRequested:()=>void}
 type FolderLocation = {name:string; path:string; offset:number}
-type Page = {items:FileItem[]; offset:number; limit:number; total?:number; hasMore:boolean; portalOnly?:boolean}
+type Page = {items:FileItem[]; offset:number; limit:number; total?:number; hasMore:boolean; downloadOnly:boolean}
 const route = '/api/vbazure/restore/files'
 const headers = {'Content-Type':'application/json'}
 
@@ -24,6 +24,7 @@ export function AzureFileBrowser(props:Props) {
 
 function SessionBrowser({source,session,vm,ready,stopping,onStopRequested}:Props) {
   const [items,setItems] = useState<CartItem[]>([])
+  const [downloadOnly,setDownloadOnly] = useState<boolean>()
   const [open,setOpen] = useState(false)
   const [transferring,setTransferring] = useState(false)
   const cartId=useId()
@@ -59,9 +60,12 @@ function SessionBrowser({source,session,vm,ready,stopping,onStopRequested}:Props
         <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={cartId} disabled={transferring || confirm}
           onClick={()=>setOpen(true)}><ShoppingCart/>Recovery cart<span className={styles.count} aria-live="polite">{number(items.length)}</span></Button>
       </div> : <div><FolderOpen size={18}/><h2>File browser</h2></div>}
-      {!busy && !confirm && <Button variant="outline" size="sm" disabled={transferring} onClick={()=>setConfirm(true)}>
-        <CircleStop/>Close session
-      </Button>}
+      {!busy && !confirm && <div>
+        {ready && downloadOnly !== undefined && <span className={styles.mode}>{downloadOnly ? 'Download only' : 'Original location'}</span>}
+        <Button variant="outline" size="sm" disabled={transferring} onClick={()=>setConfirm(true)}>
+          <CircleStop/>Close session
+        </Button>
+      </div>}
     </header>
     {!busy && confirm && <div className={styles.confirm} role="group" aria-label="Confirm session closure">
       <div><strong>Close this file recovery session?</strong>
@@ -74,10 +78,11 @@ function SessionBrowser({source,session,vm,ready,stopping,onStopRequested}:Props
     {busy || !ready ? <div className={ops.empty} role="status"><Loader2 className="animate-spin" size={20}/>
       {busy ? 'Closing the file recovery session…' : 'Waiting for Veeam to mount the restore point…'}
     </div> : <div inert={confirm}>
-      <div hidden={open}><Explorer source={source} session={session} cart={items}
+      <div hidden={open}><Explorer source={source} session={session} cart={items} onMode={setDownloadOnly}
         toggle={item=>setItems(previous=>toggleItem(previous,item))}/></div>
       <div id={cartId} hidden={!open}>
-        {open && <AzureFileCart source={source} session={session} vm={vm} items={items} setItems={setItems} downloadFrame={downloadFrame}
+        {open && <AzureFileCart source={source} session={session} vm={vm} downloadOnly={downloadOnly !== false}
+          items={items} setItems={setItems} downloadFrame={downloadFrame}
           onBusy={setTransferring} onBrowse={()=>{setOpen(false);browseButton.current?.focus()}}/>}
       </div>
     </div>}
@@ -85,16 +90,22 @@ function SessionBrowser({source,session,vm,ready,stopping,onStopRequested}:Props
   </section>
 }
 
-function Explorer({source,session,cart,toggle}:Session & {cart:CartItem[]; toggle:(item:FileItem)=>void}) {
+function Explorer({source,session,cart,toggle,onMode}:Session & {
+  cart:CartItem[]; toggle:(item:FileItem)=>void; onMode:(downloadOnly:boolean)=>void
+}) {
   // Keep the appliance paths intact and remember the page we left in each parent.
   const [trail,setTrail] = useState<FolderLocation[]>([{name:'Guest file system',path:'',offset:0}])
   const [query,setQuery] = useState('')
   const [revision,setRevision] = useState(0)
   const current = trail[trail.length-1]
   const {path,offset} = current
-  const load = useCallback((signal:AbortSignal)=>applicationRequest<Page>(route,{
-    method:'POST',headers,signal,body:JSON.stringify({action:'browse',source,session,path,offset}),
-  }),[source,session,path,offset])
+  const load = useCallback(async(signal:AbortSignal)=>{
+    const page=await applicationRequest<Page>(route,{
+      method:'POST',headers,signal,body:JSON.stringify({action:'browse',source,session,path,offset}),
+    })
+    if (!signal.aborted) onMode(page.downloadOnly !== false)
+    return page
+  },[source,session,path,offset,onMode])
   const {data,error,loading} = useEvidence(load,revision)
 
   function navigate(next:FolderLocation[]) {
@@ -107,9 +118,6 @@ function Explorer({source,session,cart,toggle}:Session & {cart:CartItem[]; toggl
   const needle = query.trim().toLowerCase()
   const rows = data?.items.filter(item=>item.name.toLowerCase().includes(needle)) ?? []
   const end = data ? data.offset + data.items.length : 0
-  if (data?.portalOnly && !loading && !error) return <div className={ops.empty} role="status">
-    <p>This download-only session uses the Veeam portal below. To browse here, close this session and choose Original location with a service account.</p>
-  </div>
   const full=cart.length>=cartLimit
   return <>
     <div className={styles.toolbar}>

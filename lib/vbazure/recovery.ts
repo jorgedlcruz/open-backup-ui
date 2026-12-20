@@ -23,7 +23,6 @@ export type RestoreContext = {
 export type RecoveryReview = {
   ticket: string
   expiresAt: number
-  confirmation: string
   summary: [string,string][]
 }
 
@@ -34,7 +33,7 @@ export type RecoveryProgress = {
   started?:string
   ended?:string
   fileUrl?:string
-  fileSession?:{vm:string;ready:boolean;active:boolean;stopping:boolean;pointTime?:string}
+  fileSession?:{vm:string;ready:boolean;active:boolean;stopping:boolean;pointTime?:string;objectId?:string}
   log:{at?:string; status:AzureStatus; message:string}[]
 }
 

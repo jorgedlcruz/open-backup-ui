@@ -5,7 +5,6 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Check, Download, File, Folder, Lo
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
 import { isBelow, samePath } from '@/lib/restore-points/guest-workspace'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { bytes, number } from './presentation'
 import styles from './file-cart.module.css'
 
@@ -14,11 +13,11 @@ export type CartItem = FileItem & {token:string}
 export const cartLimit=100
 type Mode = 'Keep'|'Overwrite'
 type Props = {
-  source:string;session:string;vm:string;items:CartItem[];downloadFrame:string
+  source:string;session:string;vm:string;items:CartItem[];downloadFrame:string;downloadOnly:boolean
   setItems:(items:CartItem[])=>void;onBusy:(value:boolean)=>void;onBrowse:()=>void
 }
 type Selection = {source:string;session:string;items:Pick<CartItem,'path'|'type'|'token'>[]}
-type Review = {ticket:string;confirmation:string;expiresAt:number}
+type Review = {ticket:string;vm:string;expiresAt:number}
 type Progress = {finished:boolean;success:boolean;results:{path:string;status:string}[]}
 const restore='/api/vbazure/restore/files/restore'
 const download='/api/vbazure/restore/files/download'
@@ -92,12 +91,11 @@ async function downloadZip(payload:Selection,stream:boolean,frame:string,signal:
   return filename
 }
 
-export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,downloadFrame}:Props) {
+export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,downloadFrame,downloadOnly=true}:Props) {
   const [mode,setMode]=useState<Mode>('Keep')
-  const [reviewing,setReviewing]=useState(false)
+  const [showReview,setShowReview]=useState(false)
+  const reviewing=showReview && !downloadOnly
   const [review,setReview]=useState<Review>()
-  const [typed,setTyped]=useState('')
-  const [confirmed,setConfirmed]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [downloadName,setDownloadName]=useState('')
@@ -109,7 +107,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
   const title=useRef<HTMLHeadingElement>(null)
   const {summary,folders,stream}=cartSummary(items)
   const selection=useMemo(()=>({source,session,items:items.map(({path,type,token})=>({path,type,token}))}),[source,session,items])
-  const canSubmit=!!review && !!vm && review.confirmation===vm && typed===vm && confirmed && !busy && !taskId && !uncertain
+  const canSubmit=reviewing && !!review?.ticket && !!vm && review.vm===vm && !busy && !taskId && !uncertain
   const edit=!reviewing && !taskId && !uncertain
 
   useEffect(()=>()=>transfer.current?.abort(),[])
@@ -120,7 +118,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
     let expiry:ReturnType<typeof setTimeout>
     post<Review>(restore,{...selection,step:'review',mode},control.signal).then(result=>{
       if (control.signal.aborted) return
-      if (!vm || result.confirmation!==vm) throw Error('The VM changed. Reopen this recovery session.')
+      if (!vm || result.vm!==vm) throw Error('The VM changed. Reopen this recovery session.')
       setReview(result)
       expiry=setTimeout(()=>{
         setReview(undefined);setError('Review expired. Return to the cart and review the selection again.')
@@ -154,7 +152,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
   },[session,source,taskId,onBusy,setItems])
 
   function reset(next:boolean,policy:Mode='Keep') {
-    setMode(policy);setReviewing(next);setReview(undefined);setTyped('');setConfirmed(false);setError('');setDownloadName('')
+    setMode(policy);setShowReview(next);setReview(undefined);setError('');setDownloadName('')
   }
   function block(value:boolean) {
     lock.current=value;setBusy(value);onBusy(value)
@@ -172,7 +170,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
     if (!canSubmit || !review || lock.current || !items.length) return
     block(true);setError('')
     try {
-      const result=await post<{taskId:string}>(restore,{...selection,mode,step:'submit',ticket:review.ticket,confirmation:typed,confirmed:true})
+      const result=await post<{taskId:string}>(restore,{...selection,mode,step:'submit',ticket:review.ticket})
       if (!result.taskId) throw Error('No restore task ID returned.')
       setTaskId(result.taskId)
     } catch(err) {
@@ -216,12 +214,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
       </fieldset>
       {mode==='Overwrite' && <p className={styles.warning} role="alert"><AlertTriangle/>Changes since this backup may be permanently lost.</p>}
       {!review && !error && <p role="status">Verifying the selected items…</p>}
-      {review && <><label className={styles.field}>Type <strong><bdi>{vm}</bdi></strong> to confirm
-        <Input value={typed} disabled={busy} autoComplete="off" spellCheck={false} onChange={event=>setTyped(event.target.value)}/>
-      </label>
-      <label className={styles.check}><input type="checkbox" disabled={busy} checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>
-        <span>I understand this writes to the original VM{mode==='Overwrite'?' and overwrites matching files':''}.</span>
-      </label></>}
+      {review && <p className={styles.note}>This review expires at {new Date(review.expiresAt).toISOString().slice(11,16)} UTC.</p>}
     </div>}
     {progress && <ul className={styles.items}>{progress.results.map(result=><li key={result.path}>
       <bdi>{result.path}</bdi><strong>{result.status}</strong>
@@ -232,8 +225,8 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
       {edit ? <>
         <Button variant="ghost" size="sm" disabled={busy} onClick={onBrowse}><ArrowLeft/>Continue browsing</Button>
         {!!items.length && <div>
-          <Button variant="outline" size="sm" disabled={busy} onClick={save}>{busy?<Loader2 className="animate-spin"/>:<Download/>}{busy?'Preparing ZIP…':'Download ZIP'}</Button>
-          <Button size="sm" disabled={busy || !vm} onClick={()=>reset(true)}>Restore to original location<ArrowRight/></Button>
+          <Button variant={downloadOnly?'default':'outline'} size="sm" disabled={busy} onClick={save}>{busy?<Loader2 className="animate-spin"/>:<Download/>}{busy?'Preparing ZIP…':'Download ZIP'}</Button>
+          {!downloadOnly && <Button size="sm" disabled={busy || !vm} onClick={()=>reset(true)}>Restore to original location<ArrowRight/></Button>}
         </div>}
       </> : taskId ? progress?.finished ? <Button size="sm" variant="outline" onClick={onBrowse}>Continue browsing</Button>
         : <span role="status"><Loader2 className="animate-spin"/>Waiting for Veeam to complete the restore…</span>

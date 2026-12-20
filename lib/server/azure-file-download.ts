@@ -31,7 +31,7 @@ export function redeemDownload(client:AzureClient,ticket:string):Selection {
 
 export async function downloadFiles(client:AzureClient,input:Selection,signal:AbortSignal) {
   const {source,session,items}=input
-  const {vm,link,pointTime}=await verifyFileSelection(client,source,session,items)
+  const {vm,link,pointTime}=await verifyFileSelection(client,source,session,items,'download')
   const filename='recovered-'+vm.replace(/[^A-Za-z0-9_.-]/g,'-').slice(0,64)+'-'+session.slice(0,8)+'.zip'
   checkFileDownload(client,session)
   if (input.prepare) {

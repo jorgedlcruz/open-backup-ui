@@ -29,7 +29,7 @@ const methods:Record<AzureRestoreAction,[LucideIcon,string]>={
   cosmos:[Database,'Restore to a different Cosmos DB account.'],
   vnet:[Network,'Recover the network configuration for this subscription.'],
 }
-const titles=['Recovery method','Restore settings','Review and confirm']
+const titles=['Recovery method','Restore settings','Review']
 const sessionList='/vbazure/sessions?view=recovery'
 const actionName = (operation:AzureRestoreAction)=>operation==='retrieve'?'Start retrieval':operation==='files'?'Start file recovery':'Start restore'
 
@@ -40,8 +40,6 @@ function Wizard({context}:{context:RestoreContext}) {
   const [step,setStep]=useState(0)
   const [ready,setReady]=useState(false)
   const [review,setReview]=useState<RecoveryReview>()
-  const [typed,setTyped]=useState('')
-  const [confirmed,setConfirmed]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [uncertain,setUncertain]=useState(false)
@@ -52,7 +50,7 @@ function Wizard({context}:{context:RestoreContext}) {
   const identity={object:object.id,point:point.id,source:source.id}
   const change=(fields:Partial<AzureRestoreDraft>)=>{setDraft(prev=>({...prev,...fields})); setError('')}
   const move=(next:number)=>{
-    setStep(next);setTyped('');setConfirmed(false);setError('')
+    setStep(next);setError('')
     if(next!==2)setReview(undefined)
     setReady(false)
     requestAnimationFrame(()=>{title.current?.focus({preventScroll:true});title.current?.scrollIntoView({block:'start'})})
@@ -67,18 +65,17 @@ function Wizard({context}:{context:RestoreContext}) {
     finally {guard.current=false;setBusy(false)}
   }
   async function submit() {
-    if (!review || !confirmed || typed!==review.confirmation || uncertain || guard.current) return
+    if (step!==2 || !review?.ticket || uncertain || guard.current) return
     guard.current=true;setBusy(true);setError('')
     try {
-      const result=await recoveryPost<{sessionId:string}>({...identity,step:'submit',draft,ticket:review.ticket,
-        confirmation:typed,confirmed:true})
+      const result=await recoveryPost<{sessionId:string}>({...identity,step:'submit',draft,ticket:review.ticket})
       if (!result.sessionId) throw Error('Missing session receipt.')
       router.replace('/vbazure/restore?'+new URLSearchParams({source:source.id, session:result.sessionId}))
     } catch(err) {
       const definite=err instanceof ApplicationRequestError && err.uncertain===false
       if(definite) {
         setError(err.message);guard.current=false
-        setConfirmed(false);setTyped('');setReview(undefined);setStep(1)
+        setReview(undefined);setStep(1)
       } else {
         setError('The recovery outcome is unknown. Check Recovery sessions on this appliance before trying again.')
         setUncertain(true)
@@ -130,14 +127,7 @@ function Wizard({context}:{context:RestoreContext}) {
                 <dl className={styles.review}>
                   {review.summary.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 </dl>
-                {!uncertain && <>
-                  <label className={styles.field}><span>Type <strong>{review.confirmation}</strong> to confirm</span>
-                    <input value={typed} autoComplete="off" spellCheck={false} disabled={busy} onChange={e=>setTyped(e.target.value)}/>
-                  </label>
-                  <label className={styles.check}><input type="checkbox" checked={confirmed} disabled={busy}
-                    onChange={e=>setConfirmed(e.target.checked)}/>I have verified the recovery point, destination and impact.</label>
-                  <small className={styles.muted}>This review expires at {new Date(review.expiresAt).toISOString().slice(11,16)} UTC.</small>
-                </>}
+                {!uncertain && <small className={styles.muted}>This review expires at {new Date(review.expiresAt).toISOString().slice(11,16)} UTC.</small>}
               </>}
               {error && <div role="alert"><Notice error>{error}</Notice></div>}
             </div>
@@ -147,7 +137,7 @@ function Wizard({context}:{context:RestoreContext}) {
             {step===0 && <Button onClick={()=>move(1)}>Continue<ArrowRight/></Button>}
             {step===1 && <Button form="azure-settings" type="submit" disabled={busy||!canReview}>
               {busy?<Loader2 className="animate-spin"/>:<ShieldCheck/>}{busy?'Checking settings…':'Review settings'}</Button>}
-            {step===2 && !uncertain && <Button disabled={busy || !confirmed || typed!==review?.confirmation}
+            {step===2 && !uncertain && <Button disabled={busy || !review?.ticket}
               onClick={()=>void submit()}>{busy?<Loader2 className="animate-spin"/>:<ArchiveRestore/>}{busy?'Submitting…':actionName(draft.operation)}</Button>}
             {uncertain && <Button asChild><Link href={sessionList}>Check recovery sessions<ExternalLink/></Link></Button>}
           </footer>

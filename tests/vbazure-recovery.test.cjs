@@ -6,6 +6,8 @@ const os = require('node:os')
 const path = require('node:path')
 const Module = require('node:module')
 const { randomUUID } = require('node:crypto')
+const { EventEmitter } = require('node:events')
+const tls = require('node:tls')
 const ts = require('typescript')
 const { NextRequest } = require('next/server')
 
@@ -124,12 +126,13 @@ async function approved(selection=draft) {
   const input = {...review(),draft:selection}
   const result = await post(input)
   assert.equal(result.status,200)
-  const {ticket,confirmation,summary,expiresAt} = result.body
+  const {ticket,summary,expiresAt} = result.body
   assert.ok(ticket && expiresAt>Date.now())
-  assert.equal(confirmation,'West VM')
+  assert.equal('confirmation' in result.body,false)
+  assert.equal(Object.fromEntries(summary).Resource,'West VM')
   assert.equal(Object.fromEntries(summary)['Power on after restore'],'No')
   assert.equal(Object.fromEntries(summary)['Service account'],'Restore operator')
-  return {...input,step:'submit',ticket,confirmation,confirmed:true}
+  return {...input,step:'submit',ticket}
 }
 async function status(source=site.source.id,id=session) {
   const response = await route.GET(new NextRequest(url+'?'+new URLSearchParams({source,session:id})))
@@ -151,7 +154,7 @@ test('Azure restore HTTP guards and strict inputs reject requests before any app
   assert.equal(fixture.reads.length+fixture.writes.length,0)
 })
 
-test('Options and review are read-only, confirmation binds operator inputs and current appliance evidence',async t=>{
+test('Options and review are read-only, the review ticket binds operator inputs and current appliance evidence',async t=>{
   const fixture = appliance(t)
   const options = await post({...subject,step:'options',selection:{operation:'vm',mode:'original'}})
   assert.equal(options.status,200)
@@ -162,8 +165,8 @@ test('Options and review are read-only, confirmation binds operator inputs and c
   for (const [patch,expected] of [
     [{ticket:'invalid'},409],
     [{ticket:submit.ticket.slice(0,-1)+changed},409],
-    [{confirmed:false},400],
-    [{confirmation:'west vm'},400],
+    [{ticket:undefined},400],
+    [{ticket:''},400],
     [{draft:{...draft,startVmAfterRestore:true}},409],
     [{draft:{...draft,reason:'Changed reason'}},409],
   ]) assert.equal((await post({...submit,...patch})).status,expected)
@@ -187,6 +190,21 @@ test('Options and review are read-only, confirmation binds operator inputs and c
   assert.equal((await post(submit)).status,409)
   assert.ok(fixture.reads.filter(path=>path===vmPath+point).length>=7)
   assert.equal(fixture.writes.length,0)
+})
+
+test('A reviewed VM download starts without typed confirmation and cannot switch to original location',async t=>{
+  const fixture=appliance(t)
+  const input={...review(),draft:{operation:'files',mode:'download',reason:'Browse backed up files'}}
+  const result=await post(input)
+  assert.equal(result.status,200)
+  assert.equal(Object.fromEntries(result.body.summary).Destination,'Download only')
+  assert.equal('confirmation' in result.body,false)
+  const submit={...input,step:'submit',ticket:result.body.ticket}
+  assert.equal((await post({...submit,draft:{...input.draft,mode:'original',serviceAccountId}})).status,409)
+  assert.equal(fixture.writes.length,0)
+  assert.equal((await post(submit)).status,202)
+  assert.deepEqual(fixture.writes,[{path:vmPath+point+'/restoreFile',redirect:'error',
+    body:{reason:input.draft.reason,flrRto:false}}])
 })
 
 test('Expired Azure recovery approvals and revoked access cannot submit',async t=>{
@@ -259,7 +277,8 @@ function vmFiles(t) {
   const fixture=appliance(t)
   Object.assign(fixture.session,{
     type:'FileLevelRestore',status:'Running',
-    fileLevelRestoreJobInfo:{vmName:'West VM',isFlrSessionReady:true,initiator:'private-field'},
+    fileLevelRestoreJobInfo:{vmId:'west-vm',vmName:'West VM',isFlrSessionReady:true,initiator:'private-field',
+      restorePointCreatedDateUtc:fixture.point.pointInTime},
   })
   const source=fixture.source.id
   const browse={source,session,action:'browse',path:'',offset:0}
@@ -291,6 +310,7 @@ test('VM file operations recheck the exact active session and readiness against 
   const active=fixture.session
   const progress=(await status()).body.fileSession
   assert.equal(progress.vm,'West VM')
+  assert.equal(progress.objectId,object)
   assert.equal(progress.active,true)
   assert.equal(progress.ready,true)
   assert.equal(progress.stopping,false)
@@ -309,11 +329,12 @@ test('VM file operations recheck the exact active session and readiness against 
   assert.deepEqual(fixture.writes,[])
 })
 
-test('Download-only sessions explain the portal restriction and poll through a provisional end time',async t=>{
+test('Download-only sessions without a worker link stay read-only and poll through a provisional end time',async t=>{
   const {fixture,browse,stop}=vmFiles(t)
   fixture.accept=()=>Response.json({title:'Service account ID is not specified for the FLR to the original location session',traceId:'private-field'},{status:400})
   const page=await filePost(browse)
-  assert.equal(page.body.portalOnly,true)
+  assert.equal(page.status,409)
+  assert.deepEqual(fixture.writes.map(write=>write.path),['/api/v10/flr/'+session+'/browse'])
   assert.doesNotMatch(JSON.stringify(page.body),/private-field/)
   fixture.session.status='Canceling'
   fixture.session.executionStopTime='2026-08-11T11:05:10Z'
@@ -323,6 +344,54 @@ test('Download-only sessions explain the portal restriction and poll through a p
   fixture.session.status='Success'
   assert.equal((await status()).body.fileSession.active,false)
   assert.equal(fixture.writes.length,1)
+})
+
+function downloadMount(t) {
+  const {fixture,browse}=vmFiles(t)
+  fixture.session.fileLevelRestoreJobInfo.flrLink={
+    url:'https://worker.example.test/'+session+'/?token=private-field',thumbprint:'a'.repeat(64),
+  }
+  fixture.accept=()=>Response.json({title:'Service account ID is not specified for the FLR to the original location session'},{status:400})
+  return {fixture,browse}
+}
+
+test('A download-only worker listing stays read-only even when the appliance later allows original-location access',async t=>{
+  const {fixture,browse}=downloadMount(t)
+  const worker=require('../lib/server/azure-worker-download.ts')
+  const item={name:'readme.txt',path:'/readme.txt',type:'File',size:13}
+  t.mock.method(worker,'browseWorker',async ({link,session:id},path,offset,limit)=>{
+    assert.equal(link.url,fixture.session.fileLevelRestoreJobInfo.flrLink.url)
+    assert.equal(id,session)
+    assert.equal(path,browse.path)
+    return {items:[item],offset,limit,total:1,hasMore:false}
+  })
+  const page=await filePost(browse)
+  assert.equal(page.status,200)
+  assert.equal(page.body.downloadOnly,true)
+  const {token,...metadata}=page.body.items[0]
+  assert.ok(token)
+  assert.deepEqual(metadata,item)
+  fixture.accept=()=>Response.json({results:[],offset:0,limit:1})
+  const selection={source:browse.source,session,items:[{path:item.path,type:item.type,token}],mode:'Keep'}
+  assert.equal((await cartPost({...selection,step:'review'})).status,409)
+  assert.equal((await cartPost({...selection,step:'submit',ticket:'invalid'})).status,409)
+  assert.deepEqual(fixture.writes.map(write=>write.path),['/api/v10/flr/'+session+'/browse'])
+})
+
+test('Worker DNS failure produces a recoverable error without sharing the worker URL or starting another session',async t=>{
+  const {fixture,browse}=downloadMount(t)
+  t.mock.method(tls,'connect',()=>{
+    const socket=new EventEmitter()
+    socket.setTimeout=()=>socket
+    socket.destroy=()=>{}
+    process.nextTick(()=>socket.emit('error',Object.assign(Error('private-field'),{code:'ENOTFOUND'})))
+    return socket
+  })
+  const page=await filePost(browse)
+  assert.equal(page.status,502)
+  assert.match(page.body.error,/resolve|DNS/i)
+  assert.doesNotMatch(page.body.error,/worker\.example|token=/)
+  assert.deepEqual(fixture.writes.map(write=>write.path),['/api/v10/flr/'+session+'/browse'])
 })
 
 test('Mounted Windows volumes with empty itemPath and parent-only paths open the actual guest folders',async t=>{
@@ -356,11 +425,13 @@ test('VM file browser pages folders and returns only item metadata, preserving z
   }
   const root=await filePost(browse)
   assert.equal(root.status,200)
+  assert.equal(root.body.downloadOnly,false)
   assert.equal(root.body.items[0].type,'Folder')
   assert.ok(queries[0].limit>0)
   const offset=queries[0].limit
   const page=await filePost({...browse,path:directory,offset})
   assert.equal(page.status,200)
+  assert.equal(page.body.downloadOnly,false)
   assert.deepEqual(queries,[{offset:0,limit:offset},{offset,limit:offset}])
   assert.equal(page.body.offset,offset)
   assert.equal(page.body.total,offset+2)
@@ -426,7 +497,6 @@ async function fileCart(t,mode='Keep') {
   const {fixture}=vmFiles(t)
   const context={source:fixture.source.id,session:randomUUID()}
   fixture.session.id=context.session
-  Object.assign(fixture.session.fileLevelRestoreJobInfo,{vmId:'west-vm',restorePointCreatedDateUtc:fixture.point.pointInTime})
   const base='/api/v10/flr/'+context.session
   const restore=base+'/restore'
   const stop='/api/v10/jobSessions/'+context.session+'/stop'
@@ -442,7 +512,7 @@ async function fileCart(t,mode='Keep') {
     if (endpoint.pathname===restore) return fixture.transfer()
     if (endpoint.pathname===stop) return new Response(null,{status:204})
     assert.equal(endpoint.pathname,base+'/browse')
-    if (fixture.portalOnly) return Response.json({title:'Service account ID is not specified for the FLR to the original location session'},{status:400})
+    if (fixture.downloadOnly) return Response.json({title:'Service account ID is not specified for the FLR to the original location session'},{status:400})
     const parent=fixture.writes.at(-1).body.path
     return Response.json({offset:0,limit:100,results:entries[parent].map(([name,type])=>({name,type,itemPath:parent}))})
   }
@@ -461,10 +531,11 @@ async function fileCart(t,mode='Keep') {
   async function approve() {
     const result=await cartPost(review)
     assert.equal(result.status,200,JSON.stringify(result.body))
-    const {ticket,confirmation,expiresAt}=result.body
+    const {ticket,vm,expiresAt}=result.body
     assert.ok(ticket && expiresAt>Date.now())
-    assert.equal(confirmation,'West VM')
-    return {...review,step:'submit',ticket,confirmation,confirmed:true}
+    assert.equal(vm,'West VM')
+    assert.equal('confirmation' in result.body,false)
+    return {...review,step:'submit',ticket}
   }
   return {fixture,review,progress,approve,transfers,close,list,restore,stop,paths}
 }
@@ -497,19 +568,19 @@ test('File cart accepts only signed, distinct items from the current appliance a
   assert.deepEqual(transfers(),[])
 })
 
-test('Original location review binds the mode, selected entries and typed VM name, and expires',async t=>{
+test('Original location review binds the mode, selected entries and active VM, and expires',async t=>{
   const {fixture,review,approve,transfers}=await fileCart(t)
   const submit=await approve()
   for (const patch of [
-    {mode:'Overwrite'}, {items:review.items.slice(0,1)}, {confirmation:'west vm'},
-    {confirmed:false}, {ticket:submit.ticket.slice(0,-1)},
+    {mode:'Overwrite'}, {items:review.items.slice(0,1)}, {ticket:undefined},
+    {ticket:''}, {ticket:submit.ticket.slice(0,-1)},
   ]) await rejectedCart({...submit,...patch})
-  fixture.portalOnly=true
+  fixture.downloadOnly=true
   await rejectedCart(review)
   await rejectedCart(submit)
-  fixture.portalOnly=false
+  fixture.downloadOnly=false
   fixture.session.fileLevelRestoreJobInfo.vmName='Other VM'
-  await rejectedCart({...submit,confirmation:'Other VM'})
+  await rejectedCart(submit)
   fixture.session.fileLevelRestoreJobInfo.vmName='West VM'
   fixture.session.fileLevelRestoreJobInfo.isFlrSessionReady=false
   await rejectedCart(submit)
@@ -591,14 +662,28 @@ test('Missing native restore task ID leaves the cart reserved without an automat
   assert.equal(transfers().length,1)
 })
 
-test('File-level recovery links only appear for ready sessions with a secure portal URL',async t=>{
+test('VM file recovery keeps worker URLs server-side, including in session logs',async t=>{
   const {fixture}=vmFiles(t)
-  fixture.session.fileLevelRestoreJobInfo={isFlrSessionReady:false,flrLink:{url:'https://helper.example.test/files'}}
+  const url='https://worker.example.test/files?token=private-field'
+  fixture.session.fileLevelRestoreJobInfo.flrLink={url}
+  fixture.log.log=[{status:'Running',message:'Browse '+url}]
+  const progress=await status()
+  assert.equal(progress.body.fileSession.ready,true)
+  assert.doesNotMatch(JSON.stringify(progress.body),/worker\.example|private-field/)
+  assert.equal(progress.body.fileUrl,undefined)
+  assert.equal(fixture.writes.length,0)
+})
+
+test('File share links only appear for ready sessions with a secure portal URL',async t=>{
+  const fixture=appliance(t)
+  fixture.session.type='FileShareFileRestore'
+  fixture.session.status='Running'
+  fixture.session.fileShareFileLevelRestoreJobInfo={isFlrSessionReady:false,flrLink:{url:'https://helper.example.test/files'}}
   assert.equal((await status()).body.fileUrl,undefined)
-  fixture.session.fileLevelRestoreJobInfo.isFlrSessionReady=true
+  fixture.session.fileShareFileLevelRestoreJobInfo.isFlrSessionReady=true
   assert.equal((await status()).body.fileUrl,'https://helper.example.test/files')
   for (const url of ['http://helper.example.test','https://user@helper.example.test','not a URL']) {
-    fixture.session.fileLevelRestoreJobInfo.flrLink.url=url
+    fixture.session.fileShareFileLevelRestoreJobInfo.flrLink.url=url
     assert.equal((await status()).body.fileUrl,undefined)
   }
   assert.equal(fixture.writes.length,0)

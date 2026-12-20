@@ -23,7 +23,7 @@ export const recoveryRequest = z.discriminatedUnion('step', [
   }).partial() }).strict(),
   subject.extend({ step:z.literal('review'), source:z.string(), draft:restoreDraftSchema }).strict(),
   subject.extend({ step:z.literal('submit'), source:z.string(), draft:restoreDraftSchema,
-    ticket:z.string().max(160), confirmation:z.string().min(1).max(2048), confirmed:z.literal(true),
+    ticket:z.string().min(1).max(160),
   }).strict(),
 ])
 type Request = z.infer<typeof recoveryRequest>
@@ -60,7 +60,7 @@ function reviewDetails(context:RestoreContext, draft:AzureRestoreDraft, spec:Azu
   const summary:[string,string][] = []
   function add(label:string, value?:string) { if (value) summary.push([label,value]) }
   add('Recovery',operations[operation])
-  add('Resource',object.name)
+  add('Resource',object.name || object.id)
   add('Restore point',point.at.replace('T',' ').replace(/(\.\d+)?Z$/,' UTC') + ' · ' + point.kind)
   add('Service account',options.serviceAccounts.find(a=>a.id===draft.serviceAccountId)?.name)
   if (operation === 'retrieve') {
@@ -111,17 +111,16 @@ export function prepareReview(client:AzureClient, context:RestoreContext, draft:
   const nonce=randomUUID(), expiresAt=now+10*60_000
   const summary=reviewDetails(context,draft,spec)
   const ticket=[nonce,expiresAt,seal(client,context,draft,spec,summary,nonce,expiresAt)].join('.')
-  return {ticket,expiresAt,summary,confirmation:context.object.name || context.object.id}
+  return {ticket,expiresAt,summary}
 }
 
 export function verifyReview(client:AzureClient, context:RestoreContext, draft:AzureRestoreDraft, spec:AzureRestoreSpec,
-  ticket:string, confirmation:string, now=Date.now()) {
+  ticket:string, now=Date.now()) {
   const [nonce,expires,proof,...rest] = ticket.split('.')
   if (!id.safeParse(nonce).success || !/^\d{13}$/.test(expires) || Number(expires)<=now ||
       !/^[a-f0-9]{64}$/.test(proof) || rest.length) throw invalid()
   const expected = seal(client,context,draft,spec,reviewDetails(context,draft,spec),nonce,Number(expires))
   if (!timingSafeEqual(Buffer.from(expected,'hex'),Buffer.from(proof,'hex'))) throw invalid()
-  if (confirmation !== (context.object.name || context.object.id)) throw new RecoveryError('Type the exact resource name to confirm.')
   return nonce
 }
 
@@ -147,7 +146,7 @@ export async function runAzureRecovery(client:AzureClient, input:Request) {
   if (input.step==='options') return context
   const spec = buildRestoreSpec(context.point,input.draft,context.options)
   if (input.step==='review') return prepareReview(client,context,input.draft,spec)
-  const workflow = verifyReview(client,context,input.draft,spec,input.ticket,input.confirmation)
+  const workflow = verifyReview(client,context,input.draft,spec,input.ticket)
   const binding = {secret:client.scope,sourceKey:client.id,principalKey:client.historyScope}
   return receipts.submit(binding,context.point.id,workflow,input.draft.operation,spec,async()=>{
     try { return await acceptRestoreResponse(await submitAzureRecovery(client,spec)) }
@@ -158,9 +157,10 @@ export async function runAzureRecovery(client:AzureClient, input:Request) {
   })
 }
 
-function filePortal(session:Record<string,unknown>) {
-  const info = record(session.fileLevelRestoreJobInfo ?? session.fileShareFileLevelRestoreJobInfo)
-  if (!info.isFlrSessionReady) return
+function fileSharePortal(session:Record<string,unknown>) {
+  if (session.type!=='FileShareFileRestore') return
+  const info = record(session.fileShareFileLevelRestoreJobInfo)
+  if (info.isFlrSessionReady!==true) return
   try {
     const link = new URL(text(record(info.flrLink).url))
     if (link.protocol==='https:' && !link.username && !link.password) return link.href
@@ -179,9 +179,10 @@ export async function getAzureRecoveryStatus(client:AzureClient, sessionId:strin
   const fileSession=vmFileSession(session)
   return {sessionId, status:azureStatus(session.status), state:text(session.status),fileSession,
     started:instant(session.executionStartTime),ended:instant(session.executionStopTime),
-    fileUrl:!fileSession || fileSession.ready ? filePortal(session) : undefined,
+    fileUrl:fileSharePortal(session),
     log:rows(!log.jobSessionId || log.jobSessionId===sessionId ? log.log : []).slice(-40).map(entry=>({
       at:instant(entry.logTime) || instant(entry.executionStartTime),
-      message:text(entry.message),status:azureStatus(entry.status),
+      message:session.type==='FileLevelRestore' ? text(entry.message).replace(/https?:\/\/\S+/gi,'[recovery link]') : text(entry.message),
+      status:azureStatus(entry.status),
     }))}
 }

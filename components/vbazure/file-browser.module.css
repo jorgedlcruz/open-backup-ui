@@ -3,6 +3,7 @@
 .heading,.heading>div,.toolbar,.crumbs,.crumbs>span,.crumbs button,.item,.confirm { display:flex; align-items:center; gap:9px }
 .heading,.toolbar,.crumbs,.confirm { flex-wrap:wrap }
 .heading { border-bottom:1px solid var(--border) }
+.mode { font-size:var(--ops-small,12px); color:var(--muted-foreground) }
 .heading svg:first-child:not(:only-child),.crumbs svg,.item svg { flex-shrink:0 }
 .heading>div>svg,.crumbs button svg,button.item svg { color:var(--ops-accent) }
 .browser [hidden] { display:none }

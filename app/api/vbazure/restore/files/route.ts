@@ -15,7 +15,7 @@ export async function POST(request:NextRequest) {
   const input=fileRequest.safeParse(await request.json().catch(()=>null))
   if (!input.success) return json({error:'Check the session, folder and page selection.'},400)
   try {
-    return json(await runFileRequest(await azureClient(),input.data))
+    return json(await runFileRequest(await azureClient(),input.data,request.signal))
   } catch (error) {
     if (error instanceof AzureSourceError) return json({error:error.message},error.status)
     return json({error:'The appliance did not confirm the request. Refresh the recovery session before trying again.'},502)

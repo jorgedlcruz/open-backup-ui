@@ -1,7 +1,7 @@
 'use client'
 // Open Backup UI v1.6.0
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { AlertTriangle, Info, Loader2 } from 'lucide-react'
 import { applicationRequest } from '@/lib/api/application-request'
 import { destinations, needsAccount, type RestoreContext } from '@/lib/vbazure/recovery'
 import { restoreModes, type AzureRestoreMode } from '@/lib/vbazure/restore-actions'
@@ -83,13 +83,13 @@ export function Impact({draft,vmFiles}:{draft:AzureRestoreDraft;vmFiles?:boolean
   const {operation,mode}=draft
   const writes=mode==='original' && !['retrieve','files'].includes(operation)
   const message=operation==='retrieve'?'Retrieval may incur Azure charges and can take several hours. The original archive stays in place.'
-    :vmFiles && mode==='download'?'Browse and download in the Veeam portal. To browse directly in Open Backup UI, choose Original location and a service account.'
-    :vmFiles?'Browse in Open Backup UI. The service account also enables recovery to the original VM through Veeam. Starting the session does not copy or replace files.'
+    :vmFiles && mode==='download'?'Browse files in Open Backup UI and download a ZIP from the recovery cart. This session cannot write to the VM.'
+    :vmFiles?'Browse and download files in Open Backup UI. You can also use the selected service account to restore files to the original VM after reviewing your cart.'
     :operation==='files'?'Starts a temporary file recovery session. No files are copied at startup. Close the session when finished to release the worker.'
     :writes?operation==='vm'?'Restoring in place can stop the original VM and replace its current disks. Changes since the selected point can be lost.'
     :'Restoring to the original location can overwrite current data. Changes since this point can be lost.'
     :'This restore creates resources at the selected destination and may incur Azure charges. Verify the target and name.'
-  return <div className={styles.impact} data-risk={writes}><AlertTriangle size={16}/>{message}</div>
+  return <div className={styles.impact} data-risk={writes}>{vmFiles ? <Info size={16}/> : <AlertTriangle size={16}/>}{message}</div>
 }
 
 export function RestoreFields({context,draft,change,busy,ready}:{context:RestoreContext;draft:AzureRestoreDraft;
