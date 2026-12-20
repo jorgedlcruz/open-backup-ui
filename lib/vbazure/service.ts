@@ -1,14 +1,19 @@
 // Open Backup UI v1.6.0
 import { cacheRefreshMs } from '../server/cache-settings'
 import { AzureSourceError, type AzureClient } from '../server/vbazure'
-import { collectAzureInventory } from './collect'
+import { collectAzureCostInputs, collectAzureInventory } from './collect'
 import { collectAzureCosts } from './cost-collect'
 import type { AzureRead, AzureInventory } from './model'
 import type { AzureCosts } from './costs'
 
 export type Pending<T> = { result: Promise<T>; finished?: number }
 const inventories = new Map<string, Pending<AzureInventory>>()
-const estimates = new Map<string, Pending<{data: AzureCosts; asOf: string}>>()
+// Instrumentation and route handlers may load separate modules in the same Node process.
+// Share only scoped forecasts so a daily capture and a live map can join one simulation.
+const runtime = globalThis as typeof globalThis & {
+  azureCostEstimates?: Map<string, Pending<{data: AzureCosts; asOf: string}>>
+}
+const estimates = runtime.azureCostEstimates ??= new Map<string, Pending<{data: AzureCosts; asOf: string}>>()
 const completed = new Map<string, Pending<unknown>>()
 
 // Join identical reads across views. A changed endpoint or credential gets a new scope.
@@ -60,9 +65,21 @@ export function getAzureInventory(client: AzureClient, options: {refresh?: boole
 }
 
 export function getAzureCosts(client: AzureClient, refresh: boolean) {
-  return cached(estimates, client.scope, async () => {
-    const inventory = await getAzureInventory(client, {refresh})
-    const data = await collectAzureCosts(client, inventory)
+  // A quote that started yesterday must never become today's first observation.
+  const key = client.scope + '/' + new Date().toISOString().slice(0, 10)
+  return cached(estimates, key, async () => {
+    // Bound the full estimate below the daily collector's file lease, including policy fan-out.
+    const signal = AbortSignal.timeout(8 * 60_000)
+    const bounded: AzureClient = {
+      ...client,
+      request(path, options = {}) {
+        signal.throwIfAborted()
+        return client.request(path, { ...options, signal })
+      },
+    }
+    const inventory = await collectAzureCostInputs(azureRead(bounded))
+    const data = await collectAzureCosts(bounded, inventory)
+    signal.throwIfAborted()
     return {data, asOf: new Date().toISOString()}
   }, refresh)
 }

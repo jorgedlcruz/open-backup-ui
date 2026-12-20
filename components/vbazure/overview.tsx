@@ -95,13 +95,12 @@ function Predictions({ costs }: { costs: ReturnType<typeof useAzureCosts> }) {
   const partial = data?.warnings?.length || data?.estimates.some(policy => policy.enabled &&
     (policy.issue || policy.rows.some(row => row.total === null)))
   const money = (value: number) => unit ? formatNumber(value, { style: 'currency', currency: unit.currency }) : '—'
-  return <Panel title="Backup Cost Predictions" subtitle="Estimated monthly cost by workload region."
-    action={<div className={ui.tags}>
-      <More href="/vbazure/cost-explorer" label="Cost Explorer" /><More href="/vbazure/costs" label="Explore" />
-    </div>} className={styles.predictions}>
+  const atlas = '/vbazure/cost-atlas' + (unit ? '?' + new URLSearchParams({ currency: unit.currency }) : '')
+  return <Panel title="Cost Atlas" subtitle="Estimated monthly cost by workload region."
+    action={<More href={atlas} label="Explore" />} className={styles.predictions}>
     {costs.error ? <Empty>Unable to load estimates. Refresh to try again.</Empty>
       : !data ? <Empty><Loader2 size={18} className="animate-spin" />Estimating policy costs…</Empty>
-      : !unit || unit.total === null ? <Empty>No priced resources. Open predictions to review policy coverage.</Empty>
+      : !unit || unit.total === null ? <Empty>No priced resources. Open Cost Atlas to review policy coverage.</Empty>
       : <div className={ui.inset}>
         <div className={styles.forecast}>
           <div>
@@ -111,7 +110,7 @@ function Predictions({ costs }: { costs: ReturnType<typeof useAzureCosts> }) {
             <strong>{money(unit.total)}</strong>
             <span>{partial ? 'Partial estimate' : 'Estimated'} · {number(unit.regions.length)} {unit.regions.length === 1 ? 'region' : 'regions'}</span>
           </div>
-          <Link href="/vbazure/costs" prefetch={false} aria-label="Open regional cost map">
+          <Link href={atlas} prefetch={false} aria-label="Open regional cost map">
             <svg viewBox="0 0 720 300" aria-hidden="true">
               <g fill="currentColor">{paths.map((path, index) => <path d={path} key={index} />)}</g>
               {unit.regions.map(region => {
@@ -123,7 +122,7 @@ function Predictions({ costs }: { costs: ReturnType<typeof useAzureCosts> }) {
           </Link>
         </div>
         {unit.regions.slice(0, 3).map(region => <Link key={region.name} prefetch={false} className={styles.region}
-          href={'/vbazure/costs?' + new URLSearchParams({ region: region.name, currency: unit.currency })}>
+          href={'/vbazure/cost-atlas?' + new URLSearchParams({ region: region.name, currency: unit.currency })}>
           <span className={ui.line}>{region.name}<strong>{money(region.total)}</strong></span>
           <span className={ui.bar}><span style={{ width: (unit.total ? 100 * region.total / unit.total : 0) + '%' }} /></span>
         </Link>)}

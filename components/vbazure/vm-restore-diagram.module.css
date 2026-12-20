@@ -11,6 +11,18 @@
 .summary svg { flex:none; width:14px; height:14px; color:var(--muted-foreground) }
 .change { color:color-mix(in srgb,var(--ops-accent) 72%,var(--foreground)); font-weight:650 }
 .absent { color:var(--muted-foreground); font-weight:400 }
+.address { display:inline-grid; font-variant-numeric:tabular-nums; cursor:help }
+.power { grid-column:2; display:grid; gap:4px; margin-block-start:9px; justify-items:center; min-width:0 }
+.power span { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:99px;
+  color:var(--foreground); background:color-mix(in srgb,var(--muted-foreground) 16%,transparent); font-size:12px; font-weight:600 }
+.power span[data-on=true] { color:color-mix(in srgb,var(--ops-accent) 72%,var(--foreground)); background:color-mix(in srgb,var(--ops-accent) 13%,transparent) }
+.power time { color:var(--muted-foreground); font-size:11px; font-variant-numeric:tabular-nums }
+.evidence { padding:0 20px 14px; color:var(--muted-foreground); font-size:12px }
+.evidence summary { cursor:pointer; width:fit-content }
+.evidence p { max-width:90ch; margin-block:7px 0 }
+@container (max-width: 700px) {
+  .power { justify-items:start }
+}
 .details { width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px; text-align:start }
 .details :is(td,th) { padding:11px clamp(8px,2vw,21px); border-top:1px solid var(--border); text-align:start }
 .details th { color:var(--muted-foreground); font-weight:500; font-size:12px }

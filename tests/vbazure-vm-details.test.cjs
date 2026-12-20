@@ -32,6 +32,57 @@ const spec={body:{reason:'private-reason',startVmAfterRestore:false,toAlternativ
 const client={id:'appliance',historyScope:'history',scope:'private-credentials'}
 const session={type:'RestoreVms',status:'Running',id:randomUUID()}
 const directory=path.join(scratch,'data','azure-recovery','vm-details')
+const {vmRuntime,observeVmRecovery}=require('../lib/server/azure-vm-runtime.ts')
+
+test('VM runtime accepts one complete, matching Azure resource, including a historical subscription label',async()=>{
+  const vm={name:'Web',subscription:'Billing',resourceGroup:'rg',region:'UK West'}
+  const sub=randomUUID()
+  const row={isDeleted:false,name:'web',subscriptionId:sub,subscriptionName:'Billing',regionName:'ukwest',resourceGroupName:'RG',
+    privateIP:'10.1.0.1',publicIP:'203.0.113.7',azureId:'/subscriptions/'+sub+'/resourceGroups/RG/providers/Microsoft.Compute/virtualMachines/web'}
+  const read=(results,extra={})=>vmRuntime({...client,request:async path=>{
+    assert.match(path,/^\/api\/v10\/virtualMachines\?SearchPattern=Web&ExistsState=OnlyExists/)
+    return Response.json({results,totalCount:results.length,...extra})
+  }},vm)
+  const result=await read([row,{...row,name:'web-copy'}])
+  assert.deepEqual(result.privateIps.value,['10.1.0.1'])
+  assert.deepEqual(result.publicIps.value,['203.0.113.7'])
+  assert.equal(result.privateIps.via,'Veeam')
+  assert.equal(result.powerState,undefined)
+  for(const change of [{isDeleted:true},{resourceGroupName:'other'},{subscriptionName:'other'},{regionName:'ukus'},
+    {name:'web-copy'},{azureId:row.azureId+'1'},{publicIP:'https://example.test',privateIP:'none'}]){
+    assert.equal(await read([{...row,...change}]),undefined)
+  }
+  assert.equal(await read([row,row]),undefined)
+  assert.equal(await read([row],{offset:2}),undefined)
+  vm.subscriptionId=randomUUID()
+  assert.equal(await read([row]),undefined)
+  vm.subscriptionId=sub
+  vm.subscription='Old label'
+  assert.deepEqual((await read([row])).privateIps.value,['10.1.0.1'])
+})
+
+test('A missing Veeam IP preserves verified readings and cannot invent power from the startup option',async()=>{
+  const observed=value=>({value,via:'Azure portal',at:'2026-10-18T04:00:00Z'})
+  const runtime={publicIps:observed(['203.0.113.9']),privateIps:observed(['10.1.0.1']),powerState:observed('Running')}
+  const vm={name:'Target',resourceGroup:'rg',subscription:'Archive',region:'West',runtime}
+  const details={source:{name:'Source'},target:vm,startVmAfterRestore:false}
+  const testClient={...client,request:async()=>Response.json({results:[{
+    name:'Target',subscriptionId:'sub',subscriptionName:'Archive',resourceGroupName:'rg',regionName:'West',isDeleted:false,
+    azureId:'/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Compute/virtualMachines/Target',privateIP:'10.1.0.7',
+  }]})}
+  const active={...session,id:randomUUID()}
+  await observeVmRecovery(testClient,active.id,details,false)
+  assert.deepEqual(details.target.runtime,runtime)
+  await observeVmRecovery(testClient,active.id,details,true)
+  const saved=await sessionVmDetails(testClient,active)
+  assert.equal(saved.startVmAfterRestore,false)
+  assert.deepEqual(saved.target.runtime.powerState,observed('Running'))
+  assert.deepEqual(saved.target.runtime.publicIps,observed(['203.0.113.9']))
+  assert.deepEqual(saved.target.runtime.privateIps.value,['10.1.0.7'])
+  assert.equal(saved.target.runtime.privateIps.via,'Veeam')
+  assert.equal(saved.source.runtime,undefined)
+  assert.deepEqual(await vmRuntime({...client,request:async()=>{throw Error('offline')}},vm),vm.runtime)
+})
 
 test('VM details compare the captured source with the resolved destination and keep point bytes separate from disk capacity',()=>{
   const d=vmDetails(context,draft,spec)
@@ -63,8 +114,9 @@ test('VM details compare the captured source with the resolved destination and k
 
 test('Only display fields persist across credential rotation, scoped to appliance, principal and session',async()=>{
   const d=vmDetails(context,draft,spec)
+  const existing=new Set(fs.existsSync(directory) ? fs.readdirSync(directory) : [])
   await rememberVmDetails(client,session.id,{...d,reason:'private-reason',source:{...d.source,token:'private-token'}})
-  const [file]=fs.readdirSync(directory)
+  const [file]=fs.readdirSync(directory).filter(name=>!existing.has(name))
   assert.match(file,/^[a-f0-9]{64}\.json$/)
   assert.doesNotMatch(fs.readFileSync(path.join(directory,file),'utf8'),/private|token|reason/)
   let requests=0

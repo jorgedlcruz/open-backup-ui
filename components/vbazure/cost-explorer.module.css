@@ -72,7 +72,13 @@
   .mix > div { gap:6px; grid-template-columns:minmax(68px,1fr) minmax(0,1fr) auto; }
   .mix p { display:block; line-height:1.6; }
   .mix p svg { display:none; }
-  .tick:nth-last-child(2),.tick:nth-last-child(4) { display:none; }
+  .tick:nth-last-child(2):is(.tick ~ .tick),.tick:nth-last-child(4):is(.tick ~ .tick) { display:none; }
   .plot { margin-inline:37px 17px; }
   .key span:last-child { margin-left:0; }
 }
+.historyTitle { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:18px 21px; border-block:1px solid var(--border); }
+.historyTitle h2,.historyActions { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+.historyTitle h2 { font-size:14px; font-weight:600; }
+.historyTitle h2 svg { color:var(--ops-accent); }
+.historyTitle p { font-size:var(--ops-small,12px); color:var(--muted-foreground); margin-top:6px; }
+.historyTitle > div:first-child { flex:1 1 330px; }

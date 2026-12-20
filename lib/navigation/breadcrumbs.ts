@@ -25,8 +25,8 @@ export const navigationLabels: Record<string,string> = {
   '/settings/ai-settings':'AI Integrations', '/settings/mcp':'MCP', '/settings/telemetry':'Telemetry',
   '/settings/identity/users':'Users', '/settings/identity/roles':'Roles', '/settings/identity/applications':'Applications',
   '/vro':'Recovery Plans', '/k10':'Overview',
-  '/vbazure':'Overview', '/vbazure/atlas':'Object Atlas', '/vbazure/costs':'Backup Cost Predictions',
-  '/vbazure/sla':'SLA Radar', '/vbazure/cost-explorer':'Cost Explorer', '/vbazure/workers':'Worker Insights',
+  '/vbazure':'Overview', '/vbazure/atlas':'Object Atlas', '/vbazure/cost-atlas':'Cost Atlas',
+  '/vbazure/sla':'SLA Radar', '/vbazure/workers':'Worker Insights',
   '/vbazure/jobs':'Jobs & Policies', '/vbazure/objects':'Protected Data', '/vbazure/sessions':'Sessions',
   '/vbazure/recovery-center':'Recovery Center',
 }

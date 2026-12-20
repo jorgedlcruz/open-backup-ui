@@ -8,6 +8,9 @@ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
 }).outputText, file)
 const { historySeries, historyFacets, costChange, costMix, historyCsv } = require('../lib/vbazure/cost-explorer.ts')
 
+const { atlasScope, matchingPredictions, costAtlasHref, chartWindow } = require('../lib/vbazure/cost-atlas.ts')
+const { costSummary } = require('../lib/vbazure/costs.ts')
+
 const filters = { currency: 'USD', search: '', regions: [], policies: [] }
 const row = (total, policyId = 'a', region = 'UK West', currency = 'USD') => ({
   total, policyId, policyName: 'Job ' + policyId, region, currency, objectCount: 1, costs: { snapshotCost: total },
@@ -77,4 +80,46 @@ test('export retains blank days, guards spreadsheet formulas and keeps object-le
   assert.match(csv, /"missing"/)
   assert.match(csv, /"'=1\+2"/)
   assert.doesNotMatch(csv, /Other|45/)
+})
+
+test('Cost Atlas preserves regional bookmarks and repeated filters for current and historical policies', () => {
+  const url = new URL(costAtlasHref({
+    region: ['UK West', 'Asia & Pacific'], currency: 'USD', policy: ['retired', 'live'], ignored: undefined,
+  }), 'https://example.test')
+  assert.equal(url.pathname, '/vbazure/cost-atlas')
+  assert.equal(url.searchParams.has('ignored'), false)
+  const data = history(day('2026-03-02', [row(15, 'retired'), row(2, 'other', 'Paris', 'EUR')]))
+  const live = [{ id: 'live', name: 'Current', currency: 'USD', rows: [{ region: 'Asia & Pacific', total: 20, costs: {} }] }]
+  const scope = atlasScope(live, data, url.searchParams)
+  assert.deepEqual(scope.currencies, ['EUR', 'USD'])
+  assert.deepEqual(scope.regions.map(option => option.value), ['Asia & Pacific', 'UK West'])
+  assert.deepEqual(scope.policies.map(option => option.value), ['live', 'retired'])
+  assert.deepEqual(scope.filters.regions, ['UK West', 'Asia & Pacific'])
+  assert.deepEqual(scope.filters.policies, ['retired', 'live'])
+  assert.equal(costSummary(live, scope.filters).total, 20)
+  assert.equal(historySeries(data, scope.filters, 'region').latest.total, 15)
+  assert.equal(atlasScope([], data, new URLSearchParams()).filters.currency, 'USD')
+})
+
+test('Cost Atlas scopes both sections to policy and region matches, leaving individual object search in the live table', () => {
+  const data = history(day('2026-03-02', [row(10), row(20, 'a', 'West US')]))
+  const live = [{ id: 'a', name: 'Job a', currency: 'USD', rows: [
+    { name: 'US-VM', region: 'UK West', total: 10, costs: {} }, { name: 'Server', region: 'West US', total: 20, costs: {} },
+  ] }]
+  for (const [search, expected] of [['us', 20], ['job A', 30], ['server', null]]) {
+    assert.equal(costSummary(matchingPredictions(live, search), filters).total, expected)
+    assert.equal(historySeries(data, { ...filters, search }, 'region').latest?.total ?? null, expected)
+  }
+})
+
+test('Cost Atlas begins at the first capture while preserving genuine gaps, a full export and chart alignment', () => {
+  const data = history(day('2026-02-28', [row(2)], false), day('2026-03-02', [row(3)]))
+  const raw = historySeries(data, filters, 'region')
+  const chart = chartWindow(raw)
+  assert.deepEqual(chart.days.map(it => it.state), ['partial', 'missing', 'complete'])
+  assert.equal(chart.missing, 1)
+  assert.equal(chart.days.indexOf(chart.latest), 2)
+  assert.deepEqual(chart.values, [[2], [null], [3]])
+  assert.equal(raw.days.length, 7)
+  assert.equal(chartWindow(historySeries(history(), filters, 'policy')).days.length, 0)
 })

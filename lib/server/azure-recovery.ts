@@ -16,6 +16,7 @@ import { isAzureRecoveryType, recoveryRow } from '../vbazure/recovery-sessions'
 import { acceptedRecovery, archivedRecovery, rememberRecovery } from './azure-recovery-history'
 import { vmFileSession } from './azure-files'
 import { vmDetails, rememberVmDetails, sessionVmDetails } from './azure-vm-details'
+import { observeVmRecovery, vmRuntime } from './azure-vm-runtime'
 import { validateVmRestore, recoveryProblem } from './azure-vm-validation'
 
 const id = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i)
@@ -51,7 +52,10 @@ async function contextFor(client:AzureClient, input:Request):Promise<RestoreCont
     throw new RecoveryError('Select an available destination.')
   }
   const options = await getRestoreOptions(read,object,point,selection)
-  return {source:{id:client.id, name:client.name}, object:{id,name,type,region,resourceGroup,subscription},point,options}
+  const placement={name,region,resourceGroup,subscription}
+  const runtime=point.source==='virtualMachines' && (input.step==='options' && !selection.operation ||
+    input.step==='review' && selection.operation==='vm') ? await vmRuntime(client,placement,true) : undefined
+  return {source:{id:client.id, name:client.name}, object:{id,type,...placement,runtime},point,options}
 }
 
 function reviewDetails(context:RestoreContext, draft:AzureRestoreDraft, spec:AzureRestoreSpec) {
@@ -208,6 +212,7 @@ export async function getAzureRecoveryStatus(client:AzureClient, sessionId:strin
     throw new RecoveryError('The recovery session was not found.',404)
   }
   const [entries,vmRestore]=await Promise.all([read(path+'/log').catch(()=>null),sessionVmDetails(client,session)])
+  if (vmRestore) await observeVmRecovery(client,sessionId,vmRestore,['success','warning'].includes(azureStatus(session.status)))
   const log=record(entries)
   const fileSession=vmFileSession(session)
   const row=recoveryRow(session)

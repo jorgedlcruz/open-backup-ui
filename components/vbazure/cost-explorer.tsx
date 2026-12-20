@@ -1,23 +1,18 @@
 'use client'
 // Open Backup UI v1.6.0
 import Link from 'next/link'
-import { useCallback, useMemo, useState } from 'react'
-import { ArrowUpRight, CalendarClock, ChevronDown, ChartNoAxesCombined, Download, Earth, TriangleAlert } from 'lucide-react'
-import { Notice, Pager, SearchBox, useEvidence } from '@/components/investigation/shared'
-import { FilterFacet } from '@/components/operations/filter-facet'
-import { FilterFields } from '@/components/operations/filter-fields'
-import { FilterWorkspace } from '@/components/operations/filter-workspace'
+import { useMemo, useState } from 'react'
+import { ArrowUpRight, CalendarClock, ChevronDown, ChartNoAxesCombined, Download, TriangleAlert } from 'lucide-react'
+import { Pager } from '@/components/investigation/shared'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
-import { DataLoading } from '@/components/ui/data-loading'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { applicationRequest } from '@/lib/api/application-request'
+import { chartWindow, costAtlasHref } from '@/lib/vbazure/cost-atlas'
 import { cn } from '@/lib/utils'
-import { costChange, costMix, historyCsv, historyFacets, historySeries, type CostDay,
+import { costChange, costMix, historyCsv, historySeries, type CostDay,
   type CostGroup, type ExplorerFilters, type HistorySeries } from '@/lib/vbazure/cost-explorer'
 import type { AzureCostHistory } from '@/lib/vbazure/cost-history'
 import { costCategories, costKeys } from '@/lib/vbazure/costs'
-import { AzureHeader } from './azure-header'
 import { hrefFor, number, stamp } from './presentation'
 import ops from '@/components/operations/operations.module.css'
 import ui from './azure.module.css'
@@ -26,7 +21,7 @@ import styles from './cost-explorer.module.css'
 const palette = ['#327edb', '#22b19a', '#9a80de', '#e3a441', '#c96c91', '#8391a8']
 const states = { complete: 'Complete', missing: 'No snapshot', partial: 'Partial estimate', unmatched: 'No matching prices' }
 type Money = (value: number | null | undefined) => string
-const ranges = [7, 30, 90, 365]
+export const historyRanges = [7, 30, 90, 365]
 
 function exportHistory(data: AzureCostHistory, days: CostDay[], filters: ExplorerFilters, format: 'csv' | 'json') {
   const csv = format === 'csv'
@@ -66,7 +61,7 @@ function Timeline({ series, day, money, select }: {
   const index = hover ?? days.indexOf(day)
   const active = days[index] ?? day
   const max = peak || 1
-  const ticks = Array.from({ length: 5 }, (_, tick) => Math.round((days.length - 1) * tick / 4))
+  const ticks = Array.from(new Set(Array.from({ length: 5 }, (_, tick) => Math.round((days.length - 1) * tick / 4))))
   return <div className={styles.timeline}>
     <div className={styles.hoverLabel}>
       <h2>Monthly estimate over time</h2>
@@ -99,7 +94,7 @@ function Timeline({ series, day, money, select }: {
         {formatDate(days[i].date, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>)}
     </div>
     <div className={styles.key}>
-      <span><i data-state="missing" />No snapshot</span>
+      {!!series.missing && <span><i data-state="missing" />No snapshot</span>}
       {!!series.partial && <span><i data-state="partial" />Partial estimate</span>}
       {days.some(row => row.state === 'unmatched') && <span><i data-state="unmatched" />No matching prices</span>}
       <span>Select a bar to inspect a date.</span>
@@ -141,7 +136,7 @@ function Distribution({ day, series, group, setGroup, money }: {
   </div>
 }
 
-function Breakdown({ day, baseline, currency, money }: { day: CostDay; baseline?: CostDay; currency: string; money: Money }) {
+function Breakdown({ day, baseline, currency, money, days }: { day: CostDay; baseline?: CostDay; currency: string; money: Money; days: number }) {
   const [page, setPage] = useState(0)
   const sorted = [...day.rows].sort((a, b) => b.total - a.total)
   const size = 25
@@ -165,7 +160,7 @@ function Breakdown({ day, baseline, currency, money }: { day: CostDay; baseline?
           const difference = previous == null ? null : row.total - previous
           return <tr key={key}>
             <td><Link className={ui.titleLink} href={hrefFor('jobs', { policy: row.policyId })}>{row.policyName}</Link></td>
-            <td><Link className={ui.headerLink} href={'/vbazure/costs?' + new URLSearchParams({ region: row.region, currency })}>
+            <td><Link className={ui.headerLink} href={costAtlasHref({ region: row.region, currency, days: String(days) })} title="View this region on the map">
               {row.region} <ArrowUpRight size={12} /></Link></td>
             <td>{number(row.objectCount)}</td>
             {categories.map(category => <td key={category}>{money(row.costs[category])}</td>)}
@@ -195,7 +190,7 @@ function Results({ data, series, filters, group, setGroup, clear }: {
       No monthly estimates match these filters.
       <Button size="sm" variant="outline" onClick={clear}>Reset filters</Button>
     </> : data.snapshots.length
-      ? 'No priced objects in these snapshots. Check policy coverage in Backup Cost Predictions.'
+      ? 'No priced objects in these snapshots. Check policy coverage in the map above.'
       : 'Waiting for the first monthly estimate. History starts with the first UTC capture.'}
   </div>
   const baseline = series.baseline
@@ -211,11 +206,11 @@ function Results({ data, series, filters, group, setGroup, clear }: {
           Since {date(baseline.date)}</> : isPartial ? 'Partial day excluded' : 'First complete day'}</small></div>
       <div><span>Matching policies</span><strong>{number(new Set(day.rows.map(row => row.policyId)).size)}</strong>
         <small>Regions · {number(new Set(day.rows.map(row => row.region)).size)}</small></div>
-      <div><span>Days with estimates</span><strong>{number(series.available.length)} <em>/ {data.days}</em></strong>
+      <div><span>Days with estimates</span><strong>{number(series.available.length)} <em>/ {series.days.length}</em></strong>
         <small>{number(series.missing)} missing · {number(series.partial)} partial</small></div>
     </div>
     <div className={styles.context}>
-      <span>Each date shows Veeam’s monthly prediction. Azure billing can differ.</span>
+      <span>Each day shows the monthly estimate at capture time. Actual Azure charges may differ.</span>
       {series.available.length > 1 && <label className={ui.selector}>Snapshot<select value={day.date} onChange={event => select(event.target.value)}>
         {series.available.slice().reverse().map(row => <option key={row.date} value={row.date}>{date(row.date)}{row.state === 'partial' ? ' · Partial' : ''}</option>)}
       </select></label>}
@@ -226,76 +221,40 @@ function Results({ data, series, filters, group, setGroup, clear }: {
       {series.available.length < 2 ? <Mix day={day} money={money} /> : <Timeline series={series} day={day} money={money} select={select} />}
       <Distribution day={day} series={series} group={group} setGroup={setGroup} money={money} />
     </div>
-    <Breakdown key={day.date} day={day} baseline={baseline} currency={currency} money={money} />
-    <p className={ops.panelFoot}>History keeps the first complete estimate each UTC day. Earlier dates are never backfilled. Missing days and unmatched prices stay blank. Export includes every day in this window.</p>
+    <Breakdown key={day.date} day={day} baseline={baseline} currency={currency} money={money} days={data.days} />
+    <p className={ops.panelFoot}>The chart starts at the first saved prediction in this window. Export includes the full window, with blank prices for missing dates.</p>
   </div>
 }
 
-function Explorer({ data, days, changeDays }: { data: AzureCostHistory; days: number; changeDays: (days: number) => void }) {
-  const [search, setSearch] = useState('')
-  const [policies, setPolicies] = useState<string[]>([])
-  const [regions, setRegions] = useState<string[]>([])
+export function PredictionHistory({ data, filters, clear, changeDays }: {
+  data: AzureCostHistory; filters: ExplorerFilters; clear: () => void; changeDays: (days: number) => void
+}) {
   const [group, setGroup] = useState<CostGroup>('region')
-  const [unit, setUnit] = useState('')
-  const currency = unit || data.snapshots.findLast(snap => snap.rows.length)?.rows[0].currency || ''
-  const changing = days !== data.days
-  const facets = useMemo(() => historyFacets(data, currency), [data, currency])
-  const filters = useMemo(() => ({ currency, search, policies, regions }), [currency, search, policies, regions])
+  const { formatDate } = useI18n()
   const series = useMemo(() => historySeries(data, filters, group), [data, filters, group])
-  const filterCount = Number(!!search) + policies.length + regions.length
-  function clear() { setPolicies([]); setRegions([]); setSearch('') }
-  return <section className={ops.panel} aria-label="Azure monthly estimate history">
-    <FilterWorkspace label="Cost history filters" activeCount={filterCount} onClear={clear}
-      search={<SearchBox label="Search policies or regions" value={search} onChange={setSearch} />}
-      filters={<FilterFields>
-        <FilterFacet title="Job or policy" singleLine defaultOpen selected={policies} options={facets.policies} onChange={setPolicies} />
-        <FilterFacet title="Region" defaultOpen selected={regions} options={facets.regions} onChange={setRegions} />
-      </FilterFields>}
-      actions={<>
-        <label className={ui.selector}>Period<select value={days} onChange={event => changeDays(Number(event.target.value))}>
-          {ranges.map(value => <option key={value} value={value}>{value} days</option>)}
+  const chart = useMemo(() => chartWindow(series), [series])
+  const first = chart.days[0]?.date
+  return <section aria-label="Azure monthly estimate history">
+    <div className={styles.historyTitle}>
+      <div>
+        <h2><CalendarClock size={17} />Prediction history</h2>
+        <p>{first && <>First capture in this window · {formatDate(first, { dateStyle: 'medium', timeZone: 'UTC' })}. </>}
+          Open Backup UI saves one estimate per UTC day. Veeam provides current predictions only.</p>
+      </div>
+      <div className={styles.historyActions}>
+        <label className={ui.selector}>History<select value={data.days} onChange={event => changeDays(Number(event.target.value))}>
+          {historyRanges.map(value => <option key={value} value={value}>{value} days</option>)}
         </select></label>
-        {(facets.currencies.length > 1 || (currency && !facets.currencies.includes(currency))) && <label className={ui.selector}>Currency<select value={currency}
-          onChange={event => { setUnit(event.target.value); clear() }}>
-          {!facets.currencies.includes(currency) && <option value={currency}>{currency}</option>}
-          {facets.currencies.map(code => <option key={code}>{code}</option>)}</select></label>}
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={changing || !series.available.length}>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!series.available.length}>
             <Download size={15} />Export<ChevronDown size={14} /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {(['csv', 'json'] as const).map(format => <DropdownMenuItem key={format}
               onSelect={() => exportHistory(data, series.days, filters, format)}>{format.toUpperCase()}</DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>
-      </>}>
-      {changing ? <DataLoading status="Loading daily cost estimates…" /> :
-        <Results data={data} series={series} filters={filters} group={group} setGroup={setGroup} clear={clear} />}
-    </FilterWorkspace>
+      </div>
+    </div>
+    <Results data={data} series={chart} filters={filters} group={group} setGroup={setGroup} clear={clear} />
   </section>
-}
-
-export function CostExplorer() {
-  const [days, setDays] = useState(30)
-  const [revision, setRevision] = useState(0)
-  const load = useCallback(async (signal: AbortSignal) => {
-    let force = revision > 0
-    while (true) {
-      signal.throwIfAborted()
-      const response = await applicationRequest<AzureCostHistory | { pending: true }>(
-        '/api/vbazure/cost-history?days=' + days + (force ? '&refresh=1' : ''), { signal },
-      )
-      if (!('pending' in response)) return response
-      force = false
-      await new Promise(resolve => setTimeout(resolve, 1000))
-    }
-  }, [days, revision])
-  const { data, loading, error } = useEvidence(load, revision)
-  return <div className={ops.console}>
-    <AzureHeader view="explorer" asOf={data?.asOf} sourceName={data?.source.name} refreshing={loading}
-      onRefresh={() => setRevision(value => value + 1)}
-      actions={<Button size="sm" variant="outline" asChild><Link prefetch={false} href="/vbazure/costs"><Earth />Live predictions<ArrowUpRight /></Link></Button>} />
-    {data?.warning && <Notice>{data.warning}</Notice>}
-    {error ? <Notice error>{error}</Notice> : !data ? <DataLoading status="Loading daily cost estimates…" />
-      : <Explorer key={data.source.id} data={data} days={days} changeDays={value => { setRevision(0); setDays(value) }} />}
-  </div>
 }

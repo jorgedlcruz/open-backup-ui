@@ -15,13 +15,22 @@ export const destinations: Record<AzureRestoreMode, string> = {
 
 export type RestoreContext = {
   source: {id:string; name:string}
-  object: {id:string; name:string; type:string; region:string; subscription:string; resourceGroup:string}
+  object: {id:string; name:string; type:string; region:string; subscription:string; resourceGroup:string; runtime?:VmRuntime}
   point: AzureRestorePoint
   options: AzureRestoreOptions
 }
 
+export type VmReading<T> = {value:T; at:string; via:'Azure'|'Azure portal'|'Veeam'}
+export type VmRuntime = {
+  powerState?:VmReading<string>
+  publicIps?:VmReading<string[]>
+  privateIps?:VmReading<string[]>
+}
+
 export type VmPlacement = {
   name?:string
+  subscriptionId?:string
+  runtime?:VmRuntime
   region?:string
   size?:string
   subscription?:string

@@ -120,3 +120,13 @@
   .regions { padding-inline: 12px; }
   .mapTitle { padding: 13px 12px 7px; }
 }
+.objects { font-size: var(--ops-small, 12px); }
+.objects summary { display: flex; align-items: center; gap: 8px; padding: 12px 20px; font-weight: 550; cursor: pointer; }
+.objects summary::-webkit-details-marker { display: none; }
+.objects summary span { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.objects summary svg { margin-left: auto; }
+.objects[open] summary svg { transform: rotate(180deg); }
+.search { padding: 0 20px 12px; }
+.search > label { width: 100%; min-width: 0; }
+.search input { width: 100%; min-width: 0; }
+.forecast { display: flex; align-items: center; gap: 9px; font-size: var(--ops-small, 12px); color: var(--muted-foreground); }

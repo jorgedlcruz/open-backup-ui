@@ -12,8 +12,15 @@ import { replaceFile } from './atomic-file'
 const directory=path.join(process.cwd(),'data','azure-recovery','vm-details')
 const sessionId=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 const label=z.string().trim().min(1).max(512).refine(value=>!/:\/\/|[\r\n]/.test(value)).optional()
+const observation=z.object({at:z.iso.datetime(),via:z.enum(['Azure','Azure portal','Veeam'])})
+const addresses=observation.extend({value:z.array(z.union([z.ipv4(),z.ipv6()])).max(64)}).optional()
+const runtime=z.object({
+  powerState:observation.extend({via:z.enum(['Azure','Azure portal']),value:z.string().regex(/^[a-zA-Z ()-]{1,50}$/)}).optional(),
+  publicIps:addresses,privateIps:addresses,
+}).optional()
 const placement=z.object({
   name:label, region:label, size:label, subscription:label, resourceGroup:label,
+  subscriptionId:label,runtime,
   network:label, subnet:label, securityGroup:label, zone:label,
 })
 // Persist display fields only. The recovery payload, identity, credentials and
@@ -32,7 +39,7 @@ function name(value:unknown) {
 function location(row:Record<string,unknown>):VmPlacement {
   return {
     name:name(row.name), region:name(row.region), size:name(row.vmSizeName) || name(row.size),
-    subscription:name(row.subscription), resourceGroup:name(row.resourceGroup),
+    subscription:name(row.subscription), subscriptionId:name(record(row.subscription).id), resourceGroup:name(row.resourceGroup),
     network:name(row.virtualNetwork) || name(row.virtualNetworkName),
     subnet:name(row.subnet) || name(row.virtualNetworkSubnetName),
     securityGroup:name(row.networkSecurityGroup) || name(row.networkSecurityGroupName), zone:name(row.availabilityZone),
@@ -52,6 +59,7 @@ export function vmDetails(context:RestoreContext,draft:AzureRestoreDraft,spec:Az
     ...source, name:object.name || source.name, region:object.region || source.region,
     subscription:object.subscription || source.subscription, resourceGroup:object.resourceGroup || source.resourceGroup,
   }
+  source.runtime=object.runtime
   return {
     source,target,mode:draft.mode,pointTime:point.at,pointSizeBytes:point.sizeBytes,pointKind:point.kind,
     diskSizeInGb:vm?.diskSizeInGb,
