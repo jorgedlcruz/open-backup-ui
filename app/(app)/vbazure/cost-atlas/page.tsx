@@ -4,5 +4,5 @@ import { DataLoading } from '@/components/ui/data-loading'
 import { CostAtlas } from '@/components/vbazure/cost-atlas'
 
 export default function AzureCostAtlasPage() {
-  return <Suspense fallback={<DataLoading status="Loading Cost Atlas…" />}><CostAtlas /></Suspense>
+  return <Suspense fallback={<DataLoading compact />}><CostAtlas /></Suspense>
 }

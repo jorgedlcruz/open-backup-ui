@@ -106,11 +106,11 @@ export function AzureAtlas() {
 
   return <main className={ops.console} data-inspection-report>
     <AzureHeader view="atlas" asOf={asOf} sourceName={sourceName} refreshing={loading} onRefresh={refresh} actions={actions} />
-    {error && <Notice error>{error}</Notice>}
+    {error && <Notice error>{t(error)}</Notice>}
     {data && <InventoryWarnings data={data} />}
     <section className={ops.panel + ' ' + styles.report} aria-label={t('Object Atlas')} aria-busy={loading}>
-      <FilterWorkspace label="Grid filters" activeCount={activeCount} onClear={() => update(cleanFilters)}
-        search={<SearchBox label="Search objects" value={search} onChange={q => update({ q: q.slice(0, 160) }, true)} />}
+      <FilterWorkspace label={t('Grid filters')} activeCount={activeCount} onClear={() => update(cleanFilters)}
+        search={<SearchBox label={t('Search objects')} value={search} onChange={q => update({ q: q.slice(0, 160) }, true)} />}
         actions={<div className={styles.reportToolbar}>
           <label className={styles.inlineSelect}>
             <span aria-hidden>{t('View')}</span>
@@ -125,22 +125,22 @@ export function AzureAtlas() {
           </label>
         </div>}
         filters={<FilterFields>
-          <FilterFacet title="Protection type" selected={protection} defaultOpen onChange={values => update({ protection: values })}
+          <FilterFacet title={t('Protection type')} selected={protection} defaultOpen onChange={values => update({ protection: values })}
             options={['Snapshot', 'Backup', 'Archive', 'Continuous', 'Other'].filter(value => kinds.has(value) || protection.includes(value))
               .map(value => ({ value, label: t(value) }))} />
-          <FilterFacet title="Object type" options={inspectionTypeOptions(t, types)} selected={type} defaultOpen onChange={values => update({ type: values })} />
-          <FilterFacet title="Job or policy" options={policies} selected={job} defaultOpen singleLine onChange={values => update({ policy: values })} />
-          <FilterFacet title="Region" options={regionNames.map(value => ({ value, label: value }))} selected={region} defaultOpen onChange={values => update({ region: values })} />
+          <FilterFacet title={t('Object type')} options={inspectionTypeOptions(t, types)} selected={type} defaultOpen onChange={values => update({ type: values })} />
+          <FilterFacet title={t('Job or policy')} options={policies} selected={job} defaultOpen singleLine onChange={values => update({ policy: values })} />
+          <FilterFacet title={t('Region')} options={regionNames.map(value => ({ value, label: value === 'Unknown' ? t(value) : value }))} selected={region} defaultOpen onChange={values => update({ region: values })} />
           {tasks ? <>
-            <FilterFacet title="Session outcomes" selected={status} onChange={values => update({ status: values })} defaultOpen options={[
+            <FilterFacet title={t('Session outcomes')} selected={status} onChange={values => update({ status: values })} defaultOpen options={[
               { value: 'failed', label: t('Failed') }, { value: 'warning', label: t('Warning') },
               { value: 'success', label: t('Succeeded') }, { value: 'running', label: t('Running') }, { value: 'other', label: t('Other') },
             ]} />
-            <FilterFacet title="Hide rows" selected={hide} onChange={values => update({ hide: values })} defaultOpen options={[
+            <FilterFacet title={t('Hide rows')} selected={hide} onChange={values => update({ hide: values })} defaultOpen options={[
               { value: 'empty', label: t('No sessions or only Unknown/Other') },
               { value: 'successOnly', label: t('Successful sessions only') },
             ]} />
-          </> : <FilterFacet title="Restore point status" selected={pointState} onChange={values => update({ status: values })} defaultOpen options={[
+          </> : <FilterFacet title={t('Restore point status')} selected={pointState} onChange={values => update({ status: values })} defaultOpen options={[
             { value: 'retained', label: t('Retained') }, { value: 'failed', label: t('Corrupted') },
             { value: 'empty', label: t('No retained points') }, { value: 'unknown', label: t('Incomplete history') },
           ]} />}

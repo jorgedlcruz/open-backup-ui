@@ -12,15 +12,24 @@ import styles from './cost-optimization.module.css'
 type Props = { estimates: AzureCostPolicy[]; filters: CostFilters }
 
 export function CostOptimization({ estimates, filters }: Props) {
-  const { locale, formatNumber } = useI18n()
+  const { t, locale, formatNumber } = useI18n()
   const [expanded, setExpanded] = useState(false)
   const rows = useMemo(() => optimizationRows(estimates, filters), [estimates, filters])
   if (!rows.length) return null
   const money = new Intl.NumberFormat(locale, { style: 'currency', currency: filters.currency })
-  return <section className={styles.section} aria-label="Cost optimization">
+  // Retention values come from the collector in a fixed, language-neutral cadence order.
+  const cadence:Record<string,string> = { Daily:t('Daily'), Weekly:t('Weekly'), Monthly:t('Monthly'), Yearly:t('Yearly') }
+  function retention(label:string) {
+    const match = /^(Daily|Weekly|Monthly|Yearly) · (\d+) (hour|day|week|month|year|snapshot)s?$/.exec(label)
+    if (!match) return label
+    const [,schedule,amount,unit] = match
+    const duration = unit === 'snapshot' ? t('Snapshots') + ' · ' + formatNumber(Number(amount))
+      : formatNumber(Number(amount), { style:'unit', unit, unitDisplay:'long' })
+    return cadence[schedule] + ' · ' + duration
+  }
+  return <section className={styles.section} aria-label={t('Cost optimization')}>
     <header>
-      <h2><SlidersHorizontal size={16}/>Cost optimization</h2>
-      <p>Ranked by monthly forecast in this selection. Open a policy to review its full settings.</p>
+      <h2><SlidersHorizontal size={16}/>{t('Cost optimization')}<span>{t('Monthly')} · {filters.currency}</span></h2>
     </header>
     <ol>
       {(expanded ? rows : rows.slice(0, 3)).map(({ policy, share, total, partial, snapshot, archive, reviewArchive }) => {
@@ -30,32 +39,26 @@ export function CostOptimization({ estimates, filters }: Props) {
             <Link href={hrefFor('jobs', { policy: policy.id, tab: 'settings' })}>
               <bdi>{policy.name}</bdi><ArrowUpRight size={14} aria-hidden/>
             </Link>
-            <p>{money.format(total)} · {formatNumber(share, { style: 'percent', maximumFractionDigits: 1 })} of forecast{partial && ' · Partial'}</p>
+            <p>{money.format(total)} · {t('{share} of forecast',{share:formatNumber(share, { style: 'percent', maximumFractionDigits: 1 })})}{partial && <> · {t('Partial')}</>}</p>
           </div>
           <div>
-            <strong>Snapshot retention{snapshot != null && <> · {money.format(snapshot)}</>}</strong>
-            <p>{rules?.snapshots.join(' / ') || (snapshot ? 'Check retention in policy settings.' : 'No priced snapshots reported.')}</p>
-            {rules?.snapshotWarning && <p className={styles.flag}>Veeam flagged the cost impact of snapshot retention for this policy.</p>}
+            <strong>{t('Snapshot retention')}{snapshot != null && <> · {money.format(snapshot)}</>}</strong>
+            <p>{rules?.snapshots.map(retention).join(' / ') || (snapshot ? t('Check the policy retention settings.') : t('No priced snapshots'))}</p>
+            {rules?.snapshotWarning && <p className={styles.flag}>{t('Veeam flagged snapshot retention costs.')}</p>}
           </div>
           <div>
-            <strong className={reviewArchive ? styles.flag : undefined}>{reviewArchive ? 'Review archive tier' :
-              rules?.archiveConfigured || archive ? 'Archive in use' : 'Archive review'}</strong>
-            <p>{reviewArchive ? rules?.longTermBackup + '. Compare retrieval time and fees before changing storage.' :
-              archive ? money.format(archive) + ' per month' : rules?.archiveConfigured ? 'Archive schedule configured.' :
+            <strong className={reviewArchive ? styles.flag : undefined}>{reviewArchive ? t('Review archive tier') :
+              rules?.archiveConfigured || archive ? t('Archive in use') : t('Archive tier')}</strong>
+            <p>{reviewArchive && rules?.longTermBackup ? <>{retention(rules.longTermBackup)} · {t('Compare retrieval times and fees.')}</> :
+              archive ? money.format(archive) : rules?.archiveConfigured ? t('Configured') :
               partial || rules?.archiveConfigured == null || archive === null && rules?.longTermBackup
-                ? 'Check the policy for archive eligibility.' : 'No long-term backup candidate identified.'}</p>
+                ? t('Check archive eligibility.') : t('No archive candidate')}</p>
           </div>
         </li>
       })}
     </ol>
     {rows.length > 3 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-      {expanded ? 'Show top three' : 'Show all ' + formatNumber(rows.length) + ' policies'}<ChevronDown size={14}/>
+      {expanded ? t('Show less') : <>{t('Show all')} · {formatNumber(rows.length)}</>}<ChevronDown size={14}/>
     </button>}
-    <details>
-      <summary>How reviews are selected</summary>
-      <p>Compare the snapshot schedule with the recovery window and SLA you need. Veeam supplies retention warnings for the full policy.</p>
-      <p>Archive reviews look for priced backups kept for at least 180 days, 26 weeks, six months or a year with archiving disabled.
-        Check repository support, retrieval time and compliance requirements. Amounts show estimated costs. Savings depend on the revised policy.</p>
-    </details>
   </section>
 }

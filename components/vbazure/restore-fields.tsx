@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Info, Loader2 } from 'lucide-react'
 import { applicationRequest } from '@/lib/api/application-request'
@@ -17,9 +18,10 @@ export function recoveryPost<T>(body:unknown,signal?:AbortSignal) {
 }
 
 function Choice({label,items,value,change}:{label:string;items?:RestoreChoice[];value?:string;change:(value:string)=>void}) {
+  const { t } = useI18n()
   return <label className={styles.field}><span>{label}</span>
     <select value={value || ''} onChange={event=>change(event.target.value)} required>
-      <option value="">{items?.length?'Select an option':'No eligible options'}</option>
+      <option value="">{items?.length?t('Select…'):t('No eligible options')}</option>
       {items?.map(item=><option key={item.id} value={item.id}>{item.name || item.id}</option>)}
     </select></label>
 }
@@ -40,60 +42,64 @@ export function defaultDraft(context:RestoreContext,operation:AzureRestoreDraft[
 }
 
 function OtherTarget({draft,options,change}:{draft:AzureRestoreDraft;options:AzureRestoreOptions;change:Change}) {
+  const { t } = useI18n()
   const {operation,mode}=draft
   const database=operation==='postgres'||operation==='sql'
   return <>
-    {mode==='new' && <Choice label={database?'Target server':operation==='cosmos'?'Target Cosmos DB account':'Target file share'}
+    {mode==='new' && <Choice label={database?t('Target server'):operation==='cosmos'?t('Target Cosmos DB account'):t('Target file share')}
       value={draft.targetId} items={options.targets} change={targetId=>change({targetId})}/>}
     {operation==='cosmos' && !!options.accounts?.length && <label className={styles.field}>
-      <span>Database account for PostgreSQL</span>
+      <span>{t('PostgreSQL account')}</span>
       <select value={draft.accountId ?? ''} onChange={e=>change({accountId:e.target.value || undefined})}>
-        <option value="">None</option>
+        <option value="">{t('None')}</option>
         {options.accounts.map(account=><option key={account.id} value={account.id}>{account.name}</option>)}
       </select>
     </label>}
     {database && <>
       {mode==='new' && (operation==='sql' || options.databases?.length===1) &&
-        <label className={styles.field}><span>Database name</span><input maxLength={255} required={operation==='sql'}
+        <label className={styles.field}><span>{t('Database name')}</span><input maxLength={255} required={operation==='sql'}
           value={draft.name || ''} placeholder={options.databases?.[0]} onChange={e=>change({name:e.target.value})}/></label>}
-      {!!options.databases?.length && <p className={styles.muted}>Databases included · {options.databases.join(', ')}</p>}
+      {!!options.databases?.length && <p className={styles.muted}>{t('Databases')} · {options.databases.join(', ')}</p>}
       <label className={styles.check}><input type="checkbox" checked={!!draft.enableEntraIdAuthentication}
-        onChange={e=>change({enableEntraIdAuthentication:e.target.checked,accountId:undefined})}/>Use Microsoft Entra ID authentication</label>
-      {!draft.enableEntraIdAuthentication && <Choice label="Database account" value={draft.accountId}
+        onChange={e=>change({enableEntraIdAuthentication:e.target.checked,accountId:undefined})}/>{t('Use Microsoft Entra ID authentication')}</label>
+      {!draft.enableEntraIdAuthentication && <Choice label={t('Database account')} value={draft.accountId}
         items={options.accounts} change={accountId=>change({accountId})}/>}
     </>}
   </>
 }
 
 function Disks({draft,options,change}:{draft:AzureRestoreDraft;options:AzureRestoreOptions;change:Change}) {
+  const { t, formatNumber } = useI18n()
   const selected=draft.diskIds ?? []
   const disks=options.disks ?? []
   return <fieldset className={styles.disks}>
-    <legend>Disks to recover · {selected.length} of {disks.length}</legend>
-    {!disks.length && <Notice>No disks were returned for this point. Choose a different restore point.</Notice>}
+    <legend>{t('Disks to recover')} · {formatNumber(selected.length)} / {formatNumber(disks.length)}</legend>
+    {!disks.length && <Notice>{t('No disks found. Choose another restore point.')}</Notice>}
     {disks.map(disk=><label key={disk.diskId} className={styles.check}>
       <input type="checkbox" checked={selected.includes(disk.diskId)}
         onChange={e=>change({diskIds:e.target.checked?[...selected,disk.diskId]:selected.filter(id=>id!==disk.diskId)})}/>
-      <span>{disk.diskName} {disk.diskId===options.snapshot?.osDisk?.diskId && <small>OS disk</small>}</span>
+      <span>{disk.diskName} {disk.diskId===options.snapshot?.osDisk?.diskId && <small>{t('OS disk')}</small>}</span>
     </label>)}
   </fieldset>
 }
 
 export function Impact({draft,vmFiles}:{draft:AzureRestoreDraft;vmFiles?:boolean}) {
+  const { t } = useI18n()
   const {operation,mode}=draft
   const writes=mode==='original' && !['retrieve','files'].includes(operation)
-  const message=operation==='retrieve'?'Retrieval may incur Azure charges and can take several hours. The original archive stays in place.'
-    :vmFiles && mode==='download'?'Browse files in Open Backup UI and download a ZIP from the recovery cart. This session cannot write to the VM.'
-    :vmFiles?'Browse and download files in Open Backup UI. You can also use the selected service account to restore files to the original VM after reviewing your cart.'
-    :operation==='files'?'Starts a temporary file recovery session. No files are copied at startup. Close the session when finished to release the worker.'
-    :writes?operation==='vm'?'Restoring in place can stop the original VM and replace its current disks. Changes since the selected point can be lost.'
-    :'Restoring to the original location can overwrite current data. Changes since this point can be lost.'
-    :'This restore creates resources at the selected destination and may incur Azure charges. Verify the target and name.'
-  return <div className={styles.impact} data-risk={writes}>{vmFiles ? <Info size={16}/> : <AlertTriangle size={16}/>}{message}</div>
+  const message=operation==='retrieve'?'Retrieval can take hours and incur Azure charges. The archive stays intact.'
+    :vmFiles && mode==='download'?'Download a ZIP from the cart. This session cannot write to the VM.'
+    :vmFiles?'Review your cart to download files or restore them to the original VM.'
+    :operation==='files'?'Close the file recovery session when finished to release the worker.'
+    :writes?operation==='vm'?'This can stop the VM, replace its disks and discard changes since the restore point.'
+    :'Restoring in place can overwrite data and discard newer changes.'
+    :'Check the destination and name. New resources may incur Azure charges.'
+  return <div className={styles.impact} data-risk={writes}>{vmFiles ? <Info size={16}/> : <AlertTriangle size={16}/>}{t(message)}</div>
 }
 
 export function RestoreFields({context,draft,change,busy,ready,onOptions}:{context:RestoreContext;draft:AzureRestoreDraft;
   change:Change;busy:boolean;ready:(ready:boolean)=>void;onOptions?:(options:AzureRestoreOptions)=>void}) {
+  const { t } = useI18n()
   const {operation,mode,serviceAccountId,subscriptionId,regionId,networkId}=draft
   const [options,setOptions]=useState(context.options)
   const [error,setError]=useState('')
@@ -133,29 +139,29 @@ export function RestoreFields({context,draft,change,busy,ready,onOptions}:{conte
   return <fieldset disabled={busy} className={styles.stack}>
     {modes.length>1 && <div className={styles.modes}>
       {modes.map(value=><button type="button" key={value} aria-pressed={mode===value}
-        onClick={()=>{if(value!==mode) reset(value,serviceAccountId)}}>{destinations[value]}</button>)}
+        onClick={()=>{if(value!==mode) reset(value,serviceAccountId)}}>{t(destinations[value])}</button>)}
     </div>}
     <Impact draft={draft} vmFiles={operation==='files' && context.point.source==='virtualMachines'}/>
-    {accountRequired && <Choice label="Azure service account" items={context.options.serviceAccounts}
+    {accountRequired && <Choice label={t('Azure service account')} items={context.options.serviceAccounts}
       value={serviceAccountId} change={value=>reset(mode,value)}/>}
-    {accountRequired && !context.options.serviceAccounts.length && <Notice>No service account has the required recovery role for this workload.</Notice>}
-    {error && <Notice error>{error} <button className="underline" type="button" onClick={()=>setRetry(n=>n+1)}>Try again</button></Notice>}
+    {accountRequired && !context.options.serviceAccounts.length && <Notice>{t('No service account has the required recovery role.')}</Notice>}
+    {error && <Notice error>{t(error)} <button className="underline" type="button" onClick={()=>setRetry(n=>n+1)}>{t('Retry')}</button></Notice>}
     {operation==='retrieve' && <div className={styles.pair}>
-      <label className={styles.field}><span>Retrieval priority</span><select value={draft.priority}
-        onChange={e=>change({priority:e.target.value as 'Normal'|'High'})}><option>Normal</option><option>High</option></select></label>
-      <label className={styles.field}><span>Days to keep online</span><input type="number" min={1} max={30} required
+      <label className={styles.field}><span>{t('Retrieval priority')}</span><select value={draft.priority}
+        onChange={e=>change({priority:e.target.value as 'Normal'|'High'})}><option value="Normal">{t('Normal')}</option><option value="High">{t('High')}</option></select></label>
+      <label className={styles.field}><span>{t('Days to keep online')}</span><input type="number" min={1} max={30} required
         value={draft.daysToKeep ?? ''} onChange={e=>change({daysToKeep:e.target.value?Number(e.target.value):undefined})}/></label>
     </div>}
     {operation==='disks' && <Disks draft={draft} options={context.options} change={change}/>}
     {loading && !['vm','disks','vnet'].includes(operation) && <div className={styles.loading} role="status">
-      <Loader2 className="animate-spin" size={16}/>Reading available destinations…</div>}
+      <Loader2 className="animate-spin" size={16}/>{t('Loading…')}</div>}
     {(!accountRequired || serviceAccountId) && !error && (['vm','disks','vnet'].includes(operation)
       ? mode==='new' && <RestorePlacement options={options} draft={draft} loading={loading} change={change}/>
       : operation!=='retrieve' && <OtherTarget draft={draft} change={change} options={options}/>)}
     {operation==='vm' && <label className={styles.check}><input type="checkbox" checked={!!draft.startVmAfterRestore}
-      onChange={e=>change({startVmAfterRestore:e.target.checked})}/>Power on the VM after recovery</label>}
-    <label className={styles.field}><span>Reason</span>
-      <textarea placeholder="Describe why this recovery is needed" rows={2} maxLength={2048} required
+      onChange={e=>change({startVmAfterRestore:e.target.checked})}/>{t('Power on after restore')}</label>}
+    <label className={styles.field}><span>{t('Reason')}</span>
+      <textarea placeholder={t('Reason for recovery')} rows={2} maxLength={2048} required
         value={draft.reason} onChange={e=>change({reason:e.target.value})}/>
     </label>
   </fieldset>

@@ -104,20 +104,42 @@ test('migrated VBR widgets, inventories and policy editors have no untranslated 
   assert.ok(projectAudit.registrations.some(item => item.path === 'lib/protected-data/presentation.ts'))
 })
 
+test('Azure views translate their interface and keep role names, identifiers and units intact', () => {
+  const azure = item => item.path.startsWith('components/vbazure/')
+  const technical = new Set(['· UTC', 'UTC ·', '(UTC)', 'SLA ·', 'Reader', 'Cost Management Reader', 'Cost Atlas', '-recovered'])
+  assert.deepEqual(projectAudit.findings.filter(item => azure(item) && !technical.has(item.text)), [])
+  const keys = new Set(projectAudit.registrations.filter(azure).map(item => item.key))
+  for (const key of ['Monthly estimate', 'Azure spend', 'Cost optimization', 'Test and save', 'Policy settings', 'Close session']) {
+    assert.ok(keys.has(key), key)
+  }
+})
+
 test('active Entra ID and Backup Copy creation routes have no untranslated static interface copy', () => {
   const routes = /^app\/\(app\)\/vbr\/jobs\/(?:create-entraid|create-backup-copy)\//
   assert.deepEqual(projectAudit.findings.filter(item => routes.test(item.path)), [])
   assert.ok(projectAudit.registrations.some(item => routes.test(item.path) && item.key === 'Finish & Create'))
 })
 
-function loadPresentation() {
-  const filename = path.join(root, 'lib/data-sources/presentation.ts')
+function loadPresentation(file = 'lib/data-sources/presentation.ts') {
+  const filename = path.join(root, file)
   const compiled = new Module(filename, module)
   compiled.filename = filename
   compiled.paths = module.paths
   compiled._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, filename)
   return compiled.exports
 }
+
+test('all languages include the dynamic Azure Lens descriptions and cost categories', () => {
+  const { azureViews } = loadPresentation('lib/vbazure/navigation.ts')
+  const { costCategories } = loadPresentation('lib/vbazure/costs.ts')
+  const keys = [...azureViews.flatMap(view => [view.title, view.detail]), ...Object.values(costCategories)]
+  const directory = path.join(root, 'lib/i18n/messages')
+  for (const file of fs.readdirSync(directory).filter(name => name.endsWith('.json'))) {
+    const catalog = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8'))
+    for (const key of keys) assert.ok(catalog[key]?.trim(), file + ' ' + key)
+  }
+})
+
 const { sourceMessage, sourceMessages } = loadPresentation()
 const translated = (source, values = {}) => `translated:${source.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? `{${name}}`))}`
 

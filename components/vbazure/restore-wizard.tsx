@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -12,7 +13,7 @@ import { ApplicationRequestError } from '@/lib/api/application-request'
 import { destinations, needsAccount, operations, type RecoveryReview, type RestoreContext } from '@/lib/vbazure/recovery'
 import { restoreActions, type AzureRestoreAction } from '@/lib/vbazure/restore-actions'
 import type { AzureRestoreDraft } from '@/lib/vbazure/restore-spec'
-import { bytes, hrefFor, Protection } from './presentation'
+import { hrefFor, Protection, useAzureFormats } from './presentation'
 import { defaultDraft, Impact, recoveryPost, RestoreFields } from './restore-fields'
 import { RecoveryMonitor } from './restore-monitor'
 import { VmRestoreDiagram, vmPreview } from './vm-restore-diagram'
@@ -36,6 +37,8 @@ const sessionList='/vbazure/recovery-center'
 const actionName = (operation:AzureRestoreAction)=>operation==='retrieve'?'Start retrieval':operation==='files'?'Start file recovery':'Start restore'
 
 function Wizard({context}:{context:RestoreContext}) {
+  const { bytes } = useAzureFormats()
+  const { t, formatNumber } = useI18n()
   const {source,object,point}=context
   const available = restoreActions(point)
   const [draft,setDraft]=useState(()=>defaultDraft(context,available[0]))
@@ -80,7 +83,7 @@ function Wizard({context}:{context:RestoreContext}) {
         setError(err.message);guard.current=false
         setReview(undefined);setStep(1)
       } else {
-        setError('The recovery outcome is unknown. Check Recovery sessions on this appliance before trying again.')
+        setError('Recovery status unknown. Check Recovery Center before trying again.')
         setUncertain(true)
       }
       setBusy(false)
@@ -94,14 +97,14 @@ function Wizard({context}:{context:RestoreContext}) {
       <header className={ops.header}>
         <div>
           <Link href={returnHref} className={ui.headerLink}><ArrowLeft size={14}/>{object.name}</Link>
-          <h1>{draft.operation==='retrieve'?'Retrieve archived data':'Restore '+object.name}</h1>
+          <h1>{draft.operation==='retrieve'?t('Retrieve from archive'):t('Restore {name}',{name:object.name})}</h1>
         </div>
-        <Button size="sm" variant="outline" asChild><Link href={returnHref}>{uncertain?'Back to object':'Cancel'}</Link></Button>
+        <Button size="sm" variant="outline" asChild><Link href={returnHref}>{uncertain?t('Back to object'):t('Cancel')}</Link></Button>
       </header>
       <ol className={styles.steps}>{titles.map((label,i)=>
         <li key={label} aria-current={step===i?'step':undefined} data-done={step>i}>
           <button type="button" disabled={busy || uncertain || step<=i} onClick={()=>move(i)}>
-            <span>{step>i?<Check size={13}/>:i+1}</span>{label}
+            <span>{step>i?<Check size={13}/>:formatNumber(i+1)}</span>{t(label)}
           </button>
         </li>)}</ol>
       <div className={styles.layout+' '+diagram.layout} data-vm={!!vm}>
@@ -109,8 +112,8 @@ function Wizard({context}:{context:RestoreContext}) {
           <section className={ops.panel}>
             <header className={styles.sectionTitle}>
               <div>
-                <h2 ref={title} tabIndex={-1}>{titles[step]}</h2>
-                <p>{step===0?'Choose what to recover from this point.':step===1?'Choose the destination and recovery options.':'Check the resource, recovery point and destination before continuing.'}</p>
+                <h2 ref={title} tabIndex={-1}>{t(titles[step])}</h2>
+                <p>{step===0?t('Choose what to recover.'):step===1?t('Choose the destination and recovery options.'):t('Review the recovery settings.')}</p>
               </div>
               <ShieldCheck size={19}/>
             </header>
@@ -119,7 +122,7 @@ function Wizard({context}:{context:RestoreContext}) {
                 const [Icon,detail]=methods[action]
                 return <button type="button" key={action} aria-pressed={draft.operation===action}
                   onClick={()=>{if(action!==draft.operation)setDraft(defaultDraft(context,action))}}>
-                  <Icon size={20}/><span><strong>{operations[action]}</strong><small>{detail}</small></span>
+                  <Icon size={20}/><span><strong>{t(operations[action])}</strong><small>{t(detail)}</small></span>
                   {draft.operation===action?<CircleCheck size={17}/>:<i/>}
                 </button>
               })}</div>}
@@ -130,41 +133,47 @@ function Wizard({context}:{context:RestoreContext}) {
                 <Impact draft={draft} vmFiles={draft.operation==='files' && point.source==='virtualMachines'}/>
                 {review.validationWarnings && <div role="status" className={styles.impact} data-risk={!!review.validationWarnings.length}>
                   <ShieldCheck size={16}/>
-                  <div><strong>{review.validationWarnings.length ? 'Veeam checked the destination with warnings' : 'Veeam verified the destination'}</strong>
+                  <div><strong>{review.validationWarnings.length ? t('Destination check completed with warnings') : t('Veeam verified the destination')}</strong>
                     {review.validationWarnings.map(warning=><p key={warning} className="mt-1">{warning}</p>)}
                   </div>
                 </div>}
                 <dl className={styles.review}>
-                  {review.summary.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                  {review.summary.map(([label,value])=>{
+                    const display = ['Recovery','Destination','Power on after restore','Retrieval priority'].includes(label) ? t(value)
+                      : label==='Keep online' && draft.daysToKeep ? t('Days')+' · '+formatNumber(draft.daysToKeep)
+                      : label==='Restore point' ? value.replace(/ · (.+)$/,(_,kind)=>' · '+t(kind))
+                      : value
+                    return <div key={label}><dt>{t(label)}</dt><dd>{display}</dd></div>
+                  })}
                 </dl>
-                {!uncertain && <small className={styles.muted}>This review expires at {new Date(review.expiresAt).toISOString().slice(11,16)} UTC.</small>}
+                {!uncertain && <small className={styles.muted}>{t('Review expires at {time}',{time:new Date(review.expiresAt).toISOString().slice(11,16)+' UTC'})}</small>}
               </>}
-              {error && <div role="alert" className={styles.impact} data-risk="true"><ShieldCheck size={16}/>{error}</div>}
+              {error && <div role="alert" className={styles.impact} data-risk="true"><ShieldCheck size={16}/>{t(error)}</div>}
             </div>
           </section>
           <footer className={styles.buttons}>
-            {step>0 && !uncertain && <Button variant="outline" disabled={busy} onClick={()=>move(step-1)}><ArrowLeft/>Back</Button>}
-            {step===0 && <Button onClick={()=>move(1)}>Continue<ArrowRight/></Button>}
+            {step>0 && !uncertain && <Button variant="outline" disabled={busy} onClick={()=>move(step-1)}><ArrowLeft/>{t('Back')}</Button>}
+            {step===0 && <Button onClick={()=>move(1)}>{t('Continue')}<ArrowRight/></Button>}
             {step===1 && <Button form="azure-settings" type="submit" disabled={busy||!canReview}>
-              {busy?<Loader2 className="animate-spin"/>:<ShieldCheck/>}{busy?'Checking settings…':'Review settings'}</Button>}
+              {busy?<Loader2 className="animate-spin"/>:<ShieldCheck/>}{busy?t('Checking settings…'):t('Review settings')}</Button>}
             {step===2 && !uncertain && <Button disabled={busy || !review?.ticket}
-              onClick={()=>void submit()}>{busy?<Loader2 className="animate-spin"/>:<ArchiveRestore/>}{busy?'Submitting…':actionName(draft.operation)}</Button>}
-            {uncertain && <Button asChild><Link href={sessionList}>Check recovery sessions<ExternalLink/></Link></Button>}
+              onClick={()=>void submit()}>{busy?<Loader2 className="animate-spin"/>:<ArchiveRestore/>}{busy?t('Submitting…'):t(actionName(draft.operation))}</Button>}
+            {uncertain && <Button asChild><Link href={sessionList}>{t('Check recovery sessions')}<ExternalLink/></Link></Button>}
           </footer>
         </div>
         {vm ? <aside className={diagram.preview}>
           <VmRestoreDiagram details={vm} compact tier={point.tier} appliance={source.name}/>
         </aside> : <aside className={ops.panel+' '+styles.aside}>
-          <div className={styles.source}><Cloud size={17}/>Recovery source</div>
+          <div className={styles.source}><Cloud size={17}/>{t('Recovery source')}</div>
           <strong>{object.name}</strong>
-          <p>{object.type}</p>
+          <p>{t(object.type)}</p>
           <dl>{[
             ['Appliance',source.name],['Subscription',object.subscription],['Region',point.region || object.region],
-            ['Resource group',object.resourceGroup],['Restore point (UTC)',point.at.replace('T',' ').slice(0,19)],
-            ['Protection',<Protection key="kind" kinds={[point.kind]}/>],['Tier',point.tier],
-            ['Size',point.sizeBytes!=null?bytes(point.sizeBytes):''],['Method',operations[draft.operation]],
-            ['Destination',step && draft.operation!=='retrieve'?destinations[draft.mode]:''],
-          ].map(([label,value])=>value?<div key={String(label)}><dt>{label}</dt><dd>{value}</dd></div>:null)}</dl>
+            ['Resource group',object.resourceGroup],['Restore point',point.at.replace('T',' ').slice(0,19)+' UTC'],
+            ['Protection',<Protection key="kind" kinds={[point.kind]}/>],['Tier',point.tier && t(point.tier)],
+            ['Size',point.sizeBytes!=null?bytes(point.sizeBytes):''],['Method',t(operations[draft.operation])],
+            ['Destination',step && draft.operation!=='retrieve'?t(destinations[draft.mode]):''],
+          ].map(([label,value])=>value?<div key={String(label)}><dt>{t(String(label))}</dt><dd>{value}</dd></div>:null)}</dl>
         </aside>}
       </div>
     </div>
@@ -172,6 +181,7 @@ function Wizard({context}:{context:RestoreContext}) {
 }
 
 function Start({object,point}:{object:string;point:string}) {
+  const { t } = useI18n()
   const [context,setContext]=useState<RestoreContext>()
   const [error,setError]=useState('')
   const [retry,setRetry]=useState(0)
@@ -183,17 +193,18 @@ function Start({object,point}:{object:string;point:string}) {
       .catch(err=>{if(!controller.signal.aborted)setError(err.message)})
     return ()=>controller.abort()
   },[object,point,retry])
-  if(error)return <div className={ops.console}><Notice error>{error}</Notice>
-    <div className={styles.buttons}><Button asChild variant="outline"><Link href="/vbazure/objects">Protected Data</Link></Button>
-      <Button onClick={()=>setRetry(r=>r+1)}>Try again</Button></div></div>
-  if(!context)return <DataLoading status="Checking the restore point and eligible Azure accounts…"/>
+  if(error)return <div className={ops.console}><Notice error>{t(error)}</Notice>
+    <div className={styles.buttons}><Button asChild variant="outline"><Link href="/vbazure/objects">{t('Protected Data')}</Link></Button>
+      <Button onClick={()=>setRetry(r=>r+1)}>{t('Retry')}</Button></div></div>
+  if(!context)return <DataLoading status={t('Loading restore points…')}/>
   return <Wizard context={context}/>
 }
 
 export function AzureRecovery() {
+  const { t } = useI18n()
   const query=useSearchParams()
   const object=query.get('object'),point=query.get('point'),session=query.get('session'),source=query.get('source')
   if(session && source)return <RecoveryMonitor key={source+session} source={source} session={session}/>
   if(object && point)return <Start key={object+point} object={object} point={point}/>
-  return <div className={ops.console}><Notice>Choose a restore point in <Link className="underline" href="/vbazure/objects">Protected Data</Link>.</Notice></div>
+  return <div className={ops.console}><Notice><Link className="underline" href="/vbazure/objects">{t('Select a restore point')}</Link></Notice></div>
 }

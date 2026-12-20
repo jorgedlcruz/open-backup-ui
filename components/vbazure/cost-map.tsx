@@ -1,6 +1,7 @@
 'use client'
 // Open Backup UI v1.6.0
 
+import { useI18n } from '@/components/providers/i18n-provider'
 import { useId } from 'react'
 import { Globe2 } from 'lucide-react'
 import paths from '@/components/one-alarms/world-paths.json'
@@ -34,6 +35,7 @@ export function CostMap({ regions, money, selected, onSelect }: {
   selected: string[]
   onSelect: (region: string) => void
 }) {
+  const {t,formatNumber}=useI18n()
   const id = useId()
   const mapped = regions.flatMap(region => {
     const anchor = regionAnchor(region.name)
@@ -44,10 +46,10 @@ export function CostMap({ regions, money, selected, onSelect }: {
   const unlocated = regions.length - mapped.length
   return <div className={styles.world}>
     <div className={styles.mapTitle}>
-      <Globe2 size={15} /> Workload regions
-      {unlocated > 0 && <span>{unlocated} without map coordinates</span>}
+      <Globe2 size={15} /> {t('Workload regions')}
+      {unlocated > 0 && <span>{t('Unmapped regions')} · {formatNumber(unlocated)}</span>}
     </div>
-    <svg className={styles.map} viewBox="0 0 720 298" aria-label="Predicted backup cost by workload region">
+    <svg className={styles.map} viewBox="0 0 720 298" aria-label={t('Workload regions')}>
       <defs>
         <linearGradient id={id + '-land'} x1="0%" y1="0%" x2="100%" y2="85%">
           <stop stopColor="#326a9b" /><stop offset=".7" stopColor="#26557e" /><stop offset="1" stopColor="#1d6580" />
@@ -86,7 +88,7 @@ export function CostMap({ regions, money, selected, onSelect }: {
         </g>
       })}
     </svg>
-    <div className={styles.regions} aria-label="Filter by workload region">
+    <div className={styles.regions} aria-label={t('Workload regions')}>
       {regions.map(region => <button key={region.name} type="button" aria-pressed={selected.includes(region.name)} onClick={() => onSelect(region.name)}>
         {region.name}<strong>{money(region.total)}</strong>
       </button>)}

@@ -14,7 +14,7 @@ import { costTotalsByCurrency } from '@/lib/vbazure/costs'
 import type { AzureInventory, AzureSession, AzureStatus } from '@/lib/vbazure/model'
 import { sessionHref } from '@/lib/vbazure/links'
 import { AzureHeader } from './azure-header'
-import { bytes, duration, hrefFor, InventoryWarnings, labels, Metric, number, Protection, stamp, Status } from './presentation'
+import { duration, hrefFor, InventoryWarnings, labels, Metric, Protection, Status, useAzureFormats } from './presentation'
 import { useAzureCosts } from './use-costs'
 import { useAzureInventory } from './use-inventory'
 import ops from '@/components/operations/operations.module.css'
@@ -51,25 +51,26 @@ function More({ href, label }: { href: string; label: string }) {
 function SessionActivity({ inventory, days, setDays, date, setDate }: {
   inventory: AzureInventory; days: 7 | 30; setDays: (days: 7 | 30) => void; date: string; setDate: (date: string) => void
 }) {
-  const { formatDate } = useI18n()
+  const { number } = useAzureFormats()
+  const { t, formatDate } = useI18n()
   const { series, totals, step, max } = useMemo(() => dailyActivity(inventory.sessions, inventory.asOf, days), [inventory, days])
   const statuses = states.filter(status => status !== 'other' || totals.other)
-  return <Panel title="Session activity" subtitle="Select a day to inspect its sessions in UTC."
-    action={<label className={ui.selector}>Period<select value={days} onChange={event => setDays(event.target.value === '7' ? 7 : 30)}>
-      <option value="7">7 days</option><option value="30">30 days</option>
+  return <Panel title={t('Session activity')} subtitle={t('Select a day to inspect its sessions in UTC.')}
+    action={<label className={ui.selector}>{t('Time window')}<select value={days} onChange={event => setDays(event.target.value === '7' ? 7 : 30)}>
+      <option value="7">{t('7 days')}</option><option value="30">{t('30 days')}</option>
     </select></label>}>
     <div className={ui.numbers}>
       {statuses.map(state => <Link key={state} href={hrefFor('sessions', { status: state, days: String(days) })}>
-        <i style={{ background: colors[state] }} /><strong>{number(totals[state])}</strong>{labels[state]}
+        <i style={{ background: colors[state] }} /><strong>{number(totals[state])}</strong>{t(labels[state])}
       </Link>)}
     </div>
-    {!max ? <Empty>No sessions in this window.</Empty> : <div className={styles.activity}>
+    {!max ? <Empty>{t('No sessions')}</Empty> : <div className={styles.activity}>
       {[0, 1, 2, 3, 4].map(tick => <div key={tick} aria-hidden="true" className={styles.gridline} style={{ bottom: tick * 25 + '%' }}>
         <span>{number(tick * step)}</span></div>)}
       {series.map((day, index) => {
         const label = formatDate(day.date, { month: 'short', day: 'numeric', timeZone: 'UTC' })
         const entries = statuses.filter(state => day.counts[state])
-        const text = entries.map(state => labels[state] + ' ' + number(day.counts[state])).join(' · ') || 'No sessions'
+        const text = entries.map(state => t(labels[state]) + ' ' + number(day.counts[state])).join(' · ') || t('No sessions')
         return <button key={day.date} type="button" className={styles.column} aria-label={label + ', ' + text}
           aria-pressed={day.date === date} onClick={() => setDate(day.date === date ? '' : day.date)}>
           <span className={styles.stack} style={{ height: day.total / (step * 4) * 100 + '%' }}>
@@ -77,8 +78,8 @@ function SessionActivity({ inventory, days, setDays, date, setDate }: {
           </span>
           {(days === 7 || index % 5 === 4 || !index) && <span className={styles.tick} aria-hidden="true">{label}</span>}
           <span className={styles.tip} aria-hidden="true" data-edge={index < days / 4 ? 'start' : index >= days * .75 ? 'end' : ''}>
-            <strong>{label} · {number(day.total)} sessions</strong>
-            {entries.map(state => <span key={state}><i style={{ background: colors[state] }} />{labels[state]}<b>{number(day.counts[state])}</b></span>)}
+            <strong>{label} · {t('Sessions')} {number(day.total)}</strong>
+            {entries.map(state => <span key={state}><i style={{ background: colors[state] }} />{t(labels[state])}<b>{number(day.counts[state])}</b></span>)}
           </span>
         </button>
       })}
@@ -87,7 +88,8 @@ function SessionActivity({ inventory, days, setDays, date, setDate }: {
 }
 
 function Predictions({ costs }: { costs: ReturnType<typeof useAzureCosts> }) {
-  const { formatNumber } = useI18n()
+  const { number } = useAzureFormats()
+  const { t, formatNumber } = useI18n()
   const [currency, setCurrency] = useState('')
   const data = costs.data?.data
   const totals = useMemo(() => data && costTotalsByCurrency(data).filter(value => value.total !== null), [data])
@@ -96,21 +98,21 @@ function Predictions({ costs }: { costs: ReturnType<typeof useAzureCosts> }) {
     (policy.issue || policy.rows.some(row => row.total === null)))
   const money = (value: number) => unit ? formatNumber(value, { style: 'currency', currency: unit.currency }) : '—'
   const atlas = '/vbazure/cost-atlas' + (unit ? '?' + new URLSearchParams({ currency: unit.currency }) : '')
-  return <Panel title="Cost Atlas" subtitle="Estimated monthly cost by workload region."
-    action={<More href={atlas} label="Explore" />} className={styles.predictions}>
-    {costs.error ? <Empty>Unable to load estimates. Refresh to try again.</Empty>
-      : !data ? <Empty><Loader2 size={18} className="animate-spin" />Estimating policy costs…</Empty>
-      : !unit || unit.total === null ? <Empty>No priced resources. Open Cost Atlas to review policy coverage.</Empty>
+  return <Panel title={t('Cost Atlas')} subtitle={t('Estimated monthly cost by workload region.')}
+    action={<More href={atlas} label={t('View details')} />} className={styles.predictions}>
+    {costs.error ? <Empty>{t('No cost estimates available.')} <button type="button" className={ui.headerLink} onClick={() => costs.refresh()}>{t('Refresh')}</button></Empty>
+      : !data ? <Empty><Loader2 size={18} className="animate-spin" />{t('Loading…')}</Empty>
+      : !unit || unit.total === null ? <Empty>{t('No cost estimates available.')} <More href={atlas} label={t('Cost Atlas')} /></Empty>
       : <div className={ui.inset}>
         <div className={styles.forecast}>
           <div>
-            {totals && totals.length > 1 ? <select aria-label="Currency" value={unit.currency} onChange={event => setCurrency(event.target.value)}>
+            {totals && totals.length > 1 ? <select aria-label={t('Currency')} value={unit.currency} onChange={event => setCurrency(event.target.value)}>
               {totals.map(item => <option key={item.currency}>{item.currency}</option>)}
             </select> : <small>{unit.currency}</small>}
             <strong>{money(unit.total)}</strong>
-            <span>{partial ? 'Partial estimate' : 'Estimated'} · {number(unit.regions.length)} {unit.regions.length === 1 ? 'region' : 'regions'}</span>
+            <span>{partial ? t('Partial') : t('Estimated')} · {t('Regions')} {number(unit.regions.length)}</span>
           </div>
-          <Link href={atlas} prefetch={false} aria-label="Open regional cost map">
+          <Link href={atlas} prefetch={false} aria-label={t('Cost Atlas')}>
             <svg viewBox="0 0 720 300" aria-hidden="true">
               <g fill="currentColor">{paths.map((path, index) => <path d={path} key={index} />)}</g>
               {unit.regions.map(region => {
@@ -133,41 +135,43 @@ function Predictions({ costs }: { costs: ReturnType<typeof useAzureCosts> }) {
 function LatestSessions({ inventory, days, date, reset }: {
   inventory: AzureInventory; days: 7 | 30; date: string; reset: () => void
 }) {
-  const { formatDate } = useI18n()
+  const { stamp } = useAzureFormats()
+  const { t, formatDate } = useI18n()
   const first = inspectionDates(inventory.asOf, days)[0]
   const recent = inventory.sessions.filter(session => date ? session.at.startsWith(date) : session.at >= first).slice(0, 4)
   const runHref = (row:AzureSession) => sessionHref(row.id, inventory.policies.find(p=>p.id===row.policyId)?.id,{days:String(days)})
   const label = date && formatDate(date, { month: 'short', day: 'numeric', timeZone: 'UTC' })
-  return <Panel title={label ? 'Sessions on ' + label : 'Latest sessions'}
+  return <Panel title={label ? t('Sessions') + ' · ' + label : t('Latest sessions')}
     action={<div className={ui.tags}>
-      {label && <button type="button" className={ui.headerLink} onClick={reset}>Clear day <X size={12} /></button>}
-      <More href={hrefFor('sessions', { ...(date ? { date } : {}), days: String(days) })} label="View all" />
+      {label && <button type="button" className={ui.headerLink} onClick={reset}>{t('Clear')} <X size={12} /></button>}
+      <More href={hrefFor('sessions', { ...(date ? { date } : {}), days: String(days) })} label={t('View all')} />
     </div>}>
-    {!recent.length ? <Empty>No sessions in the selected period.</Empty>
+    {!recent.length ? <Empty>{t('No sessions')}</Empty>
       : <div className={ops.tableScroll}><table className={cn(ops.table, ui.grid, styles.compact)}>
-        <thead><tr><th>Policy</th><th>Start (UTC)</th><th>Duration</th><th>Result</th></tr></thead>
+        <thead><tr><th>{t('Job or policy')}</th><th>{t('Start')} (UTC)</th><th>{t('Duration')}</th><th>{t('Result')}</th></tr></thead>
         <tbody>{recent.map(row => <tr key={row.id}>
           <td><Link href={runHref(row)} className={ui.titleLink}>{row.name}</Link>
             <div className={ui.secondary}><Protection kinds={[row.kind]} /></div></td>
           <td><time dateTime={row.at}>{stamp(row.at)}</time></td>
           <td>{duration(row.at, row.end)}</td>
-          <td><Link href={runHref(row)} aria-label={'View ' + row.name + ' session'}><Status status={row.status} /></Link></td>
+          <td><Link href={runHref(row)} aria-label={t('View session') + ' · ' + row.name}><Status status={row.status} /></Link></td>
         </tr>)}</tbody>
       </table></div>}
   </Panel>
 }
 
 function AtlasPreview({ inventory }: { inventory: AzureInventory }) {
-  const { formatDate } = useI18n()
+  const { number } = useAzureFormats()
+  const { t, formatDate } = useI18n()
   const dates = inspectionDates(inventory.asOf, 7)
   const kinds = (['Snapshot', 'Backup', 'Archive', 'Continuous'] as const).map(kind => ({
     kind, count: inventory.objects.filter(item => item.protection.includes(kind)).length,
   })).filter(({ kind, count }) => kind !== 'Continuous' || count)
-  return <Panel title="Object Atlas" subtitle="Retained points by day · 7 days, UTC" action={<More href="/vbazure/atlas" label="Open Atlas" />}>
+  return <Panel title={t('Object Atlas')} subtitle={t('Retained points by day · 7 days, UTC')} action={<More href="/vbazure/atlas" label={t('View all')} />}>
     <div className={ui.inset}>
-      {!inventory.objects.length ? <Empty>No protected objects reported.</Empty>
+      {!inventory.objects.length ? <Empty>{t('No data')}</Empty>
         : <div className={styles.atlas}>
-          <div className={styles.tiles}><span>Object</span>{dates.map(date => <span key={date}>
+          <div className={styles.tiles}><span>{t('Object')}</span>{dates.map(date => <span key={date}>
             {formatDate(date, { day: 'numeric', timeZone: 'UTC' })}</span>)}</div>
           {inventory.objects.slice(0, 4).map(item => <Link key={item.id} className={styles.tiles} title={item.name}
             href={hrefFor('objects', { object: item.id })}>
@@ -176,39 +180,40 @@ function AtlasPreview({ inventory }: { inventory: AzureInventory }) {
               const events = item.points.filter(event => event.at.startsWith(date))
               const failed = events.some(event => event.status === 'failed')
               const state = failed ? 'failed' : events.length ? 'retained' : item.pointsComplete ? 'empty' : 'unknown'
-              const text = state === 'unknown' ? 'Unknown' : number(events.length) + ' points' + (failed ? ', includes corrupted points' : '')
+              const text = state === 'unknown' ? t('Unknown') : t('Restore points') + ' ' + number(events.length) + (failed ? ' · ' + t('Corrupted') : '')
               return <span key={date} data-state={state} title={date + ' · ' + text}>{state === 'unknown' ? '?' : number(events.length || undefined)}</span>
             })}
           </Link>)}
         </div>}
-      <div className={styles.methods}>Protected objects by method</div>
+      <div className={styles.methods}>{t('Protected objects by method')}</div>
       <div className={styles.kinds}>
         {kinds.map(({ kind, count }) => <Link key={kind} href={hrefFor('objects', { protection: kind })}>
           <strong>{number(count)}</strong><Protection kinds={[kind]} />
         </Link>)}
       </div>
-      <span className={ui.secondary}>An object can use more than one method.</span>
     </div>
   </Panel>
 }
 
 function PolicyHealth({ inventory }: { inventory: AzureInventory }) {
+  const { number } = useAzureFormats()
+  const { t } = useI18n()
   const rank = { failed: 0, warning: 1, running: 2, success: 3, other: 4 }
   const policies = [...inventory.policies].sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name))
-  return <Panel title="Jobs & policies" action={<div className={ui.tags}>
-    <More href="/vbazure/sla" label="SLA Radar" /><More href="/vbazure/jobs" label="View all" />
+  return <Panel title={t('Jobs & policies')} action={<div className={ui.tags}>
+    <More href="/vbazure/sla" label={t('SLA Radar')} /><More href="/vbazure/jobs" label={t('View all')} />
   </div>}>
-    {!policies.length ? <Empty>No policies reported.</Empty> :
+    {!policies.length ? <Empty>{t('No data')}</Empty> :
       <div className={ops.tableScroll}><table className={cn(ops.table, ui.grid, styles.compact)}>
-        <thead><tr><th>Name</th><th>Objects</th><th>Protection</th><th>Latest result</th></tr></thead>
+        <thead><tr><th>{t('Name')}</th><th>{t('Objects')}</th><th>{t('Protection')}</th><th>{t('Latest result')}</th></tr></thead>
         <tbody>{policies.slice(0, 5).map(job => {
           const sla = job.sla?.filter(item => item.percent != null)
           return <tr key={job.id}>
             <td><Link className={ui.titleLink} href={hrefFor('jobs', { policy: job.id })}>{job.name}</Link>
-              <span className={ui.secondary}>{job.mode} · {job.type}{!job.enabled && ' · Disabled'}</span></td>
+              <span className={ui.secondary}>{t(job.mode)} · {t(job.type)}{!job.enabled && ' · ' + t('Disabled')}</span></td>
             <td><Link className={ui.titleLink} href={hrefFor('objects', { policy: job.id })}>{number(job.objectCount)}</Link></td>
             <td><Protection kinds={job.protection} />
-              {!!sla?.length && <span className={ui.secondary}>SLA · {sla.map(item => item.kind + ' ' + number(item.percent) + '%').join(' · ')}</span>}</td>
+              {!!sla?.length && <span className={ui.secondary}>SLA · {sla.map(item => t(item.kind) + ' ' + number(item.percent) + '%').join(' · ')}</span>}</td>
             <td><Status status={job.status} /></td>
           </tr>
         })}</tbody>
@@ -217,19 +222,21 @@ function PolicyHealth({ inventory }: { inventory: AzureInventory }) {
 }
 
 function Coverage({ inventory }: { inventory: AzureInventory }) {
+  const { number } = useAzureFormats()
+  const { t } = useI18n()
   const workloads = inventory.overview.workloads.filter(item => item.total > 0)
   const total = workloads.reduce((sum, row) => sum + row.total, 0)
   const covered = workloads.reduce((sum, row) => sum + row.protected, 0)
-  return <Panel title="Workload coverage" subtitle="Appliance coverage report · last day">
-    {!total ? <Empty>No workloads in the coverage report.</Empty> : <div className={ui.breakdown}>
+  return <Panel title={t('Workload coverage')} subtitle={t('Appliance coverage report · last day')}>
+    {!total ? <Empty>{t('No data')}</Empty> : <div className={ui.breakdown}>
       <div className={ui.ring} style={{ background: 'conic-gradient(var(--ops-chart-success) ' + (100 * covered / total) + '%, var(--border) 0)' }}>
-        <div><strong>{number(Math.round(100 * covered / total))}%</strong>Protected</div>
+        <div><strong>{number(Math.round(100 * covered / total))}%</strong>{t('Protected')}</div>
       </div>
       <div className={ui.legend}>
         {workloads.map(item => <Link className={ui.line} key={item.type} href={hrefFor('objects', { type: item.type })}>
-          {item.type}<strong>{number(item.protected)} / {number(item.total)}</strong>
+          {t(item.type)}<strong>{number(item.protected)} / {number(item.total)}</strong>
         </Link>)}
-        <div className={cn(ui.line, total > covered ? ops.warning : ops.success)}>Unprotected<strong>{number(total - covered)}</strong></div>
+        <div className={cn(ui.line, total > covered ? ops.warning : ops.success)}>{t('Unprotected')}<strong>{number(total - covered)}</strong></div>
       </div>
     </div>}
   </Panel>
@@ -242,7 +249,8 @@ function waitTime(value?: string) {
 }
 
 function Appliance({ inventory }: { inventory: AzureInventory }) {
-  const { formatDate } = useI18n()
+  const { bytes, number } = useAzureFormats()
+  const { t, formatDate } = useI18n()
   const { license, overview: { storage, workers } } = inventory
   const storageTiers = storage && [
     { label: 'Hot', value: storage.hotBytes, color: 'var(--ops-chart-active)' },
@@ -252,41 +260,41 @@ function Appliance({ inventory }: { inventory: AzureInventory }) {
   const limit = license && license.total !== undefined && license.total > 0 ? license.total : undefined
   const external = license?.type === 'ExternalVbr'
   return <div className={styles.appliance}>
-    <Panel title="Storage usage" action={<HardDrive size={16} className={ops.neutral} />}>
-      {!storage || !storageTiers ? <Empty>Storage usage unavailable.</Empty> : <div className={ui.inset}>
+    <Panel title={t('Storage usage')} action={<HardDrive size={16} className={ops.neutral} />}>
+      {!storage || !storageTiers ? <Empty>{t('Unavailable')}</Empty> : <div className={ui.inset}>
         <strong className={styles.value}>{bytes(storage.totalBytes)}</strong>
         <div className={ui.bar}>{storageTiers.map(tier => <span key={tier.label} style={{ background: tier.color,
           width: (storage.totalBytes ? 100 * tier.value / storage.totalBytes : 0) + '%' }} />)}</div>
         <div className={ui.legend}>{storageTiers.map(tier => <div key={tier.label} className={ui.line}>
-          <span><i style={{ background: tier.color }} />{tier.label}</span><strong>{bytes(tier.value)}</strong>
+          <span><i style={{ background: tier.color }} />{t(tier.label)}</span><strong>{bytes(tier.value)}</strong>
         </div>)}</div>
       </div>}
     </Panel>
-    <Panel title="License usage" action={<KeyRound size={16} className={ops.neutral} />}>
-      {!license ? <Empty>License details unavailable.</Empty> : <div className={ui.inset}>
+    <Panel title={t('License usage')} action={<KeyRound size={16} className={ops.neutral} />}>
+      {!license ? <Empty>{t('Unavailable')}</Empty> : <div className={ui.inset}>
         <div className={styles.license}>
           <strong className={styles.value}>{number(license.used)}{limit && ' / ' + number(limit)}</strong>
-          <span>instances used</span>
+          <span>{t('instances used')}</span>
         </div>
         {!!limit && license.used !== undefined && <div className={ui.bar}><span style={{ width: Math.min(100, 100 * license.used / limit) + '%' }} /></div>}
         <div className={ui.legend}>
-          <div className={ui.line}>License<strong>{external ? 'External VBR' : license.type}</strong></div>
-          {license.usage.filter(item => item.used > 0).map(item => <div key={item.type} className={ui.line}>{item.type}<strong>{number(item.used)}</strong></div>)}
-          {license.expires && <div className={ui.line}>Expires<strong>{formatDate(license.expires, { dateStyle: 'medium', timeZone: 'UTC' })}</strong></div>}
-          {!limit && <p className={ui.secondary}>The appliance did not report a license limit.</p>}
+          <div className={ui.line}>{t('License')}<strong>{external ? t('External VBR') : license.type}</strong></div>
+          {license.usage.filter(item => item.used > 0).map(item => <div key={item.type} className={ui.line}>{t(item.type)}<strong>{number(item.used)}</strong></div>)}
+          {license.expires && <div className={ui.line}>{t('Expires')}<strong>{formatDate(license.expires, { dateStyle: 'medium', timeZone: 'UTC' })}</strong></div>}
+          {!limit && <div className={ui.line}>{t('License limit')}<strong>{t('Not reported')}</strong></div>}
         </div>
       </div>}
     </Panel>
-    <Panel title="Worker activity" action={<More href="/vbazure/workers" label="Worker Insights" />}>
-      {!workers ? <Empty>Worker statistics unavailable.</Empty> : <div className={ui.inset}>
+    <Panel title={t('Worker activity')} action={<More href="/vbazure/workers" label={t('Worker Insights')} />}>
+      {!workers ? <Empty>{t('Unavailable')}</Empty> : <div className={ui.inset}>
         {workers.total !== undefined && <div className={styles.license}>
-          <strong className={styles.value}>{number(workers.running)} / {number(workers.total)}</strong>running
+          <strong className={styles.value}>{number(workers.running)} / {number(workers.total)}</strong>{t('Running')}
         </div>}
         <div className={ui.legend}>
-          <div className={ui.line}>Wait time<strong>{workers.waitState || '—'}</strong></div>
-          <div className={ui.line}>Average · peak<strong>{waitTime(workers.averageWait)} · {waitTime(workers.maximumWait)}</strong></div>
-          {workers.region && <div className={ui.line}>Region<strong>{workers.region}</strong></div>}
-          <div className={ui.line}>CPU quota<strong>{workers.cpuQuota === 'NoIssues' ? 'No issues' : workers.cpuQuota || '—'}</strong></div>
+          <div className={ui.line}>{t('Wait time')}<strong>{workers.waitState ? t(workers.waitState) : '—'}</strong></div>
+          <div className={ui.line}>{t('Average')} · {t('Maximum')}<strong>{waitTime(workers.averageWait)} · {waitTime(workers.maximumWait)}</strong></div>
+          {workers.region && <div className={ui.line}>{t('Region')}<strong>{workers.region}</strong></div>}
+          <div className={ui.line}>{t('CPU quota')}<strong>{workers.cpuQuota === 'NoIssues' ? t('No issues') : workers.cpuQuota ? t(workers.cpuQuota) : '—'}</strong></div>
         </div>
       </div>}
     </Panel>
@@ -294,6 +302,8 @@ function Appliance({ inventory }: { inventory: AzureInventory }) {
 }
 
 function Dashboard({ data, costs }: { data: AzureInventory; costs: ReturnType<typeof useAzureCosts> }) {
+  const { number } = useAzureFormats()
+  const { t } = useI18n()
   const [days, setDays] = useState<7 | 30>(30)
   const [selected, setSelected] = useState('')
   const date = selected && inspectionDates(data.asOf, days).includes(selected) ? selected : ''
@@ -306,15 +316,15 @@ function Dashboard({ data, costs }: { data: AzureInventory; costs: ReturnType<ty
   return <>
     <InventoryWarnings data={data} />
     <div className={ops.metrics}>
-      <Metric title="Protected objects" icon={ShieldCheck} value={number(data.objects.length)} href="/vbazure/objects"
-        note={regions ? number(regions) + (regions === 1 ? ' workload region' : ' workload regions') : 'All object types'} />
-      <Metric title="Jobs & policies" icon={BriefcaseBusiness} value={number(data.policies.length)} href="/vbazure/jobs"
-        note={number(classic) + ' classic · ' + number(data.policies.length - classic) + ' SLA-based'} />
-      <Metric title="Restore points" icon={DatabaseBackup} value={number(retained)} href="/vbazure/atlas?days=30"
-        note="Retained points · 30 days" />
-      <Metric title="Session success" icon={Activity} value={completed ? number(Math.round(1000 * totals.success / completed) / 10) + '%' : '—'}
+      <Metric title={t('Protected objects')} icon={ShieldCheck} value={number(data.objects.length)} href="/vbazure/objects"
+        note={regions ? t('Regions') + ' ' + number(regions) : t('All object types')} />
+      <Metric title={t('Jobs & policies')} icon={BriefcaseBusiness} value={number(data.policies.length)} href="/vbazure/jobs"
+        note={t('Classic') + ' ' + number(classic) + ' · ' + t('SLA-based') + ' ' + number(data.policies.length - classic)} />
+      <Metric title={t('Restore points')} icon={DatabaseBackup} value={number(retained)} href="/vbazure/atlas?days=30"
+        note={t('30 days')} />
+      <Metric title={t('Session success')} icon={Activity} value={completed ? number(Math.round(1000 * totals.success / completed) / 10) + '%' : '—'}
         href={exceptions ? '/vbazure/sessions?status=failed&status=warning' : '/vbazure/sessions'}
-        note={number(totals.failed) + ' failed · ' + number(totals.warning) + ' warnings · 30 days'} />
+        note={[t('Failed') + ' ' + number(totals.failed), t('Warning') + ' ' + number(totals.warning), t('30 days')].join(' · ')} />
     </div>
     <div className={cn(ui.cards, styles.panels)}>
       <SessionActivity inventory={data} days={days} setDays={value => { setDays(value); setSelected('') }} date={date} setDate={setSelected} />
@@ -329,12 +339,13 @@ function Dashboard({ data, costs }: { data: AzureInventory; costs: ReturnType<ty
 }
 
 export function AzureOverview() {
+  const { t } = useI18n()
   const { data, asOf, sourceName, loading, error, refresh } = useAzureInventory()
   const costs = useAzureCosts()
   return <div className={ops.console}>
     <AzureHeader view="overview" asOf={asOf} sourceName={sourceName} refreshing={loading}
       onRefresh={() => { refresh(); costs.refresh() }} />
     {error ? <Notice error>{error}</Notice> : data ? <Dashboard data={data} costs={costs} />
-      : <DataLoading status="Loading Azure policies, protected objects and sessions…" />}
+      : <DataLoading status={t('Loading…')} />}
   </div>
 }

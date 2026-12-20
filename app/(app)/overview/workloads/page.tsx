@@ -6,7 +6,7 @@ import { pulseSources, readInitialPulseSnapshots } from '@/lib/server/pulse-sour
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getRequestI18n()
-  return { title: `${t('Workloads')} | Protection Pulse` }
+  return { title: `${t('Workloads')} | ${t('Protection Pulse')}` }
 }
 export const dynamic = 'force-dynamic'
 export default async function WorkloadsPage() {

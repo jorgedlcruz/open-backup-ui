@@ -4,5 +4,5 @@ import { DataLoading } from '@/components/ui/data-loading'
 import { SlaRadar } from '@/components/vbazure/sla-radar'
 
 export default function AzureSlaPage() {
-  return <Suspense fallback={<DataLoading status="Loading SLA Radar…" />}><SlaRadar /></Suspense>
+  return <Suspense fallback={<DataLoading compact />}><SlaRadar /></Suspense>
 }

@@ -1,7 +1,7 @@
 'use client'
 // Open Backup UI v1.6.0
 
-import { Trans } from '@/components/providers/i18n-provider'
+import { Trans, useI18n } from '@/components/providers/i18n-provider'
 import { FilterSelect } from '@/components/operations/filter-facet'
 import { FilterCondition,FilterFields,GridColumnFields,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
@@ -29,6 +29,7 @@ const roleColumns = [{ id: 'name', name: 'Role' }, { id: 'description', name: 'D
 const count = (length: number, complete: boolean) => complete ? length.toLocaleString() : length ? `${length.toLocaleString()}+` : 'Unknown'
 
 export function IdentityConsole({ mode, initialRole = 'all' }: { mode: 'users' | 'roles'; initialRole?: string }) {
+  const { t } = useI18n()
   const [revision, setRevision] = useState(0), [filters, setFilters] = useState<Filters>({ ...emptyFilters, role: initialRole })
   const [page, setPage] = useState(0), [sort, setSort] = useState('name'), [visible, setVisible] = useState((mode === 'users' ? userColumns : roleColumns).map(column => column.id))
   const [action, setAction] = useState<IdentityAction | null>(null), [user, setUser] = useState<User | null>(null), [role, setRole] = useState<RoleRow | null>(null), [notice, setNotice] = useState<string | null>(null)
@@ -48,7 +49,7 @@ export function IdentityConsole({ mode, initialRole = 'all' }: { mode: 'users' |
 
   return <div className={cn(ops.console, styles.page, 'ph-no-capture')}>
     <header className={ops.header}><div><h1>{mode === 'users' ? 'Users & groups' : 'Roles & permissions'}</h1><p>{mode === 'users' ? 'Investigate account access, MFA and service-account exemptions.' : 'Inspect permission inventories, account assignments and custom access scopes.'}</p></div><div className={styles.actions}><Button variant="outline" disabled={loading || !!action} onClick={() => { setRevision(value => value + 1); setNotice(null); setUser(null); setRole(null) }}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} /><Trans>{"Refresh"}</Trans></Button>{mode === 'users' && <Button disabled={!editable || !data?.roles.complete} onClick={() => setAction({ kind: 'add' })}><Plus size={14} />Add User</Button>}</div></header>
-    <div className={ops.toolbar}><IdentityTabs selected={mode}/><span className={styles.source}>{data ? `${data.sourceName} · ${date(data.fetchedAt)}` : 'VBR source'}</span></div>
+    <div className={ops.toolbar}><IdentityTabs selected={mode}/><span className={styles.source}>{data ? `${data.sourceName} · ${date(data.fetchedAt)}` : t('VBR source')}</span></div>
     {error && <div className={ops.notice} role="alert"><TriangleAlert size={18} /><div>{error}{data && <p>Previously loaded evidence is retained. Refresh successfully before making changes.</p>}</div><Button variant="outline" onClick={() => setRevision(value => value + 1)}><Trans>{"Retry"}</Trans></Button><Link href="/connect">Connect source</Link></div>}
     {notice && <p className={styles.notice} role="status">{notice}</p>}
     {!data ? loading ? <Loading>Reading users, roles and permissions…</Loading> : <div className={ops.empty}>Identity evidence is unavailable. Connect a VBR source and retry.</div> : <>

@@ -1,6 +1,7 @@
 'use client'
 // Open Backup UI v1.6.0
 import { useMemo, useState } from 'react'
+import { useI18n } from '@/components/providers/i18n-provider'
 import { useSearchParams } from 'next/navigation'
 import { Notice, SearchBox } from '@/components/investigation/shared'
 import { FilterFacet } from '@/components/operations/filter-facet'
@@ -22,6 +23,7 @@ const reset = { q: null, policy: null, region: null }
 const clear = () => updateQuery(reset)
 
 export function CostAtlas() {
+  const {t} = useI18n()
   const params = useSearchParams()
   const range = Number(params.get('days'))
   const days = historyRanges.includes(range) ? range : 30
@@ -42,7 +44,7 @@ export function CostAtlas() {
   return <div className={ops.console}>
     <AzureHeader view="costs" sourceName={source?.name} asOf={live?.asOf ?? saved?.asOf}
       refreshing={predictions.loading || history.loading} onRefresh={() => { predictions.refresh(); history.refresh(); setRevision(n=>n+1) }} />
-    {live?.data.warnings?.length ? <Notice>{live.data.warnings.join(' ')} Predictions may be partial.</Notice> : null}
+    {live?.data.warnings?.length ? <Notice>{t('Partial estimate')}</Notice> : null}
     <section key={source?.id} className={ops.panel} aria-label="Cost Atlas">
       <FilterWorkspace label="Cost Atlas filters" activeCount={filterCount} onClear={clear}
         search={<SearchBox label="Search policies or regions" value={filters.search} onChange={q => updateQuery({ q }, true)} />}
@@ -53,28 +55,28 @@ export function CostAtlas() {
             options={regions} onChange={region => updateQuery({ region })} />
         </FilterFields>}
         actions={<>
-          {currencies.length > 1 && <select className={styles.currency} aria-label="Currency" value={filters.currency}
+          {currencies.length > 1 && <select className={styles.currency} aria-label={t('Currency')} value={filters.currency}
             onChange={event => updateQuery({ ...reset, currency: event.target.value })}>
             {currencies.map(code => <option key={code}>{code}</option>)}
           </select>}
-          <div className={styles.forecast}>Forecast
-            <div className={styles.period} role="group" aria-label="Forecast period">
-              <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>Monthly</button>
-              <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>Annual</button>
+          <div className={styles.forecast}>{t('Forecast')}
+            <div className={styles.period} role="group" aria-label={t('Forecast period')}>
+              <button type="button" aria-pressed={!annual} onClick={() => setAnnual(false)}>{t('Monthly')}</button>
+              <button type="button" aria-pressed={annual} onClick={() => setAnnual(true)}>{t('Annual')}</button>
             </div>
           </div>
         </>}>
         {predictions.error ? <Notice error>{predictions.error}</Notice> : live
           ? <CostPredictions estimates={live.data.estimates} filters={filters} annual={annual} clear={clear}
             selectRegion={region => updateQuery({ region: filters.regions.length === 1 && filters.regions[0] === region ? null : region })} />
-          : <DataLoading status="Calculating monthly costs for Azure policies…" />}
-        {saved?.warning && <Notice>{saved.warning}</Notice>}
+          : <DataLoading status={t('Loading estimates…')} />}
+        {saved?.warning && <Notice>{t(saved.warning)}</Notice>}
         {source && !mismatch && <ActualSpend source={source.id} revision={revision}/>}
         {live && <CostOptimization estimates={live.data.estimates} filters={filters}/>}
         {history.error ? <Notice error>{history.error}</Notice> : mismatch
-          ? <Notice>Azure connection changed. Refresh Cost Atlas to compare predictions.</Notice> : saved
+          ? <Notice>{t('Azure connection changed. Refresh Cost Atlas.')}</Notice> : saved
           ? <PredictionHistory data={saved} filters={filters} clear={clear} changeDays={n => updateQuery({ days: String(n) })} />
-          : <DataLoading status="Loading daily cost estimates…" />}
+          : <DataLoading status={t('Loading estimates…')} />}
       </FilterWorkspace>
     </section>
   </div>

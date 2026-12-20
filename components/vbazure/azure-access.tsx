@@ -2,6 +2,7 @@
 // Open Backup UI v1.6.0
 import { useCallback, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useI18n } from '@/components/providers/i18n-provider'
 import { ArrowLeft, CheckCircle2, Cloud, KeyRound, ShieldCheck, Wallet } from 'lucide-react'
 import { Notice, useEvidence } from '@/components/investigation/shared'
 import { DataLoading } from '@/components/ui/data-loading'
@@ -15,25 +16,72 @@ const endpoint='/api/vbazure/azure-access'
 type Check={removed?:boolean;vm:boolean;network:boolean;costs:number;hasRows:boolean}
 const parseGroups=(value:string)=>value.split(',').map(group=>group.trim()).filter(Boolean)
 
+function accessError(message:string,t:(key:string)=>string) {
+  switch (message) {
+    case 'Microsoft Entra rejected the application sign-in. Check its tenant, ID and secret.':
+    case 'Microsoft Entra did not return an access token.':
+      return t('Check the tenant ID, client ID and secret.')
+    case 'Check the application, secret and selected subscriptions. Enter unique resource group names.':
+      return t('Check the application, secret, subscriptions and duplicate group names.')
+    case 'Use HTTPS or localhost to submit the client secret.':
+      return t('Enter the secret over HTTPS or on localhost on the server.')
+    case 'Sign-in succeeded but VM access could not be verified. Check Reader permissions and the VM inventory.':
+      return t('Signed in. Check Reader access and the VM inventory.')
+    case 'Azure denied billing access. Check Cost Management Reader and billing visibility.':
+      return t('Check Cost Management Reader access and billing visibility.')
+    case 'Azure is limiting cost requests. Try again later.':
+    case 'Azure could not return the selected cost data.':
+      return t('Azure cost data is unavailable. Try again later.')
+    case 'Could not read the saved Azure connection. Check the server encryption key.':
+    case 'Set a private server encryption key before saving Azure access.':
+      return t('Check the server encryption key for Azure access.')
+    case 'Select an active subscription associated with this account.':
+    case 'Invalid appliance selection.':
+    case 'This Veeam application has changed. Reload Azure access.':
+    case 'Reload the selected appliance before making changes.':
+    case 'The Azure connection changed during the check.':
+    case 'The Azure appliance connection changed. Refresh this view.':
+      return t('Reload Azure access and select an active subscription.')
+    case 'Reconnect the Azure appliance in Data sources.':
+    case 'Connect a Veeam Backup for Microsoft Azure appliance in Data sources.':
+    case 'Reconnect the Azure appliance to renew its session.':
+      return t('Connect the Azure appliance in Data Sources.')
+    case 'Configure Azure access first.':
+    case 'Could not verify Azure access. Check permissions, subscription and network connectivity.':
+    case 'Open Settings on this server to manage Azure access.':
+    case 'Send a JSON request.':
+    case 'Unable to check Azure access.':
+      return t('Check Azure permissions, subscription and connectivity.')
+    default: return message
+  }
+}
+
 export function AzureAccess() {
+  const {t}=useI18n()
   const [revision,setRevision]=useState(0)
-  const [notice,setNotice]=useState('')
+  const [notice,setNotice]=useState<Check & {saved:boolean}>()
   const load=useCallback((signal:AbortSignal)=>applicationRequest<AccessInfo>(endpoint,{signal}),[])
   const {data,error,loading}=useEvidence(load,revision)
   return <main className={ops.console+' '+styles.page}>
     <header className={ops.header}>
-      <div><Link href="/settings/data-sources" className={styles.back}><ArrowLeft size={14}/>Data Sources</Link>
-        <h1>Azure access</h1><p>Connect Microsoft Azure to check VM power, IP addresses and month-to-date costs.</p>
+      <div><Link href="/settings/data-sources" className={styles.back}><ArrowLeft size={14}/>{t('Data Sources')}</Link>
+        <h1>{t('Azure access')}</h1><p>{t('Check VM power, IP addresses and spending this month.')}</p>
       </div>
-      <Button variant="outline" asChild><Link href="/vbazure/cost-atlas">Cost Atlas</Link></Button>
+      <Button variant="outline" asChild><Link href="/vbazure/cost-atlas">{t('Cost Atlas')}</Link></Button>
     </header>
-    {notice && <p role="status" className={styles.message}><CheckCircle2 size={17}/>{notice}</p>}
-    {error ? <Notice error>{error}</Notice> : loading || !data ? <DataLoading status="Reading Azure accounts…"/> :
+    {notice && <p role="status" className={styles.message}><CheckCircle2 size={17}/>{notice.removed ? t('Azure access removed. Veeam and forecast history are unchanged.') : [
+      notice.saved ? t('Saved') : t('Saved connection checked.'),
+      notice.vm ? t('VM power verified.') : t('VM power could not be verified.'),
+      notice.network ? t('Network access verified.') : t('Network access could not be verified.'),
+      notice.costs ? notice.hasRows ? t('Cost data available.') : t('Billing access verified. No charges reported yet.') : '',
+    ].filter(Boolean).join(' ')}</p>}
+    {error ? <Notice error>{accessError(error,t)}</Notice> : loading || !data ? <DataLoading status={t('Reading Azure accounts…')}/> :
       <AccessForm key={data.source.id+revision} info={data} completed={message=>{setNotice(message);setRevision(n=>n+1)}}/>}
   </main>
 }
 
-function AccessForm({info,completed}:{info:AccessInfo;completed:(message:string)=>void}) {
+function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check & {saved:boolean})=>void}) {
+  const {t,formatNumber}=useI18n()
   const {accounts,subscriptions,connection}=info
   const [account,setAccount]=useState(connection ? connection.accountId || '' : accounts[0]?.accountId || '')
   const app=accounts.find(a=>a.accountId===account)
@@ -59,12 +107,7 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:string)
         scopes,costs,confirmed:canCompare && confirmed}:undefined
       const result=await applicationRequest<Check>(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action,source:info.source.id,reader})})
-      if (result.removed) {completed('Saved Azure access removed. Your Veeam connection and forecast history are unchanged.');return}
-      const checks=[action==='save'?'Connection saved.':'Saved connection checked.',
-        result.vm ? 'VM power verified.' : 'VM power could not be verified.',
-        result.network ? 'Network access verified.' : 'Network access could not be verified.',
-        result.costs ? result.hasRows ? 'Cost data available.' : 'Cost access verified. No charges returned yet.' : '']
-      completed(checks.join(' '))
+      completed({...result,saved:action==='save'})
     } catch(e) {setError(e instanceof Error?e.message:'Unable to check Azure access.')}
     finally {setBusy('');if(secret.current)secret.current.value=''}
   }
@@ -72,32 +115,32 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:string)
     <form className={ops.panel} onSubmit={e=>{e.preventDefault();void submit('save')}} autoComplete="off">
       <fieldset disabled={!!busy}>
         <section>
-          <h2><KeyRound size={17}/>Application</h2>
-          <label>Microsoft Entra application
+          <h2><KeyRound size={17}/>{t('Application')}</h2>
+          <label>{t('Microsoft Entra application')}
             <select value={account} onChange={e=>{setAccount(e.target.value);setApplication('');resetScope()}}>
-              {accounts.map(a=><option key={a.accountId} value={a.accountId}>{a.name} · Veeam service account</option>)}
-              <option value="">Separate read-only application</option>
+              {accounts.map(a=><option key={a.accountId} value={a.accountId}>{a.name} · {t('Veeam service account')}</option>)}
+              <option value="">{t('Separate read-only application')}</option>
             </select>
           </label>
-          {app ? <dl><dt>Tenant ID</dt><dd>{tenantId}</dd><dt>Client ID</dt><dd>{clientId}</dd></dl> :
+          {app ? <dl><dt>{t('Tenant ID')}</dt><dd>{tenantId}</dd><dt>{t('Client ID')}</dt><dd>{clientId}</dd></dl> :
             <div className={styles.fields}>
-              <label>Tenant ID<select value={tenant} onChange={e=>{setTenant(e.target.value);resetScope()}}>
+              <label>{t('Tenant ID')}<select value={tenant} onChange={e=>{setTenant(e.target.value);resetScope()}}>
                 {[...new Set(subscriptions.map(s=>s.tenantId))].map(id=><option key={id}>{id}</option>)}
               </select></label>
-              <label>Application (client) ID<input required value={application} onChange={e=>setApplication(e.target.value)}/></label>
+              <label>{t('Client ID')}<input required value={application} onChange={e=>setApplication(e.target.value)}/></label>
             </div>}
-          <label>Client secret value
+          <label>{t('Client secret')}
             <input type="password" ref={secret} required autoComplete="new-password" disabled={!info.secure}
-              placeholder={connection?'Enter the secret again to save changes':'Enter a secret for this application'}/>
+              placeholder={connection?t('Re-enter the secret to save changes'):t('Enter the secret value')}/>
           </label>
-          <p>Veeam shares the application IDs only. A new secret for the same app inherits all its permissions. Choose a dedicated reader if the Veeam app has write access.</p>
-          {!info.secure && <Notice>Open this page over HTTPS or on localhost on the server to enter a secret.</Notice>}
+          <p>{t('Veeam shares IDs only. New secrets inherit all app permissions. Prefer a separate read-only app.')}</p>
+          {!info.secure && <Notice>{t('Enter the secret over HTTPS or on localhost on the server.')}</Notice>}
         </section>
         <section>
-          <h2><Wallet size={17}/>Subscriptions and spending</h2>
-          <label className={styles.tick}><input type="checkbox" checked={costs} onChange={e=>{setCosts(e.target.checked);setConfirmed(false)}}/>Read actual costs in Cost Atlas</label>
-          {costs && <p>Leave resource groups blank to show all charges in a subscription. To compare against backup forecasts, enter only dedicated backup resource groups.</p>}
-          {!eligible.length && <Notice>No active public Azure subscriptions were found for this application.</Notice>}
+          <h2><Wallet size={17}/>{t('Subscriptions and spending')}</h2>
+          <label className={styles.tick}><input type="checkbox" checked={costs} onChange={e=>{setCosts(e.target.checked);setConfirmed(false)}}/>{t('Show actual costs in Cost Atlas')}</label>
+          {costs && <p>{t('Leave blank for all charges. For comparisons, enter dedicated backup groups only.')}</p>}
+          {!eligible.length && <Notice>{t('No active public Azure subscriptions for this app.')}</Notice>}
           {eligible.map(s=><div key={s.id} className={styles.scope}>
             <label className={styles.tick}><input type="checkbox" checked={s.id in selected} onChange={e=>{
               const next={...selected}
@@ -105,37 +148,37 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:string)
               else delete next[s.id]
               setSelected(next);setConfirmed(false)
             }}/><span>{s.name}<small>{s.id}</small></span></label>
-            {costs && s.id in selected && <label>Backup resource groups (optional)
-              <input value={selected[s.id]} placeholder="Comma-separated names" onChange={e=>{
+            {costs && s.id in selected && <label>{t('Backup resource groups (optional)')}
+              <input value={selected[s.id]} placeholder={t('Comma-separated names')} onChange={e=>{
                 setSelected({...selected,[s.id]:e.target.value});setConfirmed(false)
               }}/></label>}
           </div>)}
           {canCompare && <label className={styles.tick}><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
-            These groups cover all and only the backup costs in this appliance’s forecast. Show variance.</label>}
+            {t('These groups match exactly the backup costs in this forecast. Show variance.')}</label>}
         </section>
-        {error && <Notice error>{error}</Notice>}
-        <footer><span>{scopes.length} selected</span>
-          <Button type="submit" disabled={!scopes.length || !info.secure || !clientId || (!!account && !app)}><ShieldCheck size={15}/>{busy==='save'?'Checking…':'Test and save'}</Button>
+        {error && <Notice error>{accessError(error,t)}</Notice>}
+        <footer><span>{t('{count} selected',{count:formatNumber(scopes.length)})}</span>
+          <Button type="submit" disabled={!scopes.length || !info.secure || !clientId || (!!account && !app)}><ShieldCheck size={15}/>{busy==='save'?t('Checking…'):t('Test and save')}</Button>
         </footer>
       </fieldset>
     </form>
     <aside className={ops.panel}>
       <section><h2><Cloud size={17}/>{info.source.name}</h2>
-        <strong>{connection?.environment?'VM access from server environment':connection?'Azure access configured':'Azure access optional'}</strong>
-        <p>{connection && !connection.environment ? 'Saved access applies to this appliance and account. Enter a secret only when changing settings.' :
-          'Forecasts, recovery history and readiness work with the appliance connection alone.'}</p>
+        <strong>{connection?.environment?t('Server-managed VM access'):connection?t('Azure access configured'):t('Azure access optional')}</strong>
+        <p>{connection && !connection.environment ? t('Access is saved for this appliance and account. Changes require the secret.') :
+          t('The appliance alone provides forecasts, recovery history and readiness.')}</p>
         {connection && !connection.environment && <>
-          <Button type="button" variant="outline" size="sm" disabled={!!busy} onClick={()=>void submit('check')}>{busy==='check'?'Checking…':'Test saved access'}</Button>
-          <details><summary>Disconnect Azure access</summary>
-            <p>This removes the saved credential from Open Backup UI. It leaves the Entra application and Veeam account intact.</p>
-            <Button type="button" variant="outline" size="sm" disabled={!!busy} onClick={()=>void submit('remove')}>Remove saved access</Button>
+          <Button type="button" variant="outline" size="sm" disabled={!!busy} onClick={()=>void submit('check')}>{busy==='check'?t('Checking…'):t('Test saved access')}</Button>
+          <details><summary>{t('Disconnect Azure access')}</summary>
+            <p>{t('Only the saved credential is removed. The Entra app and Veeam account remain.')}</p>
+            <Button type="button" variant="outline" size="sm" disabled={!!busy} onClick={()=>void submit('remove')}>{t('Remove saved access')}</Button>
           </details>
         </>}
       </section>
-      <section><h2>Azure permissions</h2>
-          <p><b>Reader</b> on the VMs, network interfaces and public IP resources to inspect. The check samples one VM.</p>
-        <p><b>Cost Management Reader</b> on each selected subscription for billing. Resource groups filter charges within those subscriptions.</p>
-        <p>Only sign-in and read operations are used. Open Backup UI encrypts the saved credential on this server.</p>
+      <section><h2>{t('Azure permissions')}</h2>
+        <p><b>Reader</b> · {t('VMs, network interfaces and public IPs. The check samples one VM.')}</p>
+        <p><b>Cost Management Reader</b> · {t('Required on each selected subscription for billing.')}</p>
+        <p>{t('Open Backup UI only reads data and encrypts the credential on this server.')}</p>
       </section>
     </aside>
   </div>

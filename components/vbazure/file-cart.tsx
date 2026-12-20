@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Download, File, Folder, Loader2, RotateCcw, ShoppingCart, X } from 'lucide-react'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
 import { isBelow, samePath } from '@/lib/restore-points/guest-workspace'
+import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
-import { bytes, number } from './presentation'
+import { useAzureFormats } from './presentation'
 import styles from './file-cart.module.css'
 
 export type FileItem = {path:string; name:string; type:'File'|'Folder'; size?:number; modified?:string; token?:string}
@@ -44,15 +45,15 @@ export function toggleItem(cart:CartItem[],item:FileItem) {
   return [...keep,{...item,token:item.token}]
 }
 
-export function cartSummary(items:CartItem[]) {
+function cartSummary(items:CartItem[], t:(key:string)=>string, {bytes,number}:Pick<ReturnType<typeof useAzureFormats>,'bytes'|'number'>) {
   const files=items.filter(item=>item.type==='File')
   const folders=items.length-files.length
   const sized=files.filter(item=>item.size!=null)
   const total=sized.reduce((sum,item)=>sum+(item.size ?? 0),0)
   const complete=sized.length===items.length
-  const summary=[files.length && number(files.length)+(files.length===1?' file':' files'),
-    folders && number(folders)+(folders===1?' folder':' folders'),
-    sized.length && (complete?'':'At least ')+bytes(total)].filter(Boolean).join(' · ')
+  const summary=[files.length && t('Files')+' '+number(files.length),
+    folders && t('Folders')+' '+number(folders),
+    sized.length && (complete?'':'≥ ')+bytes(total)].filter(Boolean).join(' · ')
   return {summary,folders,stream:!complete || total>32*1024*1024}
 }
 
@@ -92,6 +93,8 @@ async function downloadZip(payload:Selection,stream:boolean,frame:string,signal:
 }
 
 export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,downloadFrame,downloadOnly=true}:Props) {
+  const { bytes, number } = useAzureFormats()
+  const { t } = useI18n()
   const [mode,setMode]=useState<Mode>('Keep')
   const [showReview,setShowReview]=useState(false)
   const reviewing=showReview && !downloadOnly
@@ -105,7 +108,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
   const lock=useRef(false)
   const transfer=useRef<AbortController|undefined>(undefined)
   const title=useRef<HTMLHeadingElement>(null)
-  const {summary,folders,stream}=cartSummary(items)
+  const {summary,folders,stream}=cartSummary(items,t,{number,bytes})
   const selection=useMemo(()=>({source,session,items:items.map(({path,type,token})=>({path,type,token}))}),[source,session,items])
   const canSubmit=reviewing && !!review?.ticket && !!vm && review.vm===vm && !busy && !taskId && !uncertain
   const edit=!reviewing && !taskId && !uncertain
@@ -143,7 +146,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
         }
       } catch (err) {
         if (control.signal.aborted) return
-        setError((err as Error).message+' Checking task status again…')
+        setError((err as Error).message)
       }
       timer=setTimeout(poll,4000)
     }
@@ -183,57 +186,59 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
     }
   }
 
-  const heading=uncertain ? 'Restore status unconfirmed' : taskId ? progress?.finished ? progress.success ? 'Restore completed' : 'Review restore results'
-    : 'Restoring to '+vm : reviewing ? 'Review restore to '+vm : 'Recovery cart'
-  return <section className={styles.cart} aria-label="Recovery cart">
+  const heading=uncertain ? t('Recovery status unconfirmed')
+    : taskId ? progress?.finished ? progress.success ? t('Restore completed') : t('Review restore results')
+      : t('Restoring to {name}',{name:vm})
+    : reviewing ? t('Review restore to {name}',{name:vm}) : t('Recovery cart')
+  return <section className={styles.cart} aria-label={t('Recovery cart')}>
     <div className={styles.heading}>
       <div><h2 ref={title} tabIndex={-1}>{edit ? <ShoppingCart/> : progress?.success ? <Check/> : <RotateCcw/>}{heading}</h2>
-        <p aria-live="polite">{taskId ? 'Task · '+taskId : summary || 'Select files or folders to add them to the cart.'}</p></div>
-      {edit && items.length>0 && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{setItems([]);reset(false)}}>Clear cart</Button>}
+        <p aria-live="polite">{taskId ? t('File restore task')+' · '+taskId : summary || t('Select files or folders to add them to the cart.')}</p></div>
+      {edit && items.length>0 && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={()=>{setItems([]);reset(false)}}>{t('Remove all')}</Button>}
     </div>
     {!taskId && !!items.length && <>
       <ul className={styles.items}>
         {items.map(item=><li key={item.path}>
           {item.type==='Folder'?<Folder/>:<File/>}
           <bdi>{item.path}</bdi>
-          <small>{item.type==='Folder'?'Folder':bytes(item.size)}</small>
-          {edit && <Button variant="ghost" size="icon-sm" aria-label={'Remove '+item.path} disabled={busy}
+          <small>{item.type==='Folder'?t('Folder'):bytes(item.size)}</small>
+          {edit && <Button variant="ghost" size="icon-sm" aria-label={t('Remove {name}',{name:item.path})} disabled={busy}
             onClick={()=>{setItems(items.filter(entry=>entry.path!==item.path));reset(false)}}><X/></Button>}
         </li>)}
       </ul>
-      {!!folders && <p className={styles.note}>Selected folders include all their contents. The size shown covers individually selected files only.</p>}
+      {!!folders && <p className={styles.note}>{t('Selected folders include all their contents. The size shown covers individually selected files only.')}</p>}
     </>}
     {reviewing && !taskId && !uncertain && <div className={styles.review}>
       <fieldset className={styles.choices} disabled={busy}>
-        <legend>When a file exists at the original location</legend>
+        <legend>{t('When a file exists at the original location')}</legend>
         {(['Keep','Overwrite'] as const).map(policy=><label key={policy}>
           <input type="radio" name="file-conflict" checked={mode===policy} onChange={()=>reset(true,policy)}/>
-          <span><strong>{policy==='Keep'?'Keep both copies':'Overwrite existing files'}</strong>
-            <small>{policy==='Keep'?'Preserve existing files and recover separate copies.':'Replace matching files with their backed-up versions.'}</small></span>
+          <span><strong>{policy==='Keep'?t('Keep both copies'):t('Overwrite existing files')}</strong>
+            <small>{policy==='Keep'?t('Preserve existing files and recover separate copies.'):t('Replace matching files and folders with the versions from the backup.')}</small></span>
         </label>)}
       </fieldset>
-      {mode==='Overwrite' && <p className={styles.warning} role="alert"><AlertTriangle/>Changes since this backup may be permanently lost.</p>}
-      {!review && !error && <p role="status">Verifying the selected items…</p>}
-      {review && <p className={styles.note}>This review expires at {new Date(review.expiresAt).toISOString().slice(11,16)} UTC.</p>}
+      {mode==='Overwrite' && <p className={styles.warning} role="alert"><AlertTriangle/>{t('Changes since this backup may be permanently lost.')}</p>}
+      {!review && !error && <p role="status">{t('Verifying the selected items…')}</p>}
+      {review && <p className={styles.note}>{t('This review expires at {time} UTC.',{time:new Date(review.expiresAt).toISOString().slice(11,16)})}</p>}
     </div>}
     {progress && <ul className={styles.items}>{progress.results.map(result=><li key={result.path}>
-      <bdi>{result.path}</bdi><strong>{result.status}</strong>
+      <bdi>{result.path}</bdi><strong>{t(result.status)}</strong>
     </li>)}</ul>}
-    {error && <p className={styles.error} role="alert">{error}</p>}
-    {downloadName && <p className={styles.note} role="status">Download requested · {downloadName}. Wait for your browser to finish saving before closing the session.</p>}
+    {error && <p className={styles.error} role="alert">{t(error)}{taskId && !progress?.finished && ' '+t('Checking task status again…')}</p>}
+    {downloadName && <p className={styles.note} role="status">{t('Download requested')} · <bdi>{downloadName}</bdi>. {t('Wait for your browser to finish saving before closing the session.')}</p>}
     {!uncertain && <footer className={styles.footer}>
       {edit ? <>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onBrowse}><ArrowLeft/>Continue browsing</Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onBrowse}><ArrowLeft/>{t('Continue browsing')}</Button>
         {!!items.length && <div>
-          <Button variant={downloadOnly?'default':'outline'} size="sm" disabled={busy} onClick={save}>{busy?<Loader2 className="animate-spin"/>:<Download/>}{busy?'Preparing ZIP…':'Download ZIP'}</Button>
-          {!downloadOnly && <Button size="sm" disabled={busy || !vm} onClick={()=>reset(true)}>Restore to original location<ArrowRight/></Button>}
+          <Button variant={downloadOnly?'default':'outline'} size="sm" disabled={busy} onClick={save}>{busy?<Loader2 className="animate-spin"/>:<Download/>}{busy?t('Preparing ZIP…'):t('Save ZIP')}</Button>
+          {!downloadOnly && <Button size="sm" disabled={busy || !vm} onClick={()=>reset(true)}>{t('Restore to original location')}<ArrowRight/></Button>}
         </div>}
-      </> : taskId ? progress?.finished ? <Button size="sm" variant="outline" onClick={onBrowse}>Continue browsing</Button>
-        : <span role="status"><Loader2 className="animate-spin"/>Waiting for Veeam to complete the restore…</span>
+      </> : taskId ? progress?.finished ? <Button size="sm" variant="outline" onClick={onBrowse}>{t('Continue browsing')}</Button>
+        : <span role="status"><Loader2 className="animate-spin"/>{t('Waiting for Veeam to complete the restore…')}</span>
       : <>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={()=>reset(false)}><ArrowLeft/>Back to cart</Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={()=>reset(false)}><ArrowLeft/>{t('Back to cart')}</Button>
         <Button variant={mode==='Overwrite'?'destructive':'default'} size="sm" disabled={!canSubmit} onClick={submit}>
-          {busy?<Loader2 className="animate-spin"/>:<RotateCcw/>}{busy?'Submitting…':mode==='Keep'?'Start restore':'Restore and overwrite'}</Button>
+          {busy?<Loader2 className="animate-spin"/>:<RotateCcw/>}{busy?t('Submitting…'):mode==='Keep'?t('Start restore'):t('Restore and overwrite')}</Button>
       </>}
     </footer>}
   </section>

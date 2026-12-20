@@ -13,7 +13,7 @@ import { costChange, costMix, historyCsv, historySeries, type CostDay,
   type CostGroup, type ExplorerFilters, type HistorySeries } from '@/lib/vbazure/cost-explorer'
 import type { AzureCostHistory } from '@/lib/vbazure/cost-history'
 import { costCategories, costKeys } from '@/lib/vbazure/costs'
-import { hrefFor, number, stamp } from './presentation'
+import { hrefFor } from './presentation'
 import ops from '@/components/operations/operations.module.css'
 import ui from './azure.module.css'
 import styles from './cost-explorer.module.css'
@@ -37,25 +37,24 @@ function exportHistory(data: AzureCostHistory, days: CostDay[], filters: Explore
 }
 
 function Mix({ day, money }: { day: CostDay; money: Money }) {
+  const {t} = useI18n()
   const costs = costMix(day)
   const keys = costKeys.filter(key => costs[key] !== undefined)
   return <div className={styles.mix}>
-    <h2>Estimated monthly charges</h2>
+    <h2>{t('Monthly estimate')}</h2>
     {keys.length ? keys.map(key => <div key={key}>
-      <span>{costCategories[key]}</span>
+      <span>{t(costCategories[key])}</span>
       <div><i style={{ width: (day.total ? Math.min(100, 100 * (costs[key] ?? 0) / day.total) : 0) + '%',
         background: palette[costKeys.indexOf(key)] }} /></div>
       <strong>{money(costs[key])}</strong>
-    </div>) : <p>No category breakdown for this estimate.</p>}
-    <p><CalendarClock size={16} />{day.state === 'partial' ? 'The first complete estimate will set the baseline.'
-      : 'Baseline recorded. A second complete day will show how your estimate changed.'}</p>
+    </div>) : <p>{t('No data')}</p>}
   </div>
 }
 
 function Timeline({ series, day, money, select }: {
   series: HistorySeries; day: CostDay; money: Money; select: (date: string) => void
 }) {
-  const { formatDate, formatNumber } = useI18n()
+  const { t, formatDate, formatNumber } = useI18n()
   const [hover, setHover] = useState<number>()
   const { days, peak, values } = series
   const index = hover ?? days.indexOf(day)
@@ -64,15 +63,15 @@ function Timeline({ series, day, money, select }: {
   const ticks = Array.from(new Set(Array.from({ length: 5 }, (_, tick) => Math.round((days.length - 1) * tick / 4))))
   return <div className={styles.timeline}>
     <div className={styles.hoverLabel}>
-      <h2>Monthly estimate over time</h2>
+      <h2>{t('Monthly estimate over time')}</h2>
       <span>{formatDate(active.date, { dateStyle: 'medium', timeZone: 'UTC' })} · {active.total == null
-        ? states[active.state] : money(active.total) + (active.state === 'partial' ? ' · Partial' : '')}</span>
+        ? t(states[active.state]) : money(active.total) + (active.state === 'partial' ? ' · ' + t('Partial') : '')}</span>
     </div>
     <div className={styles.plot} onPointerLeave={() => setHover(undefined)}>
       {[0, .25, .5, .75, 1].map(frac => <div key={frac} className={styles.line} style={{ bottom: frac * 100 + '%' }}>
         <span>{formatNumber(frac * max, { notation: 'compact', maximumFractionDigits: 2 })}</span></div>)}
       {days.map((row, i) => <button key={row.date} className={styles.column} type="button" data-state={row.state}
-        aria-pressed={row === day} aria-label={row.date + ' · ' + states[row.state] + ' · ' + money(row.total)}
+        aria-pressed={row === day} aria-label={row.date + ' · ' + t(states[row.state]) + ' · ' + money(row.total)}
         aria-disabled={row.total === null} tabIndex={row === day ? 0 : -1}
         onPointerEnter={() => setHover(i)} onClick={() => row.total !== null && select(row.date)}
         onKeyDown={event => {
@@ -94,10 +93,9 @@ function Timeline({ series, day, money, select }: {
         {formatDate(days[i].date, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>)}
     </div>
     <div className={styles.key}>
-      {!!series.missing && <span><i data-state="missing" />No snapshot</span>}
-      {!!series.partial && <span><i data-state="partial" />Partial estimate</span>}
-      {days.some(row => row.state === 'unmatched') && <span><i data-state="unmatched" />No matching prices</span>}
-      <span>Select a bar to inspect a date.</span>
+      {!!series.missing && <span><i data-state="missing" />{t('No snapshot')}</span>}
+      {!!series.partial && <span><i data-state="partial" />{t('Partial estimate')}</span>}
+      {days.some(row => row.state === 'unmatched') && <span><i data-state="unmatched" />{t('No matching prices')}</span>}
     </div>
   </div>
 }
@@ -105,7 +103,7 @@ function Timeline({ series, day, money, select }: {
 function Distribution({ day, series, group, setGroup, money }: {
   day: CostDay; series: HistorySeries; group: CostGroup; setGroup: (value: CostGroup) => void; money: Money
 }) {
-  const { formatNumber } = useI18n()
+  const { t, formatNumber } = useI18n()
   const split = series.values[series.days.indexOf(day)]
   let cursor = 0
   const pieces = split.map((amount, index) => {
@@ -116,13 +114,13 @@ function Distribution({ day, series, group, setGroup, money }: {
   })
   const count = new Set(day.rows.map(row => group === 'region' ? row.region : row.policyId)).size
   return <div className={styles.distribution}>
-    <div className={styles.switch} role="group" aria-label="Group costs by">
-      <button aria-pressed={group === 'region'} type="button" onClick={() => setGroup('region')}>By region</button>
-      <button aria-pressed={group === 'policy'} type="button" onClick={() => setGroup('policy')}>By policy</button>
+    <div className={styles.switch} role="group" aria-label={t('Group by')}>
+      <button aria-pressed={group === 'region'} type="button" onClick={() => setGroup('region')}>{t('By region')}</button>
+      <button aria-pressed={group === 'policy'} type="button" onClick={() => setGroup('policy')}>{t('By policy')}</button>
     </div>
     <div className={styles.shares}>
       <div className={ui.ring} style={{ background: day.total ? 'conic-gradient(' + pieces.map(piece => piece.arc).join(',') + ')' : 'var(--border)' }}>
-        <div><strong>{number(count)}</strong>{group === 'region' ? (count === 1 ? 'region' : 'regions') : (count === 1 ? 'policy' : 'policies')}</div>
+        <div><strong>{formatNumber(count)}</strong>{t(group === 'region' ? 'Regions' : 'Policies')}</div>
       </div>
       <div className={styles.legend}>
         {pieces.map(piece => <div key={piece.color}>
@@ -137,6 +135,7 @@ function Distribution({ day, series, group, setGroup, money }: {
 }
 
 function Breakdown({ day, baseline, currency, money, days }: { day: CostDay; baseline?: CostDay; currency: string; money: Money; days: number }) {
+  const {t, formatDate,formatNumber} = useI18n()
   const [page, setPage] = useState(0)
   const sorted = [...day.rows].sort((a, b) => b.total - a.total)
   const size = 25
@@ -146,13 +145,13 @@ function Breakdown({ day, baseline, currency, money, days }: { day: CostDay; bas
   const categories = costKeys.filter(key => day.rows.some(row => row.costs[key] !== undefined))
   return <>
     <div className={styles.tableTitle}>
-      <h2>Policy and region breakdown</h2><span>Captured {stamp(day.capturedAt)} UTC</span>
+      <h2>{t('Policies and regions')}</h2><span>{day.capturedAt && formatDate(day.capturedAt,{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'})} UTC</span>
     </div>
     <div className={ops.tableScroll}>
       <table className={cn(ops.table, ui.grid, styles.table)}>
-        <thead><tr><th>Job or policy</th><th>Region</th><th>Objects</th>
-          {categories.map(key => <th key={key}>{costCategories[key]}</th>)}
-          <th>Monthly estimate</th>{changes && <th>Change since {baseline?.date}</th>}
+        <thead><tr><th>{t('Job or policy')}</th><th>{t('Region')}</th><th>{t('Objects')}</th>
+          {categories.map(key => <th key={key}>{t(costCategories[key])}</th>)}
+          <th>{t('Monthly estimate')}</th>{changes && baseline && <th>{t('Change since {date}',{date:formatDate(baseline.date,{dateStyle:'medium',timeZone:'UTC'})})}</th>}
         </tr></thead>
         <tbody>{sorted.slice(current * size, (current + 1) * size).map(row => {
           const key = JSON.stringify([row.policyId, row.region])
@@ -160,9 +159,9 @@ function Breakdown({ day, baseline, currency, money, days }: { day: CostDay; bas
           const difference = previous == null ? null : row.total - previous
           return <tr key={key}>
             <td><Link className={ui.titleLink} href={hrefFor('jobs', { policy: row.policyId })}>{row.policyName}</Link></td>
-            <td><Link className={ui.headerLink} href={costAtlasHref({ region: row.region, currency, days: String(days) })} title="View this region on the map">
+            <td><Link className={ui.headerLink} href={costAtlasHref({ region: row.region, currency, days: String(days) })} title={t('Show on map')}>
               {row.region} <ArrowUpRight size={12} /></Link></td>
-            <td>{number(row.objectCount)}</td>
+            <td>{formatNumber(row.objectCount)}</td>
             {categories.map(category => <td key={category}>{money(row.costs[category])}</td>)}
             <td><strong>{money(row.total)}</strong></td>
             {changes && <td>{difference != null && difference > 0 && '+'}{money(difference)}</td>}
@@ -177,7 +176,7 @@ function Breakdown({ day, baseline, currency, money, days }: { day: CostDay; bas
 function Results({ data, series, filters, group, setGroup, clear }: {
   data: AzureCostHistory; series: HistorySeries; filters: ExplorerFilters; group: CostGroup; setGroup: (group: CostGroup) => void; clear: () => void
 }) {
-  const { formatDate, formatNumber, locale } = useI18n()
+  const { t, formatDate, formatNumber, locale } = useI18n()
   const [selected, select] = useState('')
   const day = series.available.find(row => row.date === selected) ?? series.latest
   const { currency, policies, regions, search } = filters
@@ -187,42 +186,39 @@ function Results({ data, series, filters, group, setGroup, clear }: {
   if (!day) return <div className={ops.empty}>
     <ChartNoAxesCombined size={24} />
     {regions.length || policies.length || search ? <>
-      No monthly estimates match these filters.
-      <Button size="sm" variant="outline" onClick={clear}>Reset filters</Button>
+      {t('No matching prices')}
+      <Button size="sm" variant="outline" onClick={clear}>{t('Clear filters')}</Button>
     </> : data.snapshots.length
-      ? 'No priced objects in these snapshots. Check policy coverage in the map above.'
-      : 'Waiting for the first monthly estimate. History starts with the first UTC capture.'}
+      ? t('No priced objects.')
+      : t('Waiting for the first estimate.')}
   </div>
   const baseline = series.baseline
   const change = costChange(day, baseline)
   const isPartial = day.state === 'partial'
   return <div className={styles.content}>
     <div className={styles.metrics}>
-      <div><span>{isPartial ? 'Partial monthly estimate' : 'Monthly estimate'} · {currency}</span>
+      <div><span>{t(isPartial ? 'Partial estimate' : 'Monthly estimate')} · {currency}</span>
         <strong>{money(day.total)}</strong><small>{date(day.date)}</small></div>
-      <div><span>Change from baseline</span><strong>{change && change.delta > 0 && '+'}{money(change?.delta)}</strong>
+      <div><span>{t('Change from baseline')}</span><strong>{change && change.delta > 0 && '+'}{money(change?.delta)}</strong>
         <small>{change && baseline ? <>
           {change.ratio !== null && formatNumber(change.ratio, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 }) + ' · '}
-          Since {date(baseline.date)}</> : isPartial ? 'Partial day excluded' : 'First complete day'}</small></div>
-      <div><span>Matching policies</span><strong>{number(new Set(day.rows.map(row => row.policyId)).size)}</strong>
-        <small>Regions · {number(new Set(day.rows.map(row => row.region)).size)}</small></div>
-      <div><span>Days with estimates</span><strong>{number(series.available.length)} <em>/ {series.days.length}</em></strong>
-        <small>{number(series.missing)} missing · {number(series.partial)} partial</small></div>
+          {t('Since {date}',{date:date(baseline.date)})}</> : t(isPartial ? 'Partial' : 'Baseline')}</small></div>
+      <div><span>{t('Matching policies')}</span><strong>{formatNumber(new Set(day.rows.map(row => row.policyId)).size)}</strong>
+        <small>{t('Regions')} · {formatNumber(new Set(day.rows.map(row => row.region)).size)}</small></div>
+      <div><span>{t('Days with estimates')}</span><strong>{formatNumber(series.available.length)} <em>/ {formatNumber(series.days.length)}</em></strong>
+        <small>{t('Missing')} · {formatNumber(series.missing)} · {t('Partial')} · {formatNumber(series.partial)}</small></div>
     </div>
-    <div className={styles.context}>
-      <span>Each day shows the monthly estimate at capture time. Actual Azure charges may differ.</span>
-      {series.available.length > 1 && <label className={ui.selector}>Snapshot<select value={day.date} onChange={event => select(event.target.value)}>
-        {series.available.slice().reverse().map(row => <option key={row.date} value={row.date}>{date(row.date)}{row.state === 'partial' ? ' · Partial' : ''}</option>)}
-      </select></label>}
-    </div>
-    {isPartial && <div className={styles.issue}><TriangleAlert size={15} />
-      This snapshot has incomplete pricing. {day.unpricedPolicies ? number(day.unpricedPolicies) + ' policies have pricing gaps.' : ''} Changes require two complete dates.</div>}
+    {series.available.length > 1 && <div className={styles.context}>
+      <label className={ui.selector}>{t('Snapshot')}<select value={day.date} onChange={event => select(event.target.value)}>
+        {series.available.slice().reverse().map(row => <option key={row.date} value={row.date}>{date(row.date)}{row.state === 'partial' ? ' · ' + t('Partial') : ''}</option>)}
+      </select></label>
+    </div>}
+    {isPartial && <div className={styles.issue}><TriangleAlert size={15}/>{t('Pricing unavailable or incomplete')}</div>}
     <div className={styles.visuals}>
       {series.available.length < 2 ? <Mix day={day} money={money} /> : <Timeline series={series} day={day} money={money} select={select} />}
       <Distribution day={day} series={series} group={group} setGroup={setGroup} money={money} />
     </div>
     <Breakdown key={day.date} day={day} baseline={baseline} currency={currency} money={money} days={data.days} />
-    <p className={ops.panelFoot}>The chart starts at the first saved prediction in this window. Export includes the full window, with blank prices for missing dates.</p>
   </div>
 }
 
@@ -230,24 +226,23 @@ export function PredictionHistory({ data, filters, clear, changeDays }: {
   data: AzureCostHistory; filters: ExplorerFilters; clear: () => void; changeDays: (days: number) => void
 }) {
   const [group, setGroup] = useState<CostGroup>('region')
-  const { formatDate } = useI18n()
+  const { t, formatDate, formatNumber } = useI18n()
   const series = useMemo(() => historySeries(data, filters, group), [data, filters, group])
   const chart = useMemo(() => chartWindow(series), [series])
   const first = chart.days[0]?.date
-  return <section aria-label="Azure monthly estimate history">
+  return <section aria-label={t('Prediction history')}>
     <div className={styles.historyTitle}>
       <div>
-        <h2><CalendarClock size={17} />Prediction history</h2>
-        <p>{first && <>First capture in this window · {formatDate(first, { dateStyle: 'medium', timeZone: 'UTC' })}. </>}
-          Open Backup UI saves one estimate per UTC day. Veeam provides current predictions only.</p>
+        <h2><CalendarClock size={17} />{t('Prediction history')}</h2>
+        {first && <p>{t('Since {date}',{date:formatDate(first, {dateStyle:'medium',timeZone:'UTC'})})}</p>}
       </div>
       <div className={styles.historyActions}>
-        <label className={ui.selector}>History<select value={data.days} onChange={event => changeDays(Number(event.target.value))}>
-          {historyRanges.map(value => <option key={value} value={value}>{value} days</option>)}
+        <label className={ui.selector}>{t('History period')}<select value={data.days} onChange={event => changeDays(Number(event.target.value))}>
+          {historyRanges.map(value => <option key={value} value={value}>{formatNumber(value,{style:'unit',unit:'day',unitDisplay:'long'})}</option>)}
         </select></label>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!series.available.length}>
-            <Download size={15} />Export<ChevronDown size={14} /></Button></DropdownMenuTrigger>
+            <Download size={15} />{t('Export')}<ChevronDown size={14} /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {(['csv', 'json'] as const).map(format => <DropdownMenuItem key={format}
               onSelect={() => exportHistory(data, series.days, filters, format)}>{format.toUpperCase()}</DropdownMenuItem>)}

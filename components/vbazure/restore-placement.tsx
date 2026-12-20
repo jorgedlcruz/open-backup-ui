@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 import { useId, useMemo, useState } from 'react'
 import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -27,6 +28,7 @@ type PickerProps = {
 }
 
 function Picker({ label, choices, selected, source, loading, optional, onChange }: PickerProps) {
+  const { t, formatNumber } = useI18n()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -44,7 +46,7 @@ function Picker({ label, choices, selected, source, loading, optional, onChange 
     if (current && found.includes(current)) return [current, ...found.filter(item => item.id !== current.id)]
     return found
   }, [choices, current, open, query])
-  const placeholder = optional ? 'None' : choices?.length === 0 ? 'No choices available' : 'Select ' + label.toLowerCase()
+  const placeholder = optional ? t('None') : choices?.length === 0 ? t('No eligible options') : t('Select…')
   const choose = (key: string) => { setOpen(false); if (key!==value) onChange(key) }
   return <div className={builder.field}>
     <label htmlFor={id}>{label}</label>
@@ -52,31 +54,31 @@ function Picker({ label, choices, selected, source, loading, optional, onChange 
       <PopoverTrigger asChild>
         <button type="button" id={id} disabled={loading || !choices?.length} className={cn(builder.select, styles.picker)}
           title={current?.name} data-invalid={unavailable} aria-describedby={unavailable ? id + '-error' : undefined}>
-          <span>{current?.name ?? (loading ? 'Loading…' : placeholder)}</span>
-          {current && current.id === source?.id && <small>Source</small>}
+          <span>{current?.name ?? (loading ? t('Loading…') : placeholder)}</span>
+          {current && current.id === source?.id && <small>{t('Source')}</small>}
           <ChevronsUpDown size={14} aria-hidden />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className={styles.popover} aria-label={label}>
         <Command label={label} shouldFilter={false}>
-          <CommandInput aria-label={'Search ' + label.toLowerCase()} placeholder={'Search ' + (choices?.length || 0).toLocaleString() + ' options'}
+          <CommandInput aria-label={t('Search {title} options', {title:label})} placeholder={t('Search') + ' (' + formatNumber(choices?.length || 0) + ')'}
             value={query} onValueChange={text => { setQuery(text); setLimit(60) }} />
           <CommandList className={styles.list} onScroll={event => {
             const list = event.currentTarget
             if (list.scrollHeight - list.scrollTop - list.clientHeight < 48 && limit < candidates.length) setLimit(limit + 60)
           }}>
-            <CommandEmpty>No matches found.</CommandEmpty>
-            {optional && !query && <CommandItem value="__none" onSelect={() => choose('')}>None</CommandItem>}
+            <CommandEmpty>{t('No matches found')}</CommandEmpty>
+            {optional && !query && <CommandItem value="__none" onSelect={() => choose('')}>{t('None')}</CommandItem>}
             {candidates.slice(0, limit).map(row => <CommandItem className={styles.option} key={row.id} value={row.id} onSelect={() => choose(row.id)}>
               <span>{row.name}{row.resourceGroupName && <small>{row.resourceGroupName}</small>}
                 {!!row.addressSpaces?.length && <small>{row.addressSpaces.join(', ')}</small>}</span>
-              {row.id === current?.id && <Check size={15} aria-label="Selected" />}
+              {row.id === current?.id && <Check size={15} aria-label={t('Selected')} />}
             </CommandItem>)}
           </CommandList>
         </Command>
       </PopoverContent>
     </Popover>
-    {unavailable && <small role="alert" id={id + '-error'}>Select an available {label.toLowerCase()}.</small>}
+    {unavailable && <small role="alert" id={id + '-error'}>{t('Select a valid recovery option.')}</small>}
     {!loading && !!current?.addressSpaces?.length && <small>{current.addressSpaces.join(', ')}</small>}
   </div>
 }
@@ -99,15 +101,16 @@ export function validVmSubnet(draft:AzureRestoreDraft,options:AzureRestoreOption
 }
 
 function placementNote(operation:AzureRestoreDraft['operation'],hasNetwork:boolean,subnets?:RestoreChoice[]) {
-  if (operation==='vnet') return 'The suffix applies when a resource name is already in use.'
-  if (operation==='disks') return 'Managed disks use the prefix followed by -disk-1, -disk-2 and so on.'
+  if (operation==='vnet') return 'The suffix applies only to duplicate names.'
+  if (operation==='disks') return 'Disk names end in -disk-1, -disk-2, …'
   if (!hasNetwork) return 'Choose a virtual network to see its subnets.'
-  if (!subnets) return 'Enter the name of an existing subnet on the selected network.'
-  if (!subnets.length) return 'No eligible subnets on this virtual network. Choose another network.'
+  if (!subnets) return 'Enter an existing subnet.'
+  if (!subnets.length) return 'No eligible subnets. Choose another network.'
   return 'The restored VM uses managed disks.'
 }
 
 export function RestorePlacement({ draft, options, change, loading }: PlacementProps) {
+  const { t } = useI18n()
   const vm = options.snapshot
   const full = draft.operation === 'vm'
   const vnet = draft.operation === 'vnet'
@@ -121,38 +124,38 @@ export function RestorePlacement({ draft, options, change, loading }: PlacementP
   return <div className={styles.placement} aria-busy={loading}>
     <div className={cn(builder.fields, styles.fields)}>
       <label className={builder.field}>
-        <span>{full ? 'New VM name' : vnet ? 'Resource name suffix' : 'Disk name prefix'}</span>
+        <span>{full ? t('New VM name') : vnet ? t('Resource name suffix') : t('Disk name prefix')}</span>
         <input autoComplete="off" value={draft.name ?? ''} maxLength={full ? 64 : vnet ? 255 : 70}
           placeholder={vnet ? '-recovered' : (vm?.name || 'vm') + '-recovered'}
           onChange={event => change({ name: event.target.value })} />
       </label>
-      {full && <Picker label="VM size" choices={sizes} source={sourceSize} selected={draft.vmSizeName}
+      {full && <Picker label={t('VM size')} choices={sizes} source={sourceSize} selected={draft.vmSizeName}
         loading={loading} onChange={vmSizeName => change({ vmSizeName })} />}
-      <Picker label="Subscription" choices={options.subscriptions} selected={draft.subscriptionId} source={vm?.subscription}
+      <Picker label={t('Subscription')} choices={options.subscriptions} selected={draft.subscriptionId} source={vm?.subscription}
         loading={loading} onChange={subscriptionId => change({ ...resetRegion, subscriptionId, regionId: undefined, resourceGroupId: undefined })} />
-      <Picker label="Region" choices={options.regions} selected={draft.regionId} source={vm?.region}
+      <Picker label={t('Region')} choices={options.regions} selected={draft.regionId} source={vm?.region}
         loading={loading} onChange={regionId => change({ ...resetRegion, regionId })} />
-      {!vnet && <Picker label="Resource group" choices={options.resourceGroups} selected={draft.resourceGroupId}
+      {!vnet && <Picker label={t('Resource group')} choices={options.resourceGroups} selected={draft.resourceGroupId}
         source={sameSubscription ? vm?.resourceGroup : undefined} loading={loading} onChange={resourceGroupId => change({ resourceGroupId })} />}
       {full && <>
-        <Picker label="Virtual network" choices={options.networks} selected={draft.networkId}
+        <Picker label={t('Virtual network')} choices={options.networks} selected={draft.networkId}
           source={sameSite ? vm?.virtualNetwork : undefined} loading={loading}
           onChange={networkId => change({ ...resetNetwork, networkId })} />
         {hasNetwork && !loading && options.subnets===undefined ? <label className={builder.field}>
-          <span>Subnet name</span>
+          <span>{t('Subnet')}</span>
           <input autoComplete="off" value={draft.subnet ?? sourceSubnet ?? ''}
-            placeholder="Enter an existing subnet" maxLength={255} required
+            placeholder={t('Enter an existing subnet.')} maxLength={255} required
             onChange={event => change({ subnet: event.target.value })} />
-        </label> : <Picker label="Subnet" choices={hasNetwork && !loading ? options.subnets : []}
+        </label> : <Picker label={t('Subnet')} choices={hasNetwork && !loading ? options.subnets : []}
           source={sourceSubnet ? {id:sourceSubnet,name:sourceSubnet} : undefined}
           selected={draft.subnet} loading={loading} onChange={subnet=>change({subnet})}/>}
-        <Picker label="Network security group" choices={options.securityGroups} selected={draft.securityGroupId}
+        <Picker label={t('Network security group')} choices={options.securityGroups} selected={draft.securityGroupId}
           optional={!security} source={security} loading={loading} onChange={securityGroupId => change({ securityGroupId })} />
       </>}
     </div>
     <div className={styles.help} role="status">
-      {loading ? <><Loader2 className="animate-spin" size={14} />Reading available destinations…</> :
-        placementNote(draft.operation,hasNetwork,options.subnets)}
+      {loading ? <><Loader2 className="animate-spin" size={14} />{t('Loading…')}</> :
+        t(placementNote(draft.operation,hasNetwork,options.subnets))}
     </div>
   </div>
 }
