@@ -15,7 +15,7 @@ const {protectionColors,protectionTextColors,protectionStatusLabel}=require('../
 const labels=path=>breadcrumbsForPath(path).map(item=>item.label);
 const {sessionHomeFor,sessionHref}=require('../lib/navigation/recovery.ts');
 
-function sidebar(pathname, configuredPlatforms) {
+function sidebar(pathname, configuredPlatforms, defaultOpen=true) {
  const {createElement} = require('react');
  const {renderToStaticMarkup} = require('react-dom/server');
  const {PathnameContext} = require('next/dist/shared/lib/hooks-client-context.shared-runtime');
@@ -24,7 +24,7 @@ function sidebar(pathname, configuredPlatforms) {
  const {SidebarProvider} = require('../components/ui/sidebar');
  const {AppSidebar} = require('../components/app-sidebar');
  return parse(renderToStaticMarkup(createElement(PathnameContext.Provider, {value: pathname},
-  createElement(SectionNamesProvider, null, createElement(SidebarProvider, null,
+  createElement(SectionNamesProvider, null, createElement(SidebarProvider, {defaultOpen},
    createElement(AppSidebar, {configuredPlatforms}))))));
 }
 
@@ -45,16 +45,65 @@ test('Azure Lens groups six explicit views independently of the preferred landin
  assert.equal(vbr.querySelector('#sidebar-azure-lens'), null);
 });
 
-test('Azure operational pages remain direct links and select the right parent for details and restores', () => {
+test('Azure operational pages keep direct links with policy settings separate from Azure Lens', () => {
  const direct = ['/vbazure/jobs', '/vbazure/objects', '/vbazure/recovery-center', '/vbazure/sessions'];
- const details = {'/vbazure/jobs/id':direct[0], '/vbazure/objects/id':direct[1], '/vbazure/restore':direct[2]};
- for (const route of [...direct, ...Object.keys(details)]) {
+ const details = {'/vbazure/objects/id':direct[1], '/vbazure/restore':direct[2]};
+ for (const route of [...direct.slice(1), ...Object.keys(details)]) {
   const group = sidebar(route, ['vbazure']).querySelector('#sidebar-workspace-vbazure');
   assert.equal(group.querySelector('button[aria-controls="sidebar-azure-lens"]').getAttribute('aria-expanded'), 'false');
+  assert.equal(group.querySelector('button[aria-controls="sidebar-azure-jobs"]').getAttribute('aria-expanded'), 'false');
   assert.deepEqual(group.querySelectorAll('a').map(a => a.getAttribute('href')), ['/vbazure', ...direct]);
   const selected = group.querySelectorAll('a[data-active="true"]');
   assert.deepEqual(selected.map(a => a.getAttribute('href')), [details[route] || route]);
   assert.equal(selected[0].getAttribute('aria-current'), details[route] ? 'location' : 'page');
+ }
+});
+
+test('Jobs & Policies expands to the Azure policy list and both template collections, including deep links', () => {
+ const root = '/vbazure/jobs';
+ const children = [root, root+'/storage-profiles', root+'/slas', root+'/network'];
+ for (const [route, current, label] of [
+  [root, root, 'Jobs & Policies'],
+  [root+'/storage-profiles', children[1], 'Storage profiles'],
+  [root+'/slas', children[2], 'SLAs'],
+  [root+'/network', children[3], 'Virtual network'],
+  [root+'/create', root, 'New policy'],
+  [root+'/id', root, 'Job Investigation'],
+ ]) {
+  const menu = sidebar(route, ['vbazure','vbr']);
+  const group = menu.querySelector('#sidebar-workspace-vbazure');
+  assert.equal(group.querySelector('button[aria-controls="sidebar-azure-jobs"]').getAttribute('aria-expanded'),'true');
+  assert.deepEqual(group.querySelectorAll('#sidebar-azure-jobs a').map(a => a.getAttribute('href')),children);
+  assert.deepEqual(group.querySelectorAll('#sidebar-azure-jobs a').map(a => a.text),['All policies','Storage profiles','SLAs','Virtual network']);
+  assert.equal(group.querySelector('#sidebar-azure-lens'),null);
+  assert.equal(menu.querySelector('#sidebar-jobs-policies'),null);
+  const links = group.querySelectorAll('a[aria-current]');
+  assert.equal(links.length,1);
+  assert.equal(links[0].getAttribute('href'),current);
+  assert.equal(links[0].getAttribute('aria-current'),route===current?'page':'location');
+  const crumbs=breadcrumbsForPath(route);
+  assert.equal(crumbs.at(-1).label,label);
+  if(route!==root) assert.deepEqual(crumbs.at(-2),{href:root,label:'Jobs & Policies'});
+ }
+ const rail = sidebar(root+'/slas',['vbazure'],false).querySelector('#sidebar-workspace-vbazure');
+ assert.equal(rail.querySelector('#sidebar-azure-jobs'),null);
+ assert.equal(rail.querySelector('a[aria-current="location"]').getAttribute('href'),root);
+});
+
+test('Only Azure Lens headers offer the switcher and workspace headers retain their own actions', () => {
+ const {createElement} = require('react');
+ const {renderToStaticMarkup} = require('react-dom/server');
+ const {parse} = require('next/dist/compiled/node-html-parser');
+ const {AzureHeader} = require('../components/vbazure/azure-header.tsx');
+ const {azureLenses, azureWorkspaces, azureJobSections} = require('../lib/vbazure/navigation.ts');
+ for(const item of [...azureLenses,...azureWorkspaces,...azureJobSections.slice(1)]) {
+  const header = parse(renderToStaticMarkup(createElement(AzureHeader, {
+   view:item.id, refreshing:false, onRefresh:()=>{}, actions:createElement('button',null,'Action'),
+  })));
+  assert.equal(header.querySelector('h1').text,item.title);
+  const buttons=header.querySelectorAll('button');
+  assert.deepEqual(buttons.slice(-2).map(button=>button.text),['Refresh','Action']);
+  assert.equal(buttons.length,azureLenses.includes(item)?3:2,item.id);
  }
 });
 

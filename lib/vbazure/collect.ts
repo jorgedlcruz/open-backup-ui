@@ -123,14 +123,22 @@ async function sessionHistory(read: AzureRead, from: string, to: string, cached?
   return { items: windows.flatMap(page => page.items), complete: windows.every(page => page.complete) }
 }
 
+// V10 returns disabled schedules with default retention settings. Only a reported
+// flag overrides the policy summary, which may be all we have for a partial read.
+function slaSchedule(group: unknown, periods = ['daily', 'weekly', 'monthly']) {
+  const flags = periods.map(period => record(record(group)[period]).scheduleEnabled)
+    .filter(flag => typeof flag === 'boolean')
+  return flags.length ? flags.includes(true) : undefined
+}
+
 function policyKinds(data: Row, template: Row): AzureProtection[] {
   const kinds: AzureProtection[] = []
   const schedules = [data.dailySchedule, data.weeklySchedule, data.monthlySchedule, data.yearlySchedule].map(record)
   const executed = (value: unknown) => !['', 'NeverExecuted', 'Unknown'].includes(text(value))
-  if (schedules.some(s => s.snapshotSchedule) || template.snapshot || executed(data.snapshotStatus)) kinds.push('Snapshot')
-  if (data.isBackupConfigured || template.backup || data.targetRepositoryId || schedules.some(s => s.backupSchedule || s.targetRepositoryId)
-    || executed(data.backupStatus)) kinds.push('Backup')
-  if (data.isArchiveBackupConfigured || record(template.backup).archive || executed(data.archiveStatus)) kinds.push('Archive')
+  if (slaSchedule(template.snapshot) ?? (schedules.some(s => s.snapshotSchedule) || executed(data.snapshotStatus))) kinds.push('Snapshot')
+  if (slaSchedule(template.backup) ?? (data.isBackupConfigured || data.targetRepositoryId ||
+    schedules.some(s => s.backupSchedule || s.targetRepositoryId) || executed(data.backupStatus))) kinds.push('Backup')
+  if (slaSchedule(template.backup, ['archive']) ?? (data.isArchiveBackupConfigured || executed(data.archiveStatus))) kinds.push('Archive')
   if (data.continuousBackupType) kinds.push('Continuous')
   return kinds
 }

@@ -134,15 +134,36 @@ export function submitAzureFileRestore(client:AzureClient, session:string, itemP
   return recoveryPost(client,'/flr/'+session+'/restore',{itemPaths,restoreType})
 }
 
-async function recoveryPost(client:AzureClient, path:string, body?:Record<string,unknown>) {
+// Policy writes use fixed v10 resources, separate from the read/estimate transport.
+// A failed connection can still mean the appliance accepted a create. Never replay.
+export function submitAzureVmPolicy(client: AzureClient, kind: 'classic' | 'sla', body: Record<string,unknown>) {
+  const path = kind === 'sla' ? '/policy/slaBased/virtualMachines' : '/policies/virtualMachines'
+  return applianceWrite(client, path, 'POST', body)
+}
+
+export function submitAzureTemplate(client: AzureClient, kind: 'sla' | 'storage', body: Record<string,unknown>) {
+  const path = kind === 'sla' ? '/policyTemplates/slaTemplate' : '/policyTemplates/storageTemplate'
+  return applianceWrite(client, path, 'POST', body)
+}
+
+export function submitAzureVnetPolicy(client: AzureClient, body: Record<string,unknown>) {
+  return applianceWrite(client, '/policy/vnet', 'PUT', body)
+}
+
+function recoveryPost(client:AzureClient, path:string, body?:Record<string,unknown>) {
+  return applianceWrite(client, path, 'POST', body, 'The appliance connection changed. Reopen the recovery wizard.')
+}
+
+async function applianceWrite(client:AzureClient, path:string, method:'POST'|'PUT', body?:Record<string,unknown>,
+  changed = 'The Azure appliance connection changed. Refresh this view.') {
   const token = await tokenManager.getToken(client.id)
   const source = configStore.getById(client.id)
   if (!token || source?.platform !== 'vbazure' || source.protocol !== 'https' || sourceScope(source) !== client.scope) {
-    throw new AzureSourceError('The appliance connection changed. Reopen the recovery wizard.',409)
+    throw new AzureSourceError(changed,409)
   }
   const url = new URL('/api/v10' + path, vbrOrigin(source))
   return fetch(url, {
-    method:'POST', redirect:'error', cache:'no-store', signal:AbortSignal.timeout(90_000),
+    method, redirect:'error', cache:'no-store', signal:AbortSignal.timeout(90_000),
     headers:{Authorization:'Bearer '+token, Accept:'application/json', 'Content-Type':'application/json'},
     body:JSON.stringify(body),
   })

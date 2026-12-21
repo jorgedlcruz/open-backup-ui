@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
 import { ChevronRight, RotateCcw } from "lucide-react"
-import { azureLenses, azureWorkspaces } from "@/lib/vbazure/navigation"
+import { azureJobSections, azureLenses, azureWorkspaces } from "@/lib/vbazure/navigation"
 import { defaultSectionNames, useSectionNames } from "@/lib/context/section-names-context"
 import { useI18n } from "@/components/providers/i18n-provider"
 import { lenses } from "@/lib/lens/navigation"
@@ -285,34 +285,41 @@ function WorkspaceGroup({ section, label, children }: { section: Platform | "pul
   </SidebarGroup>
 }
 
-function LensMenu({ id, label, href, items, prefetch }: {
+function WorkspaceMenu({ id, label, href, items, icon: Icon, prefetch }: {
   id: string
   label: string
   href: string
+  icon: typeof Aperture
   items: readonly { id: string; title: string; href: string }[]
   prefetch?: false
 }) {
   const { t } = useI18n()
-  const pathname = usePathname()
-  const active = items.find(item => item.href === pathname)?.id
+  const { state, isMobile } = useSidebar()
+  const pathname = usePathname().replace(/\/$/, '')
+  // A section may include the parent collection. Keep detail routes in that
+  // collection unless a more specific child matches, such as SLAs.
+  const active = items.find(item => item.href === pathname) ??
+    items.find(item => item.href === href && pathname.startsWith(href + '/'))
   const [open, setOpen] = React.useState(!!active)
-  React.useEffect(() => { if (active) setOpen(true) }, [active])
+  React.useEffect(() => { if (active) setOpen(true) }, [active, pathname])
+  const expanded = open && (isMobile || state !== 'collapsed')
 
   return <SidebarMenuItem>
     <div className="relative flex items-center">
       <SidebarMenuButton asChild isActive={!!active || pathname === href} tooltip={label} className="pr-8 group-data-[collapsible=icon]:pr-2">
-        <Link href={href} prefetch={false}><Aperture className="h-4 w-4"/><span>{label}</span></Link>
+        <Link href={href} prefetch={false} aria-label={label} aria-current={active && !expanded ? (pathname===href?'page':'location') : undefined}
+          onClick={() => setOpen(true)}><Icon className="h-4 w-4"/><span>{label}</span></Link>
       </SidebarMenuButton>
       <button type="button" className="absolute right-1 rounded p-1 text-sidebar-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
         aria-label={t(open ? 'Collapse {section}' : 'Expand {section}', { section: label })}
-        aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+        aria-expanded={expanded} aria-controls={id} onClick={() => setOpen(value => !value)}>
         <ChevronDown className={`h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`}/>
       </button>
     </div>
-    {open && <SidebarMenuSub id={id}>
+    {expanded && <SidebarMenuSub id={id}>
       {items.map(item => <SidebarMenuSubItem key={item.id}>
-        <SidebarMenuSubButton asChild isActive={active === item.id}>
-          <Link href={item.href} prefetch={prefetch} aria-current={active === item.id ? 'page' : undefined}>{t(item.title)}</Link>
+        <SidebarMenuSubButton asChild isActive={active === item}>
+          <Link href={item.href} prefetch={prefetch} aria-current={active === item ? (pathname === item.href ? 'page' : 'location') : undefined}>{t(item.title)}</Link>
         </SidebarMenuSubButton>
       </SidebarMenuSubItem>)}
     </SidebarMenuSub>}
@@ -456,7 +463,7 @@ export function AppSidebar({
         {/* Veeam Backup & Replication Group */}
         {configuredPlatforms.includes("vbr") && <WorkspaceGroup section="vbr" label={sectionLabel('vbr')}>
           <SidebarMenu>
-            <LensMenu id="sidebar-protection-lens" label={t("Protection Lens")} href="/vbr/lens" items={lenses} />
+            <WorkspaceMenu id="sidebar-protection-lens" icon={Aperture} label={t("Protection Lens")} href="/vbr/lens" items={lenses} />
             {vbrItems.map((item) => {
               if (item.href === '/vbr/jobs') {
                 return <SidebarMenuItem key={item.title}>
@@ -590,8 +597,9 @@ export function AppSidebar({
 
         {configuredPlatforms.includes("vbazure") && <WorkspaceGroup section="vbazure" label={sectionLabel('vbazure')}>
           <SidebarMenu>
-            <LensMenu id="sidebar-azure-lens" label={t("Azure Lens")} href="/vbazure" items={azureLenses} prefetch={false} />
+            <WorkspaceMenu id="sidebar-azure-lens" icon={Aperture} label={t("Azure Lens")} href="/vbazure" items={azureLenses} prefetch={false} />
             {azureWorkspaces.map(({id, href, title, icon: Icon}) => {
+              if (id === 'jobs') return <WorkspaceMenu key={href} id="sidebar-azure-jobs" icon={Icon} label={t(title)} href={href} items={azureJobSections} prefetch={false} />
               const active = pathname === href || pathname.startsWith(href + '/') || (id === 'recovery' && pathname === '/vbazure/restore')
               return <SidebarMenuItem key={href}>
                 <SidebarMenuButton asChild isActive={active} tooltip={t(title)}>

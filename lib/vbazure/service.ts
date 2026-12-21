@@ -31,6 +31,14 @@ const slaReports = runtime.azureSlaReports ??= new Map<string, Pending<SlaReport
 const workerReports = runtime.azureWorkerReports ??= new Map<string, Pending<Snapshot<WorkerReport>>>()
 const completed = new Map<string, Pending<unknown>>()
 
+// A newly accepted policy changes the job inventory, SLA membership and forecast.
+// Older in-flight reports must not replace the next fresh read for this appliance.
+export function invalidateAzurePolicies(scope: string) {
+  for (const store of [inventories, estimates, slaReports]) {
+    for (const key of store.keys()) if (key.startsWith(scope + '/')) store.delete(key)
+  }
+}
+
 // Join identical reads across views. A changed endpoint or credential gets a new scope.
 export function cached<T>(store: Map<string, Pending<T>>, key: string, load: () => Promise<T>,
   refresh = false, ttl = cacheRefreshMs(), limit = 24): Promise<T> {

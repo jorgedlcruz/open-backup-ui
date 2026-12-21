@@ -31,4 +31,12 @@ export const azureWorkspaces = [
 ] as const
 
 export const azureViews = [...azureLenses, ...azureWorkspaces] as const
-export type AzureView = typeof azureViews[number]['id']
+
+export const azureJobSections = [
+  {id:'jobs', href:'/vbazure/jobs', title:'All policies'},
+  {id:'storage-profiles', href:'/vbazure/jobs/storage-profiles', title:'Storage profiles'},
+  {id:'slas', href:'/vbazure/jobs/slas', title:'SLAs'},
+  {id:'network', href:'/vbazure/jobs/network', title:'Virtual network'},
+] as const
+
+export type AzureView = typeof azureViews[number]['id'] | typeof azureJobSections[number]['id']

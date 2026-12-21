@@ -100,6 +100,33 @@ test('Azure inventory joins classic and SLA coverage by resource ID and preserve
   assert.ok(calls.some(c => c.endpoint === '/protectedItem/virtualMachines' && c.query.Offset === 1))
 })
 
+test('SLA protection uses enabled schedules and falls back to policy evidence when flags are absent', async () => {
+  const on = { scheduleEnabled: true }
+  const off = { scheduleEnabled: false, storeFor: 12 }
+  async function coverage(slaConfiguration, policy = {}) {
+    const { read } = appliance({
+      '/policy/slaBased/virtualMachines': [{ ...sla, ...policy }],
+      '/policyTemplates/slaTemplate': [{ id: 'plan', slaConfiguration }],
+    })
+    const { policies } = await collectAzureInventory(read)
+    return policies.find(row => row.id === sla.id).protection
+  }
+  assert.deepEqual(await coverage({
+    snapshot: { daily: on, weekly: off, monthly: off },
+    backup: { daily: on, weekly: off, monthly: off, archive: off },
+  }, { archiveStatus: 'NeverExecuted' }), ['Snapshot', 'Backup'])
+  assert.deepEqual(await coverage({
+    snapshot: { daily: off, weekly: off, monthly: off },
+    backup: { daily: off, weekly: on, archive: on },
+  }, { snapshotStatus: 'Success' }), ['Backup', 'Archive'])
+  assert.deepEqual(await coverage({
+    snapshot: { monthly: on }, backup: { daily: off, archive: off },
+  }, { backupStatus: 'Success', archiveStatus: 'Success' }), ['Snapshot'])
+  assert.deepEqual(await coverage(undefined), ['Backup'])
+  assert.deepEqual(await coverage({ backup: { daily: {}, archive: {} } },
+    { snapshotStatus: 'Success', archiveStatus: 'Success' }), ['Snapshot', 'Backup', 'Archive'])
+})
+
 test('Azure restore points use each resource family’s identifier and never infer object success from a policy or a corrupt point', async () => {
   const extra = {
     '/protectedItem/sql': [{ id: 'db', name: 'DB' }],

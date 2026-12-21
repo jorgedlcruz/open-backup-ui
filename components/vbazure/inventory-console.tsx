@@ -4,7 +4,8 @@ import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import Link from 'next/link'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { redirect, useSearchParams } from 'next/navigation'
-import { Activity, CircleCheck, CircleX, Clock, DatabaseBackup, History, Timer, TriangleAlert } from 'lucide-react'
+import { Activity, CalendarClock, ChevronDown, CircleCheck, CircleX, Clock, DatabaseBackup, History, Plus, ShieldCheck, Timer, TriangleAlert } from 'lucide-react'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { Objects } from './object-inventory'
 import { Notice } from '@/components/investigation/shared'
@@ -24,6 +25,32 @@ const statusLabel = (value:string) => labels[value as AzureStatus] ?? value
 const openRecord = (name:string, href:string) =>
   <Link className={styles.titleLink} href={href} prefetch={false}>{name}</Link>
 
+function CreatePolicy() {
+  const { t } = useI18n()
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button size="sm"><Plus/>{t('Create new')}<ChevronDown/></Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-24px)]">
+      <DropdownMenuLabel className="text-muted-foreground">{t('Azure VMs')}</DropdownMenuLabel>
+      <DropdownMenuItem asChild>
+        <Link href="/vbazure/jobs/create?kind=classic" className="py-2.5">
+          <CalendarClock className="text-primary"/>
+          <span><strong>{t('Classic policy')}</strong>
+            <span className={styles.secondary}>{t('Set a schedule and retention.')}</span></span>
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <Link href="/vbazure/jobs/create?kind=sla" className="py-2.5">
+          <ShieldCheck className="text-primary"/>
+          <span><strong>{t('SLA-based policy')}</strong>
+            <span className={styles.secondary}>{t('Use an SLA and a storage profile.')}</span></span>
+        </Link>
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+}
+
 function Jobs({data}:{data:AzureInventory}) {
   const { number, stamp } = useAzureFormats()
   const { t } = useI18n()
@@ -37,7 +64,7 @@ function Jobs({data}:{data:AzureInventory}) {
       <Metric title={t('Enabled')} icon={CircleCheck} value={policies.filter(p=>p.enabled).length} note={t('Jobs & policies')+' · '+number(policies.length)} href="/vbazure/jobs?state=Enabled"/>
       <Metric title={t('Needs attention')} icon={TriangleAlert} value={attention} tone={attention?'warning':'success'} note={t('Latest run warned or failed')} href="/vbazure/jobs?status=warning&status=failed"/>
     </div>
-    <InventoryTable name="jobs" title={t('Job & policy inventory')} rows={policies}
+    <InventoryTable name="jobs" title={t('Job & policy inventory')} rows={policies} actions={<CreatePolicy/>}
       placeholder={t('Search jobs, SLA templates or descriptions')}
       search={row=>[row.name, row.id, row.templateName ?? '', row.description ?? '', row.type, t(row.type)]}
       fields={[

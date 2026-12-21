@@ -9,7 +9,7 @@ import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { applicationRequest } from '@/lib/api/application-request'
-import { azureLenses, azureWorkspaces, type AzureLens, type AzureView } from '@/lib/vbazure/navigation'
+import { azureLenses, azureWorkspaces, type AzureLens } from '@/lib/vbazure/navigation'
 import type { AzureLensPreviews, AzureLensSamples } from '@/lib/vbazure/lens-previews'
 import paths from '@/components/one-alarms/world-paths.json'
 import styles from '@/components/lens/lens-switcher.module.css'
@@ -121,19 +121,18 @@ function Miniature({id, data}:{id:AzureLens; data:AzureLensPreviews}) {
 const load = (signal:AbortSignal) => applicationRequest<{data:AzureLensPreviews}>('/api/vbazure?view=previews',{signal})
 
 function Gallery({view,close,focusLink}:{
-  view:AzureView; close:()=>void; focusLink:RefObject<HTMLAnchorElement|null>
+  view:AzureLens; close:()=>void; focusLink:RefObject<HTMLAnchorElement|null>
 }) {
   const {t,formatDate}=useI18n()
   const preference=useAzureLensPreference()
   const {data:response,loading}=useEvidence(load,0)
   const data=response?.data ?? {}
-  const activeLens=azureLenses.find(lens=>lens.id===view)
   const context={
     overview:t('7 days'), atlas:t('Retained points by day · 7 days, UTC'),
     sla:t(data.sla?.days===30?'30 days':'7 days'), readiness:t('24 hours'),
     costs:t('Monthly estimate'), workers:t('Last 24 hours'),
   }
-  function destination(id:AzureView, href:string) {
+  function destination(id:AzureLens, href:string) {
     if (id===view) return window.location.pathname+window.location.search
     return id==='sla' && data.sla?.days===30 ? href+'?days=30' : href
   }
@@ -151,7 +150,7 @@ function Gallery({view,close,focusLink}:{
         const isDefault=preference?.defaultView===id
         return <article key={id} data-lens={id} className={styles.card+' '+ui.card+(selected?' '+styles.selected:'')}>
           <Link href={destination(id,href)} prefetch={false}
-            ref={id===(activeLens?.id ?? 'overview')?focusLink:undefined} onClick={close}
+            ref={selected?focusLink:undefined} onClick={close}
             className={styles.open} aria-current={selected?'page':undefined}>
             <div className={styles.titleRow}>
               <span className={styles.icon}><Icon size={17}/></span>
@@ -183,22 +182,22 @@ function Gallery({view,close,focusLink}:{
       })}
     </nav>
     <div className={ui.links}>{azureWorkspaces.map(({id,title,href,icon:Icon})=>
-      <Link key={id} href={destination(id,href)}
-        prefetch={false} aria-current={id===view?'page':undefined} onClick={close}><Icon size={14}/>{t(title)}</Link>
+      <Link key={id} href={href} prefetch={false} onClick={close}><Icon size={14}/>{t(title)}</Link>
     )}</div>
   </>
 }
 
-export function AzureLensSwitcher({view,sourceName}:{view:AzureView;sourceName?:string}) {
+export function AzureLensSwitcher({view,sourceName}:{view:AzureLens;sourceName?:string}) {
   const {t}=useI18n()
   const [open,setOpen]=useState(false)
   const focusLink=useRef<HTMLAnchorElement>(null)
   const current=azureLenses.find(lens=>lens.id===view)
+  if (!current) return null
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <Button size="sm" variant="outline" className={styles.trigger}
-        aria-label={current?t('Choose your Lens. Current view: {view}',{view:t(current.title)}):t('Azure Lens')}>
-        <Aperture size={15}/>{current?<><span className={styles.triggerLabel}>{t('Azure Lens')}</span>{t(current.title)}</>:t('Azure Lens')}
+        aria-label={t('Choose your Lens. Current view: {view}',{view:t(current.title)})}>
+        <Aperture size={15}/><span className={styles.triggerLabel}>{t('Azure Lens')}</span>{t(current.title)}
         <ChevronDown size={14} className={styles.chevron}/>
       </Button>
     </PopoverTrigger>

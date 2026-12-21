@@ -27,7 +27,7 @@ type PickerProps = {
   onChange: (id: string) => void
 }
 
-function Picker({ label, choices, selected, source, loading, optional, onChange }: PickerProps) {
+export function Picker({ label, choices, selected, source, loading, optional, onChange }: PickerProps) {
   const { t, formatNumber } = useI18n()
   const id = useId()
   const [open, setOpen] = useState(false)

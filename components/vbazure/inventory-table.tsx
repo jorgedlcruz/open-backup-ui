@@ -64,7 +64,7 @@ export function InventoryTable<T extends {id:string}>({title, name, rows, fields
   return <Panel title={title} subtitle={subtitle} action={<span className={ops.smallTag}>{t('{count} matching', { count: formatNumber(matched.length) })}</span>}>
     <FilterWorkspace label={t('Grid filters')} activeCount={active} onClear={clear}
       search={<SearchBox label={placeholder} value={query} onChange={value=>update('q',value)} />}
-      actions={<>{actions}<Export name={'azure-' + name} rows={records}/></>}
+      actions={<>{name!=='jobs' && actions}<Export name={'azure-' + name} rows={records}/>{name==='jobs' && actions}</>}
       filters={<FilterFields>{facets.map((field,i)=><FilterFacet key={field.key} title={field.label}
         options={field.options} selected={field.selected} defaultOpen={i < 2}
         singleLine={field.key === 'policy'} onChange={values=>update(field.key,values)}/>)}</FilterFields>}>
