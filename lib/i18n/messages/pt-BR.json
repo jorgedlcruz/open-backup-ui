@@ -7105,5 +7105,21 @@
   "Open on localhost": "Abrir em localhost",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Já criou o aplicativo? Use os valores de appId e password do aplicativo e selecione as mesmas assinaturas. Não execute o script novamente.",
   "Azure is limiting billing requests. Retrying at {time}.": "O Azure está limitando as consultas de cobrança. Nova tentativa às {time}.",
-  "Showing costs from {time}.": "Exibindo os custos registrados em {time}."
+  "Showing costs from {time}.": "Exibindo os custos registrados em {time}.",
+  "Backup resources": "Recursos de backup",
+  "Backup appliance VM": "VM do appliance de backup",
+  "Include name matches": "Incluir correspondências por nome",
+  "Matched by name only": "Correspondência apenas por nome",
+  "Discovered resource groups": "Grupos de recursos detectados",
+  "All policies and regions": "Todas as políticas e regiões",
+  "Azure did not return resource-level charges.": "O Azure não retornou cobranças por recurso.",
+  "No backup resources found in this billing scope.": "Nenhum recurso de backup encontrado neste escopo de cobrança.",
+  "Some backup resources could not be checked.": "Não foi possível verificar alguns recursos de backup.",
+  "Repository costs include the entire storage account.": "Os custos do repositório incluem toda a conta de armazenamento.",
+  "No matching charges yet.": "Ainda não há cobranças correspondentes.",
+  "Azure did not return costs in the forecast currency.": "O Azure não retornou os custos na moeda da previsão.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "O Cost Atlas detecta automaticamente os recursos de backup. Informe grupos apenas para restringir o escopo de cobrança.",
+  "The appliance VM is excluded from the backup totals.": "A VM do appliance fica de fora dos custos totais de backup.",
+  "Some resources may have been removed. Matches by name are approximate.": "Alguns recursos podem ter sido removidos. As correspondências por nome são aproximadas.",
+  "Matched charges": "Cobranças correspondentes"
 }

@@ -21,7 +21,7 @@ export type AzureClient = {
 const estimates = /^\/(?:policies\/(?:virtualMachines|sql|fileShares|cosmosDb|postgresFlexible)|policy\/slaBased\/virtualMachines)\/estimateCost(?:\/export)?$/
 const reads = [
   /^\/accounts\/(?:azure\/service|standard\/names)$/,
-  /^\/cloudInfrastructure\/(?:virtualMachineSizes|virtualNetworks|networkSecurityGroups|sqlServers)$/,
+  /^\/cloudInfrastructure\/(?:virtualMachineSizes|virtualNetworks|networkSecurityGroups|sqlServers|storageAccounts)$/,
   /^\/cloudInfrastructure\/virtualNetworks\/(?:[a-zA-Z0-9]|%2[BbFf]|%3[Dd])+$/,
   /^\/(?:system\/(?:about|serverInfo|status|time)|license(?:\/resources)?|overview\/[a-zA-Z]+|operations\/[\w-]+)$/,
   /^\/(?:cloudInfrastructure\/(?:regions|subscriptions|resourceGroups|tenants)|repositories|virtualMachines|databases|fileShares|cosmosDb|postgresFlexibleServers|workers)(?:\/[\w-]+)?$/,

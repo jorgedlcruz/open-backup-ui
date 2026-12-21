@@ -7105,5 +7105,21 @@
   "Open on localhost": "Apri su localhost",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Hai già creato l’app? Usa i suoi valori di appId e password e seleziona le stesse sottoscrizioni. Non eseguire di nuovo lo script.",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure sta limitando le richieste di fatturazione. Nuovo tentativo alle {time}.",
-  "Showing costs from {time}.": "Sono visualizzati i costi aggiornati al {time}."
+  "Showing costs from {time}.": "Sono visualizzati i costi aggiornati al {time}.",
+  "Backup resources": "Risorse di backup",
+  "Backup appliance VM": "VM dell’appliance di backup",
+  "Include name matches": "Includi corrispondenze per nome",
+  "Matched by name only": "Corrispondenza solo per nome",
+  "Discovered resource groups": "Gruppi di risorse rilevati",
+  "All policies and regions": "Tutti i criteri e tutte le aree geografiche",
+  "Azure did not return resource-level charges.": "Azure non ha restituito gli addebiti per singola risorsa.",
+  "No backup resources found in this billing scope.": "Nessuna risorsa di backup trovata in questo ambito di fatturazione.",
+  "Some backup resources could not be checked.": "Non è stato possibile verificare alcune risorse di backup.",
+  "Repository costs include the entire storage account.": "I costi del repository includono l’intero account di archiviazione.",
+  "No matching charges yet.": "Ancora nessun addebito corrispondente.",
+  "Azure did not return costs in the forecast currency.": "Azure non ha restituito i costi nella valuta della previsione.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas rileva automaticamente le risorse di backup. Inserisci i gruppi solo per restringere l’ambito di fatturazione.",
+  "The appliance VM is excluded from the backup totals.": "La VM dell’appliance è esclusa dai costi totali di backup.",
+  "Some resources may have been removed. Matches by name are approximate.": "Alcune risorse potrebbero essere state rimosse. Le corrispondenze per nome sono approssimative.",
+  "Matched charges": "Addebiti corrispondenti"
 }

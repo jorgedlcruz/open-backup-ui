@@ -7105,5 +7105,21 @@
   "Open on localhost": "localhost पर खोलें",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "क्या आपने ऐप पहले ही बना लिया है? उसके appId और password के मान इस्तेमाल करें और वही सदस्यताएँ चुनें। स्क्रिप्ट दोबारा न चलाएँ।",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure बिलिंग अनुरोधों की संख्या सीमित कर रहा है। {time} पर फिर से कोशिश की जाएगी।",
-  "Showing costs from {time}.": "{time} के लागत डेटा को दिखाया जा रहा है।"
+  "Showing costs from {time}.": "{time} के लागत डेटा को दिखाया जा रहा है।",
+  "Backup resources": "बैकअप संसाधन",
+  "Backup appliance VM": "बैकअप उपकरण की VM",
+  "Include name matches": "नाम से मेल खाने वाले संसाधन शामिल करें",
+  "Matched by name only": "केवल नाम के आधार पर मिलान",
+  "Discovered resource groups": "पता लगाए गए संसाधन समूह",
+  "All policies and regions": "सभी नीतियाँ और क्षेत्र",
+  "Azure did not return resource-level charges.": "Azure ने अलग-अलग संसाधनों के शुल्क का विवरण नहीं दिया।",
+  "No backup resources found in this billing scope.": "बिलिंग के इस दायरे में कोई बैकअप संसाधन नहीं मिला।",
+  "Some backup resources could not be checked.": "कुछ बैकअप संसाधनों की जाँच नहीं हो सकी।",
+  "Repository costs include the entire storage account.": "रिपॉज़िटरी की लागत में पूरे स्टोरेज खाते की लागत शामिल है।",
+  "No matching charges yet.": "अभी तक कोई मेल खाता शुल्क नहीं मिला।",
+  "Azure did not return costs in the forecast currency.": "Azure ने पूर्वानुमान में इस्तेमाल की गई मुद्रा में लागत की जानकारी नहीं दी।",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas अपने आप बैकअप संसाधन खोजता है। बिलिंग का दायरा सीमित करने के लिए ही समूह दर्ज करें।",
+  "The appliance VM is excluded from the backup totals.": "उपकरण की VM को बैकअप की कुल लागत में शामिल नहीं किया गया है।",
+  "Some resources may have been removed. Matches by name are approximate.": "हो सकता है कि कुछ संसाधन हटा दिए गए हों। नाम के आधार पर किया गया मिलान अनुमानित है।",
+  "Matched charges": "मेल खाने वाले शुल्क"
 }

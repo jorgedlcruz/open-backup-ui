@@ -7105,5 +7105,21 @@
   "Open on localhost": "Открыть на localhost",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Уже создали приложение? Используйте его значения appId и password и выберите те же подписки. Не запускайте скрипт повторно.",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure ограничивает число запросов к данным о расходах. Повторная попытка в {time}.",
-  "Showing costs from {time}.": "Показаны расходы по состоянию на {time}."
+  "Showing costs from {time}.": "Показаны расходы по состоянию на {time}.",
+  "Backup resources": "Ресурсы резервного копирования",
+  "Backup appliance VM": "ВМ устройства резервного копирования",
+  "Include name matches": "Включить совпадения по имени",
+  "Matched by name only": "Совпадение только по имени",
+  "Discovered resource groups": "Обнаруженные группы ресурсов",
+  "All policies and regions": "Все политики и регионы",
+  "Azure did not return resource-level charges.": "Azure не вернул начисления по отдельным ресурсам.",
+  "No backup resources found in this billing scope.": "В этой области выставления счетов нет ресурсов резервного копирования.",
+  "Some backup resources could not be checked.": "Не удалось проверить некоторые ресурсы резервного копирования.",
+  "Repository costs include the entire storage account.": "Расходы на репозиторий включают расходы по всей учётной записи хранения.",
+  "No matching charges yet.": "Подходящих начислений пока нет.",
+  "Azure did not return costs in the forecast currency.": "Azure не вернул данные о расходах в валюте прогноза.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas автоматически находит ресурсы резервного копирования. Укажите группы, только если нужно сузить область выставления счетов.",
+  "The appliance VM is excluded from the backup totals.": "ВМ устройства не учитывается в общих расходах на резервное копирование.",
+  "Some resources may have been removed. Matches by name are approximate.": "Некоторые ресурсы могли быть удалены. Совпадения по имени приблизительны.",
+  "Matched charges": "Сопоставленные начисления"
 }

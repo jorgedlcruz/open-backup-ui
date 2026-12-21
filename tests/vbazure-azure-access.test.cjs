@@ -77,6 +77,8 @@ function fixture(t) {
     if (url.pathname === '/api/v10/accounts/azure/service') return page(site.accounts)
     if (url.pathname === '/api/v10/cloudInfrastructure/subscriptions') return page(site.subscriptions)
     if (url.pathname === '/api/v10/virtualMachines') return page(site.inventory || [site.vm])
+    const discovered = site.discovery?.[url.pathname]
+    if (discovered) return Array.isArray(discovered) ? page(discovered) : Response.json(discovered)
     throw Error('Unexpected appliance call')
   })
   t.mock.method(https, 'request', (options, cb) => {
@@ -100,6 +102,7 @@ function fixture(t) {
       if (options.path.includes('/Microsoft.CostManagement/query?')) {
         site.beforeBill?.()
         if (site.billingStatus !== 200) return respond(site.billingStatus, undefined, site.billingHeaders)
+        if (site.report) return respond(200, { properties:site.report })
         return respond(200, { properties: { columns: ['PreTaxCost', 'Currency', 'UsageDate'].map(name => ({ name })),
           nextLink: site.more, rows: [[4.5, 'USD', Number(new Date().toISOString().slice(0, 8).replaceAll('-', '') + '01')]] } })
       }
@@ -127,6 +130,8 @@ const post = (action, fields = {}, headers = {}, origin = app) => receive(access
 const save = (changes = {}) => post('save', { reader: { ...site.reader, ...changes } })
 const file = async () => path.join(scratch, 'data', 'azure-access', (await client()).historyScope + '.json')
 const billingCalls = () => site.calls.filter(call => call.path.includes('/Microsoft.CostManagement/query?')).length
+const discoveryCalls = () => site.reads.filter(({ url }) =>
+  !['/api/v10/accounts/azure/service', '/api/v10/cloudInfrastructure/subscriptions', '/api/v10/virtualMachines'].includes(url.pathname))
 
 test('Cloud Shell creates one Reader app scoped exactly to the selected subscriptions', () => {
   const other = randomUUID()
@@ -223,6 +228,70 @@ test('Verified access encrypts credentials, keeps tokens on their intended hosts
     call.headers.Authorization === 'Bearer azure-only-token' && !call.body?.includes(s.reader.secret)))
   assert.ok(s.reads.every(({ url, options }) => url.hostname === s.first.host && options.method === 'GET' &&
     options.headers.Authorization === 'Bearer veeam-only-token' && !options.body && !url.href.includes(s.reader.secret)))
+})
+
+test('Actual costs distinguish repository charges from the shared group bill and keep GBP separate from CostUSD', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T12:00:00Z') })
+  const s = fixture(t)
+  const root = '/subscriptions/' + subscriptionId + '/resourceGroups/Backup/providers/'
+  const storage = root + 'Microsoft.Storage/storageAccounts/privaterepostore'
+  const unrelated = root + 'Microsoft.Compute/virtualMachines/private-production-vm'
+  s.discovery = {
+    '/api/v10/system/serverInfo': {},
+    '/api/v10/workers': [],
+    '/api/v10/workers/networkConfiguration': [],
+    '/api/v10/repositories': [{ name:'private-repository', azureStorageAccountId:'private-storage-id' }],
+    '/api/v10/cloudInfrastructure/storageAccounts': [
+      { id:'private-storage-id', resourceId:storage, subscriptionId, resourceGroupName:'Backup' },
+    ],
+    '/api/v10/policy/slaBased/virtualMachines': [],
+    '/api/v10/restorePoints/virtualMachines/diskSnapshots': [],
+  }
+  s.report = {
+    columns:['PreTaxCost', 'CostUSD', 'UsageDate', 'ResourceId', 'Currency'].map(name => ({ name })),
+    rows:[
+      [1, 1.25, 20261201, storage.toUpperCase(), 'GBP'],
+      [2, 2.75, 20261202, storage, 'GBP'],
+      [77, 96, 20261202, unrelated, 'GBP'],
+    ],
+  }
+  assert.equal((await save()).status, 200)
+  const actual = await actuals()
+  assert.equal(actual.status, 200)
+  assert.equal(actual.body.status, 'ready')
+  const { scopes, comparisons, usdComparison, backup } = actual.body
+  assert.deepEqual(scopes[0].totals, [{ currency:'GBP', amount:80 }])
+  assert.deepEqual(comparisons.map(({ currency, total }) => [currency, total]), [['GBP', 80]])
+  assert.equal(usdComparison.currency, 'USD')
+  assert.equal(usdComparison.total, 100)
+  assert.equal(backup.partial, false)
+  assert.deepEqual(backup.groups, [{ name:'Backup', subscription:'Primary', kinds:['repository'] }])
+  assert.equal(backup.matched.currency, 'USD')
+  assert.equal(backup.matched.total, 4)
+  assert.deepEqual(backup.matched.billed, [{ currency:'GBP', amount:3 }])
+  assert.equal(backup.matched.groups.length, 1)
+  assert.equal(backup.matched.groups[0].repository, 4)
+  assert.equal(backup.matched.groups[0].total, 4)
+  const serialized = JSON.stringify(actual.body)
+  assert.doesNotMatch(serialized, /private-|privaterepostore|\/subscriptions\/|Microsoft\.Compute|Microsoft\.Storage/i)
+  assert.ok(!serialized.toLowerCase().includes(subscriptionId))
+  const query = s.calls.find(call => call.path.includes('/Microsoft.CostManagement/query?'))
+  const { aggregation, grouping } = JSON.parse(query.body).dataset
+  assert.ok(Object.values(aggregation).some(field => field.name === 'CostUSD'))
+  assert.ok(grouping.some(field => field.name === 'ResourceId'))
+  const reads = discoveryCalls().length
+  assert.ok(reads > 0)
+  assert.deepEqual(await actuals(), actual)
+  assert.equal(billingCalls(), 1)
+  assert.equal(discoveryCalls().length, reads)
+
+  s.selected = s.other.id
+  assert.equal((await actuals(s.first.id)).status, 409)
+  const disconnected = await actuals()
+  assert.equal(disconnected.body.status, 'disconnected')
+  assert.equal(disconnected.body.backup, undefined)
+  assert.equal(discoveryCalls().length, reads)
+  assert.equal(billingCalls(), 1)
 })
 
 test('Saved charges expire and refresh on the next ordinary Cost Atlas read', async t => {
@@ -355,6 +424,7 @@ test('Dedicated VM-only application requires verified power access and never que
   assert.equal((await actuals()).body.status, 'disabled')
   assert.equal((await post('check')).body.vm, true)
   assert.equal(s.calls.some(call => call.path.includes('Microsoft.CostManagement')), false)
+  assert.equal(discoveryCalls().length, 0)
 })
 
 test('A restricted reader can pass on a second VM and a revoked account no longer provides power',async t=>{

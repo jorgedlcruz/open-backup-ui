@@ -19,7 +19,7 @@ const powerStates=new Map([
 
 // The appliance may use a self-signed certificate. Always verify TLS to Microsoft,
 // use fixed hosts, and never follow redirects or provider-supplied URLs.
-function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:string;query?:string}) {
+function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:string;query?:string;firstDetail?:boolean}) {
   return new Promise<Record<string,unknown>>((resolve,reject)=>{
     const login='form' in auth
     const query=login ? undefined : auth.query
@@ -37,6 +37,10 @@ function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:stri
       }
       if (res.statusCode!==200) {
         res.destroy()
+        if (!login && auth.firstDetail && res.statusCode===400) {
+          reject(new DetailQueryRejected('Azure rejected the detailed cost query.'))
+          return
+        }
         if (query && res.statusCode===429) {
           reject(new ArmError('Azure is limiting cost requests. Try again later.',billingRetryTime(res.headers)))
           return
@@ -81,6 +85,7 @@ async function bearer(source:string,tenant:string,id:string,secret:string,signal
 export class ArmError extends Error {
   constructor(message:string,readonly retryAt?:number) {super(message)}
 }
+class DetailQueryRejected extends ArmError {}
 
 // Cost Management can return several independent limits. Respect the longest
 // wait, including the standard Retry-After HTTP-date form.
@@ -98,14 +103,63 @@ function billingRetryTime(headers:import('node:http').IncomingHttpHeaders={}) {
   return retryAt>now?retryAt:now+60_000
 }
 
+const maxBillingPages=8, maxBillingRows=25_000
+const incompleteBilling=()=>new ArmError('Azure returned incomplete cost data. No total was calculated.')
+
+// Extract only the opaque continuation token. The fixed subscription path,
+// API version, request body and Microsoft host stay under our control.
+function billingToken(link:unknown,path:string) {
+  if (typeof link!=='string' || link.length>8192 || /#|%(?![0-9a-f]{2})/i.test(link)) throw incompleteBilling()
+  const split=link.indexOf('?')
+  const route=link.slice(0,split).toLowerCase()
+  const expected=path.split('?')[0].toLowerCase()
+  if (split<0 || (route!=='https://management.azure.com'+expected &&
+    route!=='https://management.azure.com:443'+expected)) throw incompleteBilling()
+  const query=new URLSearchParams(link.slice(split+1).replaceAll('+','%2B'))
+  const tokens=query.getAll('$skiptoken'), versions=query.getAll('api-version')
+  if (tokens.length!==1 || !tokens[0] || /[\s\p{Cc}\uFFFD]/u.test(tokens[0]) ||
+    versions.length>1 || (versions.length && !/^\d{4}-\d{2}-\d{2}$/.test(versions[0])) ||
+    [...query.keys()].some(key=>key!=='$skiptoken' && key!=='api-version')) throw incompleteBilling()
+  return tokens[0]
+}
+
+async function billingPages(path:string,body:unknown,token:string,signal:AbortSignal,detailed:boolean) {
+  const query=JSON.stringify(body)
+  const seen=new Set<string>()
+  const combined:unknown[]=[]
+  let columns:unknown[]|undefined
+  let target=path
+  while (true) {
+    const page=await microsoft(target,signal,{token,query,firstDetail:detailed && !seen.size})
+    const data=record(page.properties)
+    if (page.error || page.partial || page.nextLink!=null || data.error || data.partial ||
+      !Array.isArray(data.rows) || !Array.isArray(data.columns) ||
+      combined.length+data.rows.length>maxBillingRows ||
+      (!data.rows.length && (seen.size || data.nextLink!=null))) throw incompleteBilling()
+    columns??=data.columns
+    if (JSON.stringify(columns)!==JSON.stringify(data.columns)) throw incompleteBilling()
+    combined.push(...data.rows)
+    if (data.nextLink==null) return {properties:{columns,rows:combined}}
+    const skip=billingToken(data.nextLink,path)
+    if (seen.has(skip) || seen.size>=maxBillingPages-1) throw incompleteBilling()
+    seen.add(skip)
+    target=path+'&$skiptoken='+encodeURIComponent(skip)
+  }
+}
+
 // The only billing operation is a fixed, read-only Cost Management query.
 export async function readSpend(source:string,reader:AzureReader,now=new Date()) {
   const signal=AbortSignal.timeout(28_000)
   const token=await bearer(source,reader.tenantId,reader.clientId,reader.secret,signal)
   const results:AzureSpend[]=[]
   if (reader.costs) for (const scope of reader.scopes) {
-    results.push(await queryAzureSpend(scope.subscriptionId,scope.groups,
-      (path,body)=>microsoft(path,signal,{token,query:JSON.stringify(body)}),now))
+    const read=(detailed:boolean)=>queryAzureSpend(scope.subscriptionId,scope.groups,
+      (path,body)=>billingPages(path,body,token,signal,detailed),now,detailed)
+    try { results.push(await read(true)) }
+    catch (error) {
+      if (!(error instanceof DetailQueryRejected)) throw error
+      results.push(await read(false))
+    }
   }
   return results
 }

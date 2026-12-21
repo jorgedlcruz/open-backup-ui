@@ -1,5 +1,6 @@
 // Open Backup UI v1.6.0
 import type { CostVariance } from './cost-variance'
+import type { BackupSpend } from './backup-spend'
 
 export type AzureApp = {accountId:string; name:string; tenantId:string; clientId:string; subscriptionIds:string[]}
 export type AzureSubscription = {id:string; name:string; tenantId:string}
@@ -46,4 +47,6 @@ export type SpendResponse = {
   source:string; status:'disconnected'|'disabled'|'ready'|'throttled'; asOf?:string; retryAt?:string
   scopes?:{name:string; groups:string[]; totals:{currency:string; amount:number}[]}[]
   comparisons?:CostVariance[]
+  usdComparison?:CostVariance
+  backup?:BackupSpend
 }

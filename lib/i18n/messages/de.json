@@ -7105,5 +7105,21 @@
   "Open on localhost": "Auf localhost öffnen",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Haben Sie die App bereits erstellt? Verwenden Sie die Werte für appId und password und wählen Sie dieselben Abonnements aus. Führen Sie das Skript nicht erneut aus.",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure begrenzt die Anzahl der Abrechnungsanfragen. Nächster Versuch um {time}.",
-  "Showing costs from {time}.": "Die angezeigten Kosten entsprechen dem Stand vom {time}."
+  "Showing costs from {time}.": "Die angezeigten Kosten entsprechen dem Stand vom {time}.",
+  "Backup resources": "Backup-Ressourcen",
+  "Backup appliance VM": "VM der Backup-Appliance",
+  "Include name matches": "Treffer nach Namen einbeziehen",
+  "Matched by name only": "Nur anhand des Namens zugeordnet",
+  "Discovered resource groups": "Erkannte Ressourcengruppen",
+  "All policies and regions": "Alle Richtlinien und Regionen",
+  "Azure did not return resource-level charges.": "Azure hat keine Gebühren für einzelne Ressourcen zurückgegeben.",
+  "No backup resources found in this billing scope.": "In diesem Abrechnungsbereich wurden keine Backup-Ressourcen gefunden.",
+  "Some backup resources could not be checked.": "Einige Backup-Ressourcen konnten nicht überprüft werden.",
+  "Repository costs include the entire storage account.": "Die Repository-Kosten umfassen das gesamte Speicherkonto.",
+  "No matching charges yet.": "Noch keine passenden Gebühren gefunden.",
+  "Azure did not return costs in the forecast currency.": "Azure hat keine Kosten in der Währung der Prognose zurückgegeben.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas erkennt Backup-Ressourcen automatisch. Geben Sie Gruppen nur an, wenn Sie den Abrechnungsbereich einschränken möchten.",
+  "The appliance VM is excluded from the backup totals.": "Die VM der Appliance ist in den Gesamtkosten für Backups nicht enthalten.",
+  "Some resources may have been removed. Matches by name are approximate.": "Einige Ressourcen wurden möglicherweise entfernt. Zuordnungen anhand des Namens sind nur ungefähr.",
+  "Matched charges": "Zugeordnete Gebühren"
 }

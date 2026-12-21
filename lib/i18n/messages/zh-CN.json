@@ -7105,5 +7105,21 @@
   "Open on localhost": "在 localhost 上打开",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "已创建应用？请使用该应用的 appId 和 password 值，并选择相同的订阅。请勿再次运行脚本。",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure 正在限制计费请求。将在 {time} 重试。",
-  "Showing costs from {time}.": "当前显示的是 {time} 时的费用数据。"
+  "Showing costs from {time}.": "当前显示的是 {time} 时的费用数据。",
+  "Backup resources": "备份资源",
+  "Backup appliance VM": "备份设备虚拟机",
+  "Include name matches": "包括名称匹配项",
+  "Matched by name only": "仅按名称匹配",
+  "Discovered resource groups": "已发现的资源组",
+  "All policies and regions": "所有策略和区域",
+  "Azure did not return resource-level charges.": "Azure 未返回各资源的费用明细。",
+  "No backup resources found in this billing scope.": "在此计费范围内未找到备份资源。",
+  "Some backup resources could not be checked.": "无法检查部分备份资源。",
+  "Repository costs include the entire storage account.": "存储库成本包含整个存储帐户的费用。",
+  "No matching charges yet.": "暂无匹配的费用。",
+  "Azure did not return costs in the forecast currency.": "Azure 未按预测所用的货币返回成本数据。",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas 会自动查找备份资源。仅在需要缩小计费范围时输入资源组。",
+  "The appliance VM is excluded from the backup totals.": "备份总成本不包括备份设备虚拟机的费用。",
+  "Some resources may have been removed. Matches by name are approximate.": "部分资源可能已被删除。按名称匹配的结果仅供参考。",
+  "Matched charges": "匹配的费用"
 }

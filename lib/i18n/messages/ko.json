@@ -7105,5 +7105,21 @@
   "Open on localhost": "localhost에서 열기",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "이미 앱을 만드셨나요? 해당 앱의 appId와 password 값을 사용하고 같은 구독을 선택하세요. 스크립트를 다시 실행하지 마세요.",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure에서 청구 정보 요청을 제한하고 있습니다. {time}에 다시 시도합니다.",
-  "Showing costs from {time}.": "{time} 기준 비용을 표시합니다."
+  "Showing costs from {time}.": "{time} 기준 비용을 표시합니다.",
+  "Backup resources": "백업 리소스",
+  "Backup appliance VM": "백업 어플라이언스 VM",
+  "Include name matches": "이름이 일치하는 항목 포함",
+  "Matched by name only": "이름만으로 일치",
+  "Discovered resource groups": "검색된 리소스 그룹",
+  "All policies and regions": "모든 정책 및 지역",
+  "Azure did not return resource-level charges.": "Azure에서 리소스별 요금을 반환하지 않았습니다.",
+  "No backup resources found in this billing scope.": "이 청구 범위에서 백업 리소스를 찾을 수 없습니다.",
+  "Some backup resources could not be checked.": "일부 백업 리소스를 확인할 수 없습니다.",
+  "Repository costs include the entire storage account.": "저장소 비용에는 스토리지 계정 전체의 요금이 포함됩니다.",
+  "No matching charges yet.": "아직 일치하는 요금이 없습니다.",
+  "Azure did not return costs in the forecast currency.": "Azure에서 예측에 사용된 통화로 비용을 반환하지 않았습니다.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas는 백업 리소스를 자동으로 찾습니다. 청구 범위를 좁히려는 경우에만 그룹을 입력하세요.",
+  "The appliance VM is excluded from the backup totals.": "어플라이언스 VM은 총 백업 비용에서 제외됩니다.",
+  "Some resources may have been removed. Matches by name are approximate.": "일부 리소스가 삭제되었을 수 있습니다. 이름을 기준으로 일치하는 항목은 정확하지 않을 수 있습니다.",
+  "Matched charges": "일치하는 요금"
 }

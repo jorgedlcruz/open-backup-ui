@@ -71,7 +71,7 @@ export function CostAtlas() {
             selectRegion={region => updateQuery({ region: filters.regions.length === 1 && filters.regions[0] === region ? null : region })} />
           : <DataLoading status={t('Loading estimates…')} />}
         {saved?.warning && <Notice>{t(saved.warning)}</Notice>}
-        {source && !mismatch && <ActualSpend source={source.id} revision={revision}/>}
+        {source && !mismatch && <ActualSpend source={source.id} revision={revision} forecastCurrency={filters.currency}/>}
         {live && <CostOptimization estimates={live.data.estimates} filters={filters}/>}
         {history.error ? <Notice error>{history.error}</Notice> : mismatch
           ? <Notice>{t('Azure connection changed. Refresh Cost Atlas.')}</Notice> : saved

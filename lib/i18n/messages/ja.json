@@ -7105,5 +7105,21 @@
   "Open on localhost": "localhost で開く",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "アプリは作成済みですか？そのアプリの appId と password の値を使用し、同じサブスクリプションを選択してください。スクリプトは再実行しないでください。",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure が課金情報のリクエストを制限しています。{time} に再試行します。",
-  "Showing costs from {time}.": "{time} 時点のコストを表示しています。"
+  "Showing costs from {time}.": "{time} 時点のコストを表示しています。",
+  "Backup resources": "バックアップリソース",
+  "Backup appliance VM": "バックアップアプライアンスの VM",
+  "Include name matches": "名前が一致するものを含める",
+  "Matched by name only": "名前のみで照合",
+  "Discovered resource groups": "検出されたリソース グループ",
+  "All policies and regions": "すべてのポリシーとリージョン",
+  "Azure did not return resource-level charges.": "Azure からリソースごとの料金が返されませんでした。",
+  "No backup resources found in this billing scope.": "この課金スコープにバックアップリソースが見つかりません。",
+  "Some backup resources could not be checked.": "一部のバックアップリソースを確認できませんでした。",
+  "Repository costs include the entire storage account.": "リポジトリのコストにはストレージ アカウント全体の料金が含まれます。",
+  "No matching charges yet.": "該当する料金はまだありません。",
+  "Azure did not return costs in the forecast currency.": "Azure から予測と同じ通貨でのコストが返されませんでした。",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas はバックアップリソースを自動的に検出します。課金スコープを絞り込む場合にのみグループを入力してください。",
+  "The appliance VM is excluded from the backup totals.": "アプライアンスの VM はバックアップの合計コストから除外されます。",
+  "Some resources may have been removed. Matches by name are approximate.": "一部のリソースが削除された可能性があります。名前による照合結果は目安です。",
+  "Matched charges": "該当する料金"
 }

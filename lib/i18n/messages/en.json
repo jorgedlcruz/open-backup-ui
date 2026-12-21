@@ -7105,5 +7105,21 @@
   "Open on localhost": "Open on localhost",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure is limiting billing requests. Retrying at {time}.",
-  "Showing costs from {time}.": "Showing costs from {time}."
+  "Showing costs from {time}.": "Showing costs from {time}.",
+  "Backup resources": "Backup resources",
+  "Backup appliance VM": "Backup appliance VM",
+  "Include name matches": "Include name matches",
+  "Matched by name only": "Matched by name only",
+  "Discovered resource groups": "Discovered resource groups",
+  "All policies and regions": "All policies and regions",
+  "Azure did not return resource-level charges.": "Azure did not return resource-level charges.",
+  "No backup resources found in this billing scope.": "No backup resources found in this billing scope.",
+  "Some backup resources could not be checked.": "Some backup resources could not be checked.",
+  "Repository costs include the entire storage account.": "Repository costs include the entire storage account.",
+  "No matching charges yet.": "No matching charges yet.",
+  "Azure did not return costs in the forecast currency.": "Azure did not return costs in the forecast currency.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.",
+  "The appliance VM is excluded from the backup totals.": "The appliance VM is excluded from the backup totals.",
+  "Some resources may have been removed. Matches by name are approximate.": "Some resources may have been removed. Matches by name are approximate.",
+  "Matched charges": "Matched charges"
 }

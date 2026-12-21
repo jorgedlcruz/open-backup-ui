@@ -7105,5 +7105,21 @@
   "Open on localhost": "Abrir en localhost",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "¿Ya has creado la aplicación? Usa sus valores de appId y password y selecciona las mismas suscripciones. No vuelvas a ejecutar el script.",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure está limitando las consultas de facturación. Se volverá a intentar a las {time}.",
-  "Showing costs from {time}.": "Se muestran los costes registrados el {time}."
+  "Showing costs from {time}.": "Se muestran los costes registrados el {time}.",
+  "Backup resources": "Recursos de copia de seguridad",
+  "Backup appliance VM": "VM del dispositivo de copia de seguridad",
+  "Include name matches": "Incluir coincidencias por nombre",
+  "Matched by name only": "Coincidencia solo por nombre",
+  "Discovered resource groups": "Grupos de recursos detectados",
+  "All policies and regions": "Todas las políticas y regiones",
+  "Azure did not return resource-level charges.": "Azure no ha devuelto el desglose de cargos por recurso.",
+  "No backup resources found in this billing scope.": "No se han encontrado recursos de copia de seguridad en este ámbito de facturación.",
+  "Some backup resources could not be checked.": "No se han podido comprobar algunos recursos de copia de seguridad.",
+  "Repository costs include the entire storage account.": "Los costes del repositorio incluyen toda la cuenta de almacenamiento.",
+  "No matching charges yet.": "Aún no hay cargos que coincidan.",
+  "Azure did not return costs in the forecast currency.": "Azure no ha devuelto los costes en la moneda de la previsión.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas detecta automáticamente los recursos de copia de seguridad. Introduce grupos solo si quieres limitar el ámbito de facturación.",
+  "The appliance VM is excluded from the backup totals.": "La VM del dispositivo se excluye del coste total de las copias de seguridad.",
+  "Some resources may have been removed. Matches by name are approximate.": "Es posible que se hayan eliminado algunos recursos. Las coincidencias por nombre son aproximadas.",
+  "Matched charges": "Cargos coincidentes"
 }

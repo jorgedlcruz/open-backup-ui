@@ -7105,5 +7105,21 @@
   "Open on localhost": "Ouvrir sur localhost",
   "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Vous avez déjà créé l’application ? Utilisez ses valeurs appId et password et sélectionnez les mêmes abonnements. N’exécutez pas à nouveau le script.",
   "Azure is limiting billing requests. Retrying at {time}.": "Azure limite les demandes de facturation. Nouvelle tentative à {time}.",
-  "Showing costs from {time}.": "Les coûts affichés datent du {time}."
+  "Showing costs from {time}.": "Les coûts affichés datent du {time}.",
+  "Backup resources": "Ressources de sauvegarde",
+  "Backup appliance VM": "VM de l’appliance de sauvegarde",
+  "Include name matches": "Inclure les correspondances par nom",
+  "Matched by name only": "Correspondance par nom uniquement",
+  "Discovered resource groups": "Groupes de ressources détectés",
+  "All policies and regions": "Toutes les stratégies et régions",
+  "Azure did not return resource-level charges.": "Azure n’a pas renvoyé le détail des frais par ressource.",
+  "No backup resources found in this billing scope.": "Aucune ressource de sauvegarde trouvée dans cette étendue de facturation.",
+  "Some backup resources could not be checked.": "Certaines ressources de sauvegarde n’ont pas pu être vérifiées.",
+  "Repository costs include the entire storage account.": "Les coûts du dépôt couvrent l’ensemble du compte de stockage.",
+  "No matching charges yet.": "Aucuns frais correspondants pour le moment.",
+  "Azure did not return costs in the forecast currency.": "Azure n’a pas renvoyé les coûts dans la devise des prévisions.",
+  "Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.": "Cost Atlas détecte automatiquement les ressources de sauvegarde. Indiquez des groupes uniquement pour restreindre l’étendue de facturation.",
+  "The appliance VM is excluded from the backup totals.": "La VM de l’appliance est exclue du coût total des sauvegardes.",
+  "Some resources may have been removed. Matches by name are approximate.": "Certaines ressources ont peut-être été supprimées. Les correspondances par nom sont approximatives.",
+  "Matched charges": "Frais correspondants"
 }

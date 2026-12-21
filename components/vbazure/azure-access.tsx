@@ -227,7 +227,7 @@ function AccessForm({info,completed,separate=false}:{info:AccessInfo;separate?:b
         <section>
           <h2><Wallet size={17}/>{t('Subscriptions and spending')}</h2>
           <label className={styles.tick}><input type="checkbox" checked={costs} onChange={e=>{setCosts(e.target.checked);setConfirmed(false)}}/>{t('Show actual costs in Cost Atlas')}</label>
-          {costs && <p>{t('Leave blank for all charges. For comparisons, enter dedicated backup groups only.')}</p>}
+          {costs && <p>{t('Cost Atlas finds backup resources automatically. Enter groups only to narrow the billing scope.')}</p>}
           {!eligible.length && <Notice>{t('No active public Azure subscriptions for this app.')}</Notice>}
           {eligible.map(s=><div key={s.id} className={styles.scope}>
             <label className={styles.tick}><input type="checkbox" checked={s.id in selected} onChange={e=>{

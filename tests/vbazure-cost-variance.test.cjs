@@ -11,19 +11,26 @@ const { queryAzureSpend, comparePortfolio, compareAzureSpend } = require('../lib
 const id = '6d7a4a1c-f9d7-4ac3-a31d-bd46e5b45a12'
 const now = new Date('2024-02-29T02:12:32Z')
 const columns = ['Currency', 'UsageDate', 'PreTaxCost'].map(name => ({ name }))
+const detailedColumns = ['PreTaxCost', 'CostUSD', 'UsageDate', 'ResourceId', 'Currency'].map(name => ({ name }))
+const resource = '/subscriptions/' + id + '/resourceGroups/Vault/providers/Microsoft.Storage/storageAccounts/backup'
 const sample = (date, ...rows) => ({ date, complete: true, unpricedPolicies: 0, rows })
 const price = (total, currency = 'USD') => ({ total, currency })
 const charge = (date, actual, currency = 'USD') => ({ date, currency, actual })
 const bill = (...days) => ({ days, from: '2024-02-01', to: '2024-02-29', resourceGroups: ['Vault'] })
 
-test('Cost Management receives a fixed subscription query with optional backup groups and a daily pretax sum', async () => {
+test('Cost Management receives a daily resource query with native and USD sums and optional backup groups', async () => {
   const groups = ['Vault', 'Vault_2']
   const result = await queryAzureSpend(id, groups, async (path, body) => {
     assert.equal(path, '/subscriptions/' + id + '/providers/Microsoft.CostManagement/query?api-version=2025-03-01')
     assert.deepEqual(body, {
       type: 'ActualCost', timeframe: 'MonthToDate',
       dataset: {
-        granularity: 'Daily', aggregation: { totalCost: { name: 'PreTaxCost', function: 'Sum' } },
+        granularity: 'Daily',
+        aggregation: {
+          totalCost: { name: 'PreTaxCost', function: 'Sum' },
+          totalCostUSD: { name: 'CostUSD', function: 'Sum' },
+        },
+        grouping: [{ type: 'Dimension', name: 'ResourceId' }],
         filter: { dimensions: { name: 'ResourceGroup', operator: 'In', values: groups } },
       },
     })
@@ -33,6 +40,72 @@ test('Cost Management receives a fixed subscription query with optional backup g
     } }
   }, now)
   assert.deepEqual(result, { ...bill(charge('2024-02-01', 5), charge('2024-02-29', 2)), resourceGroups: groups })
+})
+
+test('Per-resource rows retain provider USD, native zero and credits while days sum only the billing currency', async () => {
+  const nested = resource + '/blobServices/default'
+  const result = await queryAzureSpend(id.toUpperCase(), ['Vault'], async () => ({ properties: {
+    columns: detailedColumns, rows: [
+      [4.25, 5.42, 20240202, resource.toUpperCase(), 'gbp'],
+      [-1, -1.27, '20240202', nested + '/', 'GBP'],
+      [0, 0, 20240201, resource, 'GBP'],
+      [3, 3, 20240202, resource, 'USD'],
+    ],
+  } }), now)
+  assert.deepEqual(result.days, [charge('2024-02-01', 0, 'GBP'), charge('2024-02-02', 3.25, 'GBP'), charge('2024-02-02', 3)])
+  assert.deepEqual(result.lines, [
+    { ...charge('2024-02-02', 4.25, 'GBP'), usd: 5.42, resourceId: resource.toLowerCase() },
+    { ...charge('2024-02-02', -1, 'GBP'), usd: -1.27, resourceId: nested.toLowerCase() },
+    { ...charge('2024-02-01', 0, 'GBP'), usd: 0, resourceId: resource.toLowerCase() },
+    { ...charge('2024-02-02', 3), usd: 3, resourceId: resource.toLowerCase() },
+  ])
+})
+
+test('Missing or non-resource identifiers remain unattributed and are counted exactly once', async () => {
+  const ids = [null, '', 'Unassigned', '/subscriptions/' + id, '/subscriptions/' + id + '/resourceGroups/Vault']
+  const result = await queryAzureSpend(id, [], async () => ({ properties: {
+    columns: [...columns, { name: 'RESOURCEID' }], rows: ids.map(value => ['GBP', 20240201, 2, value]),
+  } }), now)
+  assert.deepEqual(result.days, [charge('2024-02-01', 2 * ids.length, 'GBP')])
+  assert.deepEqual(result.lines, ids.map(() => ({ ...charge('2024-02-01', 2, 'GBP'), resourceId: '' })))
+})
+
+test('The aggregate fallback preserves the requested filter and returns native days without resource lines', async () => {
+  const result = await queryAzureSpend(id, ['Vault'], async (_, body) => {
+    assert.deepEqual(body.dataset, {
+      granularity: 'Daily', aggregation: { totalCost: { name: 'PreTaxCost', function: 'Sum' } },
+      filter: { dimensions: { name: 'ResourceGroup', operator: 'In', values: ['Vault'] } },
+    })
+    return { properties: { columns, rows: [['GBP', 20240201, 8]] } }
+  }, now, false)
+  assert.deepEqual(result, bill(charge('2024-02-01', 8, 'GBP')))
+  const noResourceId = await queryAzureSpend(id, ['Vault'], async () => ({ properties: {
+    columns: [...columns, { name: 'CostUSD' }], rows: [['GBP', 20240201, 8, 10]],
+  } }), now)
+  assert.deepEqual(noResourceId, result)
+  const empty = await queryAzureSpend(id, ['Vault'], async () => ({
+    properties: { columns: detailedColumns, rows: [] },
+  }), now)
+  assert.deepEqual(empty, { ...bill(), lines: [] })
+})
+
+test('Detailed billing rejects partial pages, malformed amounts and foreign resources before returning any total', async () => {
+  const valid = [4.25, 5.42, 20240202, resource, 'GBP']
+  const properties = { columns: detailedColumns, rows: [valid] }
+  const other = resource.replace(id, 'f4d3dfb6-71c4-45f6-a9b0-fa02346187c8')
+  for (const result of [
+    { nextLink: '/next', properties }, { partial: true, properties },
+    { properties: { ...properties, nextLink: '/next' } }, { properties: { ...properties, partial: true } },
+    { properties: { columns: [...detailedColumns, { name: 'ResourceGroup' }], rows: [
+      [1, 2, 20240202, resource.replace('Vault', 'Other'), 'GBP', 'Vault'],
+    ] } },
+    ...[NaN, Infinity, '2', null].map(usd => ({ properties: { ...properties, rows: [valid, [1, usd, 20240202, resource, 'GBP']] } })),
+    ...[other, resource.replace('Vault', 'Other'), { id: resource }].map(value => ({
+      properties: { ...properties, rows: [valid, [1, 2, 20240202, value, 'GBP']] },
+    })),
+  ]) {
+    await assert.rejects(queryAzureSpend(id, ['Vault'], async () => result, now), /incomplete cost data/)
+  }
 })
 
 test('No observations are unknown, while a reported zero is still an observed cost', async () => {
