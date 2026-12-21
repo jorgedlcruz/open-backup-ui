@@ -5,7 +5,7 @@ import * as React from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { OpenBackupLogo } from "@/components/brand/open-backup-logo"
-import { BookOpen, ChevronDown, Briefcase, Server, Shield, ShieldCheck, LayoutDashboard, PanelsTopLeft, Database, FileKey, Palette, Blocks, UserRoundCog, Building2, Bell, FileText, Star, ShieldAlert, Activity, Sparkles, Network, Aperture, Menu, X, Settings, ArrowLeft, ArrowDownCircle, Users, Plug } from "lucide-react"
+import { ChevronDown, Briefcase, Server, Shield, ShieldCheck, LayoutDashboard, PanelsTopLeft, Database, FileKey, Palette, Blocks, UserRoundCog, Building2, Bell, FileText, Star, ShieldAlert, Activity, Sparkles, Network, Aperture, Menu, X, Settings, ArrowLeft, ArrowDownCircle, Users, Plug } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import styles from "./mobile-navigation.module.css"
 import {
@@ -195,25 +195,6 @@ const analyticsItems = [
   },
 ]
 
-const documentationItems = [
-  {
-    title: "Veeam Backup & Replication",
-    href: "https://helpcenter.veeam.com/docs/backup/vsphere/overview.html",
-  },
-  {
-    title: "Veeam Recovery Orchestrator",
-    href: "https://helpcenter.veeam.com/docs/vro/userguide/overview.html",
-  },
-  {
-    title: "Veeam Backup for M365",
-    href: "https://helpcenter.veeam.com/docs/vbo365/guide/vbo_introduction.html",
-  },
-  {
-    title: "Kasten K10",
-    href: "https://docs.kasten.io/",
-  },
-]
-
 const settingsItems = [
   { title: "General", href: "/settings", icon: Settings },
   { title: "Data Sources", href: "/settings/data-sources", icon: Blocks },
@@ -249,7 +230,7 @@ function SettingsMenuGroup({ label, items, pathname }: { label: string; items: t
   </SidebarGroup>
 }
 
-function WorkspaceGroup({ section, label, children }: { section: Platform | "pulse" | "documentation"; label: string; children: React.ReactNode }) {
+function WorkspaceGroup({ section, label, children }: { section: Platform | "pulse"; label: string; children: React.ReactNode }) {
   const { t } = useI18n()
   const { state, isMobile } = useSidebar()
   const iconRail = !isMobile && state === "collapsed"
@@ -663,22 +644,6 @@ export function AppSidebar({
             ))}
           </SidebarMenu>
         </WorkspaceGroup>}
-
-        {/* Documentation Group */}
-        <WorkspaceGroup section="documentation" label={sectionLabel('documentation')}>
-          <SidebarMenu>
-            {documentationItems.map((item) => (
-              <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton asChild>
-                  <a href={item.href} target="_blank" rel="noopener noreferrer">
-                    <BookOpen className="h-4 w-4" />
-                    <span>{t(item.title)}</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </WorkspaceGroup>
         </>}
       </SidebarContent>
       <SidebarFooter className="shrink-0 border-t border-border">

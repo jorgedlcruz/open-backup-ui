@@ -40,6 +40,23 @@ test('native VM SLA schedules round-trip through the public template inventory',
   assert.deepEqual(templateRow({id,...withArchive},'sla').protection,['Snapshot','Backup','Archive'])
   assert.ok(!JSON.stringify(row).includes('private'))
 })
+test('SLA timing ignores inactive dates and weekdays on monthly and archive rules',()=>{
+  const schedule=(monthlyType,period='monthly')=>templateRow({
+    id,name:'Example',slaConfiguration:{backup:{[period]:{
+      scheduleEnabled:true,monthlyType,exactDay:12,dayOfWeek:'Friday',
+    }}},
+  },'sla').schedules[0]
+  for(const rule of ['FirstDay','LastDay']) {
+    assert.equal(schedule(rule).date,undefined)
+    assert.deepEqual(schedule(rule).days,[])
+    assert.equal(schedule(rule,'archive').date,undefined)
+  }
+  assert.equal(schedule('SelectedDay').date,12)
+  assert.deepEqual(schedule('SelectedDay').days,[])
+  assert.equal(schedule('Second').date,undefined)
+  assert.deepEqual(schedule('Second').days,['Friday'])
+})
+
 test('template validation rejects unexpected fields, missing targets, invalid thresholds and duplicate overrides',()=>{
   for(const draft of [
     {...sla,name:' '},{...sla,met:80,missed:80},{...sla,cbt:undefined},{...sla,backup:{...sla.backup,interval:5}},

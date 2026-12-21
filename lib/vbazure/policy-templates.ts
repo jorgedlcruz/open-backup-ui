@@ -44,13 +44,17 @@ function schedules(config:Record<string,unknown>) {
     for(const period of ['daily','weekly','monthly','archive'] as const) {
       const setting=record(plan[period])
       if(setting.scheduleEnabled!==true) continue
+      const rule=text(setting.monthlyType)||text(setting.dailyType)
+      const monthly=period==='monthly'||period==='archive'
       result.push({
         kind:period==='archive'?'Archive':key==='snapshot'?'Snapshot':'Backup',
         cadence:period==='daily'?'Daily':period==='weekly'?'Weekly':'Monthly',
         every:number(setting.createEvery),unit:text(setting.createUnit),keep:number(setting.storeFor),keepUnit:text(setting.storeForUnit),
-        days:period==='monthly' && setting.monthlyType!=='SelectedDay'?[text(setting.dayOfWeek)]:strings(setting.selectedDays),
+        days:monthly
+          ? (['First','Second','Third','Fourth','Last'].includes(rule)?[text(setting.dayOfWeek)].filter(Boolean):[])
+          : rule && rule!=='SelectedDays'?[]:strings(setting.selectedDays),
         months:strings(setting.selectedMonths),
-        rule:text(setting.monthlyType)||text(setting.dailyType), date:number(setting.exactDay),
+        rule, date:rule==='SelectedDay'?number(setting.exactDay):undefined,
         window:start && end && start!==end ? start.slice(0,5)+' – '+end.slice(0,5) : undefined,
       })
     }

@@ -4,19 +4,34 @@ import { useI18n } from '@/components/providers/i18n-provider'
 import { months, type Schedule } from '@/lib/vbazure/policy-templates'
 
 export function useScheduleLabel() {
-  const {t,locale,formatDate}=useI18n()
+  const {t,formatDate,formatNumber}=useI18n()
   function duration(n:number,unit:string) {
-    return ['Minute','Hour','Day','Week','Month','Year'].includes(unit)
-      ? n.toLocaleString(locale,{style:'unit',unit:unit.toLowerCase(),unitDisplay:'long'}):'—'
+    const normalized=unit.toLowerCase().replace(/s$/,'')
+    return ['minute','hour','day','week','month','year'].includes(normalized)
+      ? formatNumber(n,{style:'unit',unit:normalized,unitDisplay:'long'}):'—'
   }
+  function repeat(n:number,unit:string) {
+    if(n===1 && /^hours?$/i.test(unit))return t('Every hour')
+    if(n===1 && /^days?$/i.test(unit))return t('Every day')
+    return t('Every {interval}',{interval:duration(n,unit)})
+  }
+  function ruleLabel(rule:string) {
+    switch(rule) {
+      case 'EveryDay':
+      case 'Everyday': return t('Every day')
+      case 'WeekDays': return t('Weekdays')
+      case 'SelectedDays': return t('Selected days')
+      case 'FirstDay': return t('First day')
+      case 'LastDay': return t('Last day')
+      default: return t(rule)
+    }
+  }
+  const percent=(value:number)=>formatNumber(value/100,{style:'percent',maximumFractionDigits:2})
   function timing(item:Schedule) {
     const parts:string[]=[]
-    if(item.every)parts.push(t('Every {interval}',{interval:duration(item.every,item.unit)}))
-    if(item.date)parts.push(t('Day {n}',{n:item.date}))
-    else if(item.rule==='FirstDay')parts.push(t('First day'))
-    else if(item.rule==='LastDay')parts.push(t('Last day'))
-    else if(item.rule==='WeekDays')parts.push(t('Weekdays'))
-    else if(item.rule && item.rule!=='SelectedDays')parts.push(t(item.rule))
+    if(item.every)parts.push(repeat(item.every,item.unit))
+    if(item.date)parts.push(t('Day {n}',{n:formatNumber(item.date)}))
+    else if(item.rule && !(item.rule==='SelectedDays' && item.days.length))parts.push(ruleLabel(item.rule))
     if(item.days.length)parts.push(item.days.map(d=>t(d)).join(', '))
     if(item.months.length)parts.push(item.months.length===12?t('Every month'):item.months.map(m=>{
       const index=months.indexOf(m)
@@ -28,5 +43,5 @@ export function useScheduleLabel() {
   function retention(item:Schedule) {
     return item.keep?duration(item.keep,item.keepUnit):'—'
   }
-  return {timing,retention}
+  return {timing,retention,duration,repeat,ruleLabel,percent}
 }

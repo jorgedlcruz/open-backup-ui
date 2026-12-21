@@ -10,6 +10,7 @@ import { applicationRequest, ApplicationRequestError } from '@/lib/api/applicati
 import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import type { NetworkDraft, NetworkPolicyData } from '@/lib/vbazure/network-policy'
 import { AzureHeader } from './azure-header'
+import { useScheduleLabel } from './use-schedule-label'
 import { Picker } from './restore-placement'
 import ops from '@/components/operations/operations.module.css'
 import styles from './restore.module.css'
@@ -21,6 +22,7 @@ function PolicyEditor({data,saving,setSaving,saved,reload}:{
   data:NetworkPolicyData;saving:boolean;setSaving:(v:boolean)=>void;saved:()=>void;reload:()=>void
 }){
   const {t,formatNumber}=useI18n()
+  const {duration}=useScheduleLabel()
   const [draft,setDraft]=useState(data.draft)
   const [mode,setMode]=useState<'details'|'edit'|'review'>('details')
   const [account,setAccount]=useState('')
@@ -46,14 +48,14 @@ function PolicyEditor({data,saving,setSaving,saved,reload}:{
   const scope=(entries:typeof selected,removable=false)=><ul className="grid gap-2">{entries.map(row=>
     <li key={row.accountId+row.subscriptionId} className="flex items-center justify-between gap-3 border-b pb-2">
       <div className="min-w-0 break-words"><strong>{row.name}</strong> · {row.accountName}<small className={styles.muted}>{row.subscriptionId}</small></div>
-      {removable && <Button size="icon" variant="ghost" aria-label={t('Remove')+' '+row.name}
+      {removable && <Button size="icon" variant="ghost" aria-label={t('Remove {name}',{name:row.name})}
         onClick={()=>change({manual:draft.manual.filter(s=>s.subscriptionId!==row.subscriptionId)})}><X/></Button>}
     </li>)}</ul>
   const summary=(p:NetworkDraft)=>[
     [t('Status'),p.enabled?t('Enabled'):t('Disabled')],
     [t('Automatic discovery'),p.auto?t('Enabled'):t('Disabled')],
-    [t('Backup interval'),formatNumber(p.every)+' '+t(p.unit)],
-    [t('Retention'),formatNumber(p.keep)+' '+t(p.period)],
+    [t('Backup interval'),duration(p.every,p.unit)],
+    [t('Retention'),duration(p.keep,p.period)],
     [t('Backup repository'),repositories.find(r=>r.id===p.repository)?.name||p.repository||t('None')],
   ]
   const before=summary(data.draft)
@@ -120,7 +122,7 @@ function PolicyEditor({data,saving,setSaving,saved,reload}:{
         <dl className={styles.review}>{summary(draft).map(([label,value],i)=>
           <div key={label}><dt>{label}</dt><dd>{review && before[i][1]!==value && <span className="text-muted-foreground">{before[i][1]} → </span>}{value}</dd></div>)}</dl>
         {selected.length>0 && <><h3>{t('Selected subscriptions')}</h3>{scope(selected)}</>}
-        {review && removed.length>0 && <><h3 className={styles.impact} data-risk>{t('Removed subscriptions')}</h3>{scope(removed)}</>}
+        {review && removed.length>0 && <><h3 className={styles.impact} data-risk>{t('Subscriptions to remove from manual selection')}</h3>{scope(removed)}</>}
         {review && draft.auto && <p className={styles.impact}>{t('Include subscriptions from VM, SQL and file share policies')}</p>}
       </>}
       {draft.auto && data.discovered.length>0 && <><h3>{t('Automatic discovery')}</h3>{scope(data.discovered)}</>}

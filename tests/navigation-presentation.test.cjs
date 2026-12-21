@@ -28,6 +28,18 @@ function sidebar(pathname, configuredPlatforms, defaultOpen=true) {
    createElement(AppSidebar, {configuredPlatforms}))))));
 }
 
+test('the main menu and branding options omit the retired documentation section', () => {
+ const {defaultSectionNames} = require('../lib/context/section-names-context');
+ assert.ok(!Object.hasOwn(defaultSectionNames, 'documentation'));
+ for (const open of [true, false]) {
+  const menu = sidebar('/vbazure/jobs', ['vbr','vb365','vbazure','vro','one','kasten'], open);
+  assert.equal(menu.querySelector('#sidebar-workspace-documentation'), null);
+  assert.equal(menu.querySelector('a[href^="https://helpcenter.veeam.com"]'), null);
+  assert.equal(menu.querySelector('a[href^="https://docs.kasten.io"]'), null);
+  assert.ok(menu.querySelector('a[href="/settings"]'));
+ }
+});
+
 test('Azure Lens groups six explicit views independently of the preferred landing link', () => {
  const routes = ['/vbazure/overview', '/vbazure/atlas', '/vbazure/sla', '/vbazure/recovery-readiness', '/vbazure/cost-atlas', '/vbazure/workers'];
  for (const route of routes) {

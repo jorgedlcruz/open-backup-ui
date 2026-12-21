@@ -129,14 +129,23 @@ function loadPresentation(file = 'lib/data-sources/presentation.ts') {
   return compiled.exports
 }
 
-test('all languages include the dynamic Azure Lens descriptions and cost categories', () => {
-  const { azureViews } = loadPresentation('lib/vbazure/navigation.ts')
+test('all languages cover Azure navigation, policy options, recovery messages and cost categories', () => {
+  const { azureViews, azureJobSections } = loadPresentation('lib/vbazure/navigation.ts')
   const { costCategories } = loadPresentation('lib/vbazure/costs.ts')
-  const keys = [...azureViews.flatMap(view => [view.title, view.detail]), ...Object.values(costCategories)]
+  const keys = [
+    ...azureViews.flatMap(view => [view.title, view.detail]), ...Object.values(costCategories),
+    ...azureJobSections.map(section => section.title),
+    'Inferred', 'Hot', 'Cool', 'Cold', 'Archive', 'First day', 'Last day', 'Weekdays', 'Every day',
+    'Creation was not confirmed. Check Jobs & Policies before trying again.',
+    'Already protected by a higher-priority policy of this type.',
+    'The update could not be confirmed. Refresh to check the network policy.',
+    'The backup repository is in a different region.', 'A lower-cost storage option may be available.',
+  ]
   const directory = path.join(root, 'lib/i18n/messages')
   for (const file of fs.readdirSync(directory).filter(name => name.endsWith('.json'))) {
     const catalog = JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8'))
     for (const key of keys) assert.ok(catalog[key]?.trim(), file + ' ' + key)
+    assert.notEqual(catalog.Cold, catalog.Cool, file + ' should distinguish the two storage tiers')
   }
 })
 

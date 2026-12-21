@@ -125,6 +125,8 @@ test('VM search includes unprotected machines, scopes by account and marks highe
   assert.equal(options.body.timeZone,'Etc/UTC')
   assert.equal(options.body.accounts.length,1)
   assert.equal(options.body.repositories.length,1)
+  assert.equal(options.body.repositories[0].tier,'Hot')
+  assert.equal(options.body.slas[0].target,97)
   assert.equal(options.body.slas[0].requiresStorage,true)
   const selected=await get({account:accountId,kind:'classic',q:'RG-west',limit:'1'})
   assert.equal(selected.status,200)

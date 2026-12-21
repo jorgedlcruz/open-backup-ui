@@ -143,7 +143,7 @@ function Wizard({options,reload,refreshing}:{options:PolicyOptions;reload:()=>vo
     } catch(err) {
       if(create && (!(err instanceof ApplicationRequestError)||err.uncertain!==false)) {
         setUncertain(true)
-        setError('The policy could not be confirmed. Check Jobs & Policies before trying again.')
+        setError('Creation was not confirmed. Check Jobs & Policies before trying again.')
       } else {
         if(create)move(1)
         setError((err as Error).message)

@@ -3,9 +3,18 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
-require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'),{
-  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
-}).outputText,file)
+const Module = require('node:module')
+const path = require('node:path')
+const resolve = Module._resolveFilename
+Module._resolveFilename = function (id, ...args) {
+  return resolve.call(this, id.startsWith('@/') ? path.join(__dirname, '..', id.slice(2)) : id, ...args)
+}
+require.extensions['.tsx'] = require.extensions['.ts'] = (mod, file) => mod._compile(
+  ts.transpileModule(fs.readFileSync(file,'utf8'),{
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true},
+  }).outputText,file)
+require.extensions['.css'] = mod => { mod.exports = {} }
+
 const { initialEditor, validProtection, selectVms, policyDraft, runHours } = require('../lib/vbazure/policy-editor')
 const options = {
   accounts:[{id:'account'}],repositories:[{id:'repo'}],
@@ -52,4 +61,41 @@ test('SLA links select compatible profiles and drop irrelevant storage or schedu
   assert.equal(draft.slaId,'sla2')
   assert.ok(!('storageId' in draft || 'snapshotHours' in draft || 'repositoryId' in draft))
   assert.equal(validProtection(editor('kind=sla&slaId=missing'),options),false)
+})
+
+const React = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+const { I18nProvider } = require('../components/providers/i18n-provider')
+const { useScheduleLabel } = require('../components/vbazure/use-schedule-label')
+const { usePlanSummary } = require('../components/vbazure/policy-protection')
+const { LOCALES } = require('../lib/i18n/model')
+
+test('VM policies localize generated schedule text and SLA percentages without changing names',()=>{
+  const rawName='EveryDay'
+  const plan={...options,slas:[{name:rawName,id:'sla1',target:97}]}
+  const draft=editor('kind=sla&slaId=sla1')
+  const classic=editor('kind=classic')
+  classic.backups.keep='1'
+  function Review({locale,messages}) {
+    const {ruleLabel,repeat,duration}=useScheduleLabel()
+    const summary=usePlanSummary()
+    for (const [rule,key] of Object.entries({
+      EveryDay:'Every day',Everyday:'Every day',WeekDays:'Weekdays',FirstDay:'First day',LastDay:'Last day',
+    })) assert.equal(ruleLabel(rule),messages[key],locale+' '+rule)
+    assert.equal(repeat(1,'Hour'),messages['Every hour'])
+    for(const [unit,count] of [['Hours',1],['Weeks',2],['Months',3]]) {
+      const expected=count.toLocaleString(locale,{style:'unit',unit:unit.toLowerCase().slice(0,-1),unitDisplay:'long'})
+      assert.equal(duration(count,unit),expected,locale+' '+unit)
+    }
+    const result=Object.fromEntries(summary(draft,plan))
+    assert.equal(result[messages['SLA template']],rawName+' · '+(0.97).toLocaleString(locale,{style:'percent'}))
+    assert.equal(Object.fromEntries(summary(classic,options))[messages.Retention],
+      (1).toLocaleString(locale,{style:'unit',unit:'day',unitDisplay:'long'}))
+    return null
+  }
+  for(const {code:locale} of LOCALES) {
+    const messages=require('../lib/i18n/messages/'+locale+'.json')
+    renderToStaticMarkup(React.createElement(I18nProvider,{initialLocale:locale,initialMessages:messages},
+      React.createElement(Review,{locale,messages})))
+  }
 })

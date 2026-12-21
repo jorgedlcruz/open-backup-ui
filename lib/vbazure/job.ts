@@ -24,6 +24,13 @@ function hour(value:unknown) {
 }
 function yes(value:unknown) { return typeof value==='boolean'?value:undefined }
 
+// The appliance can return a default weekday and exact date even when neither applies.
+function monthlyRule(rule:unknown, day:unknown, weekday:unknown) {
+  if(rule==='SelectedDay') return 'Day '+day
+  if(rule==='FirstDay'||rule==='LastDay') return rule
+  return [text(rule),text(weekday)].filter(Boolean).join(' ')
+}
+
 function makeSchedules(policy:Raw, template:Raw) {
   const schedules:Schedule[] = []
   for (const cadence of ['Daily','Weekly','Monthly','Yearly']) {
@@ -35,8 +42,7 @@ function makeSchedules(policy:Raw, template:Raw) {
       const hours = Array.isArray(config.hours)?config.hours.map(hour).filter(Boolean).join(', '):hour(item.startTime)
       const months = Array.isArray(config.selectedMonths) && config.selectedMonths.length===12 ? 'Every month' : list(config.selectedMonths)
       const timing = [text(item.month),months,list(config.selectedDays)||list(item.selectedDays)||text(item.dailyType),
-        item.yearlyLastDay?'Last day of year':text(item.type)==='SelectedDay'?'Day '+item.dayOfMonth:
-          [text(item.type),text(item.dayOfWeek)].filter(Boolean).join(' '),hours,
+        item.yearlyLastDay?'Last day of year':monthlyRule(item.type,item.dayOfMonth,item.dayOfWeek),hours,
         kind==='Snapshot' && (number(item.runsPerHour)??0)>1 && item.runsPerHour+' runs per hour'].filter(Boolean).join(' · ')
       schedules.push({cadence,kind,timing,destination:text(config.targetRepositoryId),
         retention:plural(config.snapshotsToKeep,'snapshot')||plural(retention.timeRetentionDuration,retention.retentionDurationType)||
@@ -52,7 +58,7 @@ function makeSchedules(policy:Raw, template:Raw) {
       const from = text(time.windowOpening), to = text(time.windowClosing)
       const timing = [item.createEvery && 'Every '+plural(item.createEvery,item.createUnit),
         list(item.selectedDays) || text(item.dailyType),list(item.selectedMonths),
-        item.monthlyType==='SelectedDay' ? 'Day '+item.exactDay : [text(item.monthlyType),text(item.dayOfWeek)].filter(Boolean).join(' '),
+        monthlyRule(item.monthlyType,item.exactDay,item.dayOfWeek),
         from && to && from!==to && from+' – '+to].filter(Boolean).join(' · ')
       schedules.push({cadence:cadence==='Archive'?'Monthly':cadence,kind:cadence==='Archive'?'Archive':kind,
         timing,retention:plural(item.storeFor,item.storeForUnit)})

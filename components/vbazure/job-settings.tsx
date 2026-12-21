@@ -5,6 +5,7 @@ import { useI18n } from '@/components/providers/i18n-provider'
 import { ArrowUpRight } from 'lucide-react'
 import { Empty, Panel } from '@/components/investigation/shared'
 import type { AzureJobDetail } from '@/lib/vbazure/job'
+import { useScheduleLabel } from './use-schedule-label'
 import { InventoryTable } from './inventory-table'
 import { hrefFor, Protection, useAzureFormats } from './presentation'
 import ops from '@/components/operations/operations.module.css'
@@ -41,26 +42,26 @@ const state = (value?:boolean) => value==null?'—':value?'Enabled':'Disabled'
 export function JobSettings({job}:{job:AzureJobDetail}) {
   const { number } = useAzureFormats()
   const { t, locale } = useI18n()
+  const { repeat, duration, ruleLabel, percent } = useScheduleLabel()
   const {policy,schedules,destinations} = job
   // Only the normalized schedule fields contain these tokens. Leave repository and policy names as supplied.
   function scheduleLabel(value:string) {
-    if (!value || locale==='en') return value || '—'
+    if (!value) return '—'
     const months = ['January','February','March','April','May','June','July','August','September','October','November','December']
     const part = (text:string):string => {
       const interval = /^(Every )?(\d+) (minute|hour|day|week|month|year|snapshot)s?$/.exec(text)
       if (interval) {
         const [,every,n,unit] = interval
-        const duration = unit==='snapshot' ? n+' '+t(n==='1'?'Snapshot':'Snapshots')
-          : Number(n).toLocaleString(locale,{style:'unit',unit,unitDisplay:'long'})
-        return every ? t('Every {interval}',{interval:duration}) : duration
+        if (unit==='snapshot') return number(Number(n))+' '+t(n==='1'?'Snapshot':'Snapshots')
+        return every ? repeat(Number(n),unit) : duration(Number(n),unit)
       }
       const repeated = /^(\d+) runs per hour$/.exec(text)
-      if (repeated) return t('{count} runs per hour',{count:repeated[1]})
-      if (/^Day \d+$/.test(text)) return t('Day {horizon}',{horizon:text.slice(4)})
+      if (repeated) return t('{count} runs per hour',{count:number(Number(repeated[1]))})
+      if (/^Day \d+$/.test(text)) return t('Day {n}',{n:number(Number(text.slice(4)))})
       const month = months.indexOf(text)
       if (month>=0) return new Date(Date.UTC(2024,month,1)).toLocaleDateString(locale,{month:'long',timeZone:'UTC'})
       if (/^(First|Second|Third|Fourth|Last) \w+$/.test(text)) return text.split(' ').map(word=>t(word)).join(' ')
-      return t(text==='EveryDay'?'Every day':text==='SelectedDays'?'Selected days':text)
+      return ruleLabel(text)
     }
     return value.split(' · ').map(section=>section.split(', ').map(part).join(', ')).join(' · ')
   }
@@ -89,12 +90,12 @@ export function JobSettings({job}:{job:AzureJobDetail}) {
       {policy.mode==='SLA' && <Panel title={t('Current service level')} subtitle={policy.templateName}
         action={<Link className={azure.headerLink} href={'/vbazure/sla?'+new URLSearchParams({policy:policy.id})}>{t('SLA Radar')} <ArrowUpRight size={13}/></Link>}>
         <div className={azure.inset}>
-          {job.templateThreshold!=null && <p className={azure.secondary}>{t('Target')} · {job.templateThreshold}%</p>}
+          {job.templateThreshold!=null && <p className={azure.secondary}>{t('Target')} · {percent(job.templateThreshold)}</p>}
           {policy.sla?.length ? policy.sla.map(item=><div className={azure.record} key={item.kind}>
             <Protection kinds={[item.kind]}/>
             <span className={item.status==='MissedSla'?ops.danger:item.status==='MetSla'?ops.success:ops.neutral}>
               {t(item.status.replace('Sla',' SLA').replace('NotExecuted','Not executed'))}
-              {item.percent!=null && ' · '+item.percent.toLocaleString(locale,{maximumFractionDigits:2})+'%'}
+              {item.percent!=null && ' · '+percent(item.percent)}
             </span>
           </div>) : <Empty>{t('No current SLA report.')}</Empty>}
         </div>

@@ -13,7 +13,14 @@ import base from './restore.module.css'
 import styles from './policy-wizard.module.css'
 
 type Props={editor:Editor; options:PolicyOptions; change:(fields:Partial<Editor>)=>void}
-const choices=(items:PolicyChoice[])=>items.map(item=>({...item,resourceGroupName:item.detail}))
+function useChoiceDetail() {
+  const {t}=useI18n()
+  const {percent}=useScheduleLabel()
+  const detail=(item:PolicyChoice)=>item.target!==undefined?percent(item.target):
+    [item.detail,item.tier && t(item.tier)].filter(Boolean).join(' · ')
+  const choices=(items:PolicyChoice[])=>items.map(item=>({...item,resourceGroupName:detail(item)}))
+  return {choices,detail}
+}
 
 function useClock() {
   const {t,formatDate,formatNumber}=useI18n()
@@ -60,6 +67,7 @@ function Schedule({type,plan,change}:{type:'snapshot'|'backup';plan:Plan;change:
 
 function Classic({editor,options,change}:Props) {
   const {t}=useI18n()
+  const {choices}=useChoiceDetail()
   return <>
     <div className={styles.row}>
       <div className={base.modes}>
@@ -94,6 +102,7 @@ export function SlaRules({sla}:{sla?:PolicyChoice}) {
 
 function Sla({editor,options,change,reload,busy}:Props & {reload:()=>void;busy:boolean}) {
   const {t}=useI18n()
+  const {choices}=useChoiceDetail()
   const sla=options.slas.find(item=>item.id===editor.slaId)
   const available=options.storage.filter(item=>!sla?.requiresArchive||item.hasArchive)
   const storage=available.find(item=>item.id===editor.storageId)
@@ -149,18 +158,20 @@ export function PolicyProtection(props:Props & {reload:()=>void;busy:boolean}) {
 export function usePlanSummary() {
   const {t,formatNumber}=useI18n()
   const {time,frequency}=useClock()
+  const {duration}=useScheduleLabel()
+  const {detail}=useChoiceDetail()
   return (editor:Editor,options:PolicyOptions):[string,string][]=>{
     const rows:[string,string][]=[]
     const {snapshots,backups}=editor
     if(editor.kind==='classic') {
       const when=(plan:Plan)=>[frequency(plan.interval),time(plan.hour)].join(' · ')
       rows.push([t('Run on'),(editor.weekdaysOnly?t('Weekdays'):t('Every day'))+' · '+(options.timeZone||'—')])
-      if(snapshots.on) rows.push([t('Snapshot schedule'),when(snapshots)],[t('Snapshots to keep'),snapshots.keep])
-      if(backups.on) rows.push([t('Backup schedule'),when(backups)],[t('Retention'),t('{count} days',{count:backups.keep})],
+      if(snapshots.on) rows.push([t('Snapshot schedule'),when(snapshots)],[t('Snapshots to keep'),formatNumber(Number(snapshots.keep))])
+      if(backups.on) rows.push([t('Backup schedule'),when(backups)],[t('Retention'),duration(Number(backups.keep),'day')],
         [t('Backup repository'),options.repositories.find(r=>r.id===editor.repositoryId)?.name||'—'])
     } else {
       const sla=options.slas.find(row=>row.id===editor.slaId)
-      if(sla) rows.push([t('SLA template'),[sla.name,sla.detail].filter(Boolean).join(' · ')])
+      if(sla) rows.push([t('SLA template'),[sla.name,detail(sla)].filter(Boolean).join(' · ')])
       if(sla?.requiresStorage)rows.push([t('Storage profile'),options.storage.find(s=>s.id===editor.storageId&&(!sla.requiresArchive||s.hasArchive))?.name||'—'])
     }
     rows.push([t('Policy status'),editor.enabled?t('Enabled'):t('Disabled')],[t('Retry attempts'),formatNumber(Number(editor.retryCount))])

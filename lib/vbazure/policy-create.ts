@@ -6,6 +6,8 @@ export type PolicyChoice = {
   id: string
   name: string
   detail?: string
+  tier?: string
+  target?: number
   schedules?: Schedule[]
   requiresStorage?: boolean
   requiresArchive?: boolean

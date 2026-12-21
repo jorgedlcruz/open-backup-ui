@@ -26,9 +26,9 @@ const assignment=(row:PolicyTemplate)=>row.assigned===undefined?'Not reported':r
 
 
 function TemplateDetails({kind,source,row,close}:{kind:TemplateKind;source:string;row:PolicyTemplate;close:()=>void}) {
-  const {t,formatNumber}=useI18n()
+  const {t}=useI18n()
   const {stamp}=useAzureFormats()
-  const {timing,retention}=useScheduleLabel()
+  const {timing,retention,percent}=useScheduleLabel()
   const query=new URLSearchParams({kind:'sla',source,[kind==='sla'?'slaId':'storageId']:row.id})
   const assignments=useEvidence(useCallback((signal:AbortSignal)=>
     applicationRequest<{policies:Option[];complete:boolean}>(endpoint+new URLSearchParams({kind,source,assignments:row.id}),{signal}),
@@ -43,8 +43,8 @@ function TemplateDetails({kind,source,row,close}:{kind:TemplateKind;source:strin
         {row.description && <p className="break-words">{row.description}</p>}
         <dl className={ui.info}>
           <dt>{t('Protection')}</dt><dd><Protection kinds={row.protection}/></dd>
-          {row.met!==undefined && <><dt>{t('Target met')}</dt><dd>{formatNumber(row.met)}%</dd></>}
-          {row.missed!==undefined && <><dt>{t('Missed below')}</dt><dd>{formatNumber(row.missed)}%</dd></>}
+          {row.met!==undefined && <><dt>{t('Target met')}</dt><dd>{percent(row.met)}</dd></>}
+          {row.missed!==undefined && <><dt>{t('Missed below')}</dt><dd>{percent(row.missed)}</dd></>}
           {row.cbt!==undefined && <><dt>{t('Changed block tracking')}</dt><dd>{row.cbt?t('Enabled'):t('Disabled')}</dd></>}
           {row.healthCheck!==undefined && <><dt>{t('Health check')}</dt><dd>{row.healthCheck?t('Enabled'):t('Disabled')}</dd></>}
           {row.modified && <><dt>{t('Last modified')}</dt><dd>{stamp(row.modified)} UTC</dd></>}
@@ -79,7 +79,7 @@ function TemplateDetails({kind,source,row,close}:{kind:TemplateKind;source:strin
 
 export function PolicyTemplates({kind}:{kind:TemplateKind}) {
   const {t,formatNumber}=useI18n()
-  const {timing,retention}=useScheduleLabel()
+  const {timing,retention,percent}=useScheduleLabel()
   const {stamp}=useAzureFormats()
   const params=useSearchParams()
   const [revision,refresh]=useState(0)
@@ -123,7 +123,7 @@ export function PolicyTemplates({kind}:{kind:TemplateKind}) {
               <span key={s.kind+s.cadence}>{t(s.kind)} · {timing(s)} · {retention(s)}</span>)}
               {r.schedules.length>2 && <button className={ui.headerLink} onClick={()=>open(r.id)}>+{formatNumber(r.schedules.length-2)}</button>}
             </div>},
-          {id:'target',label:t('SLA target'),value:(r:PolicyTemplate)=>r.met,render:(r:PolicyTemplate)=>r.met!==undefined?formatNumber(r.met)+'%':'—'},
+          {id:'target',label:t('SLA target'),value:(r:PolicyTemplate)=>r.met,render:(r:PolicyTemplate)=>r.met!==undefined?percent(r.met):'—'},
           {id:'modified',label:t('Last modified')+' (UTC)',value:(r:PolicyTemplate)=>r.modified,render:(r:PolicyTemplate)=>stamp(r.modified)},
         ]:[
           {id:'backup',label:t('Backup repository'),value:(r:PolicyTemplate)=>r.destinations.find(d=>!d.region && d.kind==='Backup')?.name},

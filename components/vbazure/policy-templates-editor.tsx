@@ -11,6 +11,7 @@ import { applicationRequest, ApplicationRequestError } from '@/lib/api/applicati
 import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { intervals, minuteIntervals, type Placement, type Frequency, type PlacementOptions, type Option,
   type PolicyTemplate, type TemplateKind, type TemplateDraft } from '@/lib/vbazure/policy-templates'
+import { useScheduleLabel } from './use-schedule-label'
 import { Picker } from './restore-placement'
 import form from './restore.module.css'
 import ui from './azure.module.css'
@@ -35,7 +36,8 @@ function Count({label,value,change,min=1,max=9999}:{label:string;value:number;ch
 }
 
 function SlaSettings({plan,change}:{plan:Sla;change:(p:Sla)=>void}) {
-  const {t,locale}=useI18n()
+  const {t}=useI18n()
+  const {repeat}=useScheduleLabel()
   return <>
     {(['snapshot','backup'] as const).map(key=>{
       const snapshot=key==='snapshot', current=plan[key]
@@ -54,9 +56,7 @@ function SlaSettings({plan,change}:{plan:Sla;change:(p:Sla)=>void}) {
           <label className={form.field}>{t('Frequency')}
             <select value={choices.findIndex(c=>c.unit===current.unit && c.interval===current.interval)}
               onChange={e=>update({...current,...choices[Number(e.target.value)]})}>
-              {choices.map((c,index)=><option key={index} value={index}>{t('Every {interval}',{
-                interval:c.interval.toLocaleString(locale,{style:'unit',unit:c.unit.toLowerCase(),unitDisplay:'long'}),
-              })}</option>)}
+              {choices.map((c,index)=><option key={index} value={index}>{repeat(c.interval,c.unit)}</option>)}
             </select>
           </label>
           <Count label={t('Retention (days)')} value={current.days} change={days=>update({...current,days})}/>
@@ -125,10 +125,9 @@ function StorageSettings({plan,options,change}:{plan:Storage;options:PlacementOp
 }
 
 function Review({draft,options}:{draft:TemplateDraft;options?:PlacementOptions|null}) {
-  const {t,locale,formatNumber}=useI18n()
-  const every=(frequency:Frequency)=>t('Every {interval}',{interval:frequency.interval.toLocaleString(locale,{
-    style:'unit',unit:frequency.unit.toLowerCase(),unitDisplay:'long',
-  })})+' · '+frequency.days.toLocaleString(locale,{style:'unit',unit:'day',unitDisplay:'long'})
+  const {t}=useI18n()
+  const {duration,repeat,percent}=useScheduleLabel()
+  const every=(frequency:Frequency)=>repeat(frequency.interval,frequency.unit)+' · '+duration(frequency.days,'day')
   const repository=(id:string)=>options?.repositories.find(r=>r.id===id)?.name
   return <>
     <div><h3>{draft.name}</h3><p className={ui.secondary}>{draft.description}</p></div>
@@ -136,9 +135,9 @@ function Review({draft,options}:{draft:TemplateDraft;options?:PlacementOptions|n
       <dt>{t('Snapshots')}</dt><dd>{draft.snapshot?every(draft.snapshot):t('Disabled')}</dd>
       <dt>{t('Backups')}</dt><dd>{draft.backup?every(draft.backup):t('Disabled')}</dd>
       {draft.backup && <><dt>{t('Changed block tracking')}</dt><dd>{draft.cbt?t('Enabled'):t('Disabled')}</dd></>}
-      {draft.archiveMonths && <><dt>{t('Archive')}</dt><dd>{t('Archive on the first day of each month')} · {draft.archiveMonths.toLocaleString(locale,{style:'unit',unit:'month',unitDisplay:'long'})}</dd></>}
-      <dt>{t('Target met')}</dt><dd>{formatNumber(draft.met)}%</dd>
-      <dt>{t('Missed below')}</dt><dd>{formatNumber(draft.missed)}%</dd>
+      {draft.archiveMonths && <><dt>{t('Archive')}</dt><dd>{t('Archive on the first day of each month')} · {duration(draft.archiveMonths,'month')}</dd></>}
+      <dt>{t('Target met')}</dt><dd>{percent(draft.met)}</dd>
+      <dt>{t('Missed below')}</dt><dd>{percent(draft.missed)}</dd>
     </dl>:(['backup','archive'] as const).map(key=>{
       const target=draft[key]
       return target && <section className={styles.block} key={key}>

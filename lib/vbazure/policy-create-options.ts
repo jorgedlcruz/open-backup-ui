@@ -74,7 +74,7 @@ export async function policyOptions(client: AzureClient): Promise<PolicyOptions>
     source: { id:client.id, name:client.name },
     accounts: list.map(a => ({ id:text(a.accountId), name:text(a.name) })),
     repositories: choices(repositories.filter(backupRepository), row => ({
-      detail: [text(row.regionName),text(row.storageTier)].filter(Boolean).join(' · '),
+      detail: text(row.regionName), tier: text(row.storageTier),
     })),
     slas: choices(slas.filter(row => {
       const config = slaSettings(row)
@@ -82,7 +82,7 @@ export async function policyOptions(client: AzureClient): Promise<PolicyOptions>
     }), row => {
       const { requiresStorage, requiresArchive } = slaSettings(row)
       const target = number(record(record(row.slaConfiguration).threshold).metTargetAbove)
-      return { requiresStorage, requiresArchive, schedules:templateRow(row,'sla')?.schedules, detail: target === undefined ? text(row.description) : target + '%' }
+      return { requiresStorage, requiresArchive, schedules:templateRow(row,'sla')?.schedules, target, detail: target === undefined ? text(row.description) : undefined }
     }),
     storage: choices(storage.filter(row => storageSettings(row).hasBackup), row => ({
       hasArchive: storageSettings(row).hasArchive,
