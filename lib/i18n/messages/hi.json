@@ -6389,6 +6389,8 @@
   "Select a saved Microsoft Azure connection to publish these widgets.": "इन विजेट को प्रकाशित करने के लिए सहेजा गया Microsoft Azure कनेक्शन चुनें।",
   "Microsoft Azure": "Microsoft Azure",
   "Azure Lens": "Azure Lens",
+  "Your default opens when you enter Azure Lens or sign in to Azure in this browser.": "इस ब्राउज़र में Azure Lens खोलने या Azure में साइन इन करने पर आपका डिफ़ॉल्ट दृश्य खुलेगा।",
+  "Choose the Azure view that opens after sign-in in this browser": "इस ब्राउज़र में साइन इन के बाद खुलने वाला Azure दृश्य चुनें",
   "SLA Radar": "SLA Radar",
   "Recovery Readiness": "पुनर्प्राप्ति की तैयारी",
   "Azure access": "Azure तक पहुँच",
@@ -7098,5 +7100,10 @@
   "For billing only, use Cost Management Reader on each selected subscription.": "केवल बिलिंग के लिए हर चुनी गई सदस्यता में Cost Management Reader भूमिका का उपयोग करें।",
   "Resource group filters limit the costs shown here. The app can read the entire subscription.": "संसाधन समूह के फ़िल्टर केवल यहाँ दिखाई गई लागत को सीमित करते हैं। ऐप पूरी सदस्यता का डेटा पढ़ सकता है।",
   "Check billing visibility and Reader or Cost Management Reader access.": "बिलिंग की दृश्यता और Reader या Cost Management Reader की अनुमतियाँ जाँचें।",
-  "You need permission to register an app and assign roles in each subscription.": "आपको ऐप पंजीकृत करने और हर सदस्यता में भूमिकाएँ असाइन करने की अनुमति चाहिए।"
+  "You need permission to register an app and assign roles in each subscription.": "आपको ऐप पंजीकृत करने और हर सदस्यता में भूमिकाएँ असाइन करने की अनुमति चाहिए।",
+  "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.": "HTTP पर क्लाइंट सीक्रेट दर्ज करने का विकल्प बंद है। दूसरे डिवाइस से HTTPS का उपयोग करें या Open Backup UI सर्वर पर localhost खोलें।",
+  "Open on localhost": "localhost पर खोलें",
+  "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "क्या आपने ऐप पहले ही बना लिया है? उसके appId और password के मान इस्तेमाल करें और वही सदस्यताएँ चुनें। स्क्रिप्ट दोबारा न चलाएँ।",
+  "Azure is limiting billing requests. Retrying at {time}.": "Azure बिलिंग अनुरोधों की संख्या सीमित कर रहा है। {time} पर फिर से कोशिश की जाएगी।",
+  "Showing costs from {time}.": "{time} के लागत डेटा को दिखाया जा रहा है।"
 }

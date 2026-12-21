@@ -48,6 +48,7 @@ function loadRoutes() {
   } finally { Module._load = original }
 }
 const { access, costs, client, reader } = loadRoutes()
+const { storeReader } = require('../lib/server/azure-access.ts')
 const { azureReaderCommand } = require('../lib/vbazure/azure-access.ts')
 const app = 'https://console.example.test'
 const accessPath = '/api/vbazure/azure-access'
@@ -82,9 +83,10 @@ function fixture(t) {
     const request = new EventEmitter()
     request.end = body => {
       site.calls.push({ ...options, body })
-      function respond(status, data) {
+      function respond(status, data, headers = {}) {
         const res = Readable.from(data ? [Buffer.from(JSON.stringify(data))] : [])
         res.statusCode = status
+        res.headers = headers
         cb(res)
       }
       if (options.hostname === 'login.microsoftonline.com') {
@@ -97,7 +99,7 @@ function fixture(t) {
       } })
       if (options.path.includes('/Microsoft.CostManagement/query?')) {
         site.beforeBill?.()
-        if (site.billingStatus !== 200) return respond(site.billingStatus)
+        if (site.billingStatus !== 200) return respond(site.billingStatus, undefined, site.billingHeaders)
         return respond(200, { properties: { columns: ['PreTaxCost', 'Currency', 'UsageDate'].map(name => ({ name })),
           nextLink: site.more, rows: [[4.5, 'USD', Number(new Date().toISOString().slice(0, 8).replaceAll('-', '') + '01')]] } })
       }
@@ -124,6 +126,7 @@ const post = (action, fields = {}, headers = {}, origin = app) => receive(access
 })))
 const save = (changes = {}) => post('save', { reader: { ...site.reader, ...changes } })
 const file = async () => path.join(scratch, 'data', 'azure-access', (await client()).historyScope + '.json')
+const billingCalls = () => site.calls.filter(call => call.path.includes('/Microsoft.CostManagement/query?')).length
 
 test('Cloud Shell creates one Reader app scoped exactly to the selected subscriptions', () => {
   const other = randomUUID()
@@ -192,6 +195,7 @@ test('Verified access encrypts credentials, keeps tokens on their intended hosts
   const s = fixture(t)
   const verified = await post('save', { reader: s.reader }, {}, 'http://127.0.0.1:3136')
   assert.deepEqual(verified, { status: 200, body: { costs: 1, hasRows: true, vm: true, network: true } })
+  assert.equal(billingCalls(), 1)
   const raw = fs.readFileSync(await file(), 'utf8')
   assert.deepEqual(Object.keys(JSON.parse(raw)), ['encrypted'])
   assert.doesNotMatch(raw, /fixture-secret|Backup|azure-only-token/)
@@ -203,8 +207,10 @@ test('Verified access encrypts credentials, keeps tokens on their intended hosts
   assert.equal(actual.body.comparisons[0].reason, 'no-overlap')
   const count = s.calls.length
   assert.deepEqual((await actuals()).body, actual.body)
+  assert.equal(billingCalls(), 1, 'opening Cost Atlas should reuse the billing query from Save')
   assert.equal(s.calls.length, count)
   await actuals(s.selected, true)
+  assert.equal(billingCalls(), 2)
   assert.equal(s.calls.length, count + 1)
   const [login, billing] = s.calls
   assert.equal(login.hostname, 'login.microsoftonline.com')
@@ -217,6 +223,89 @@ test('Verified access encrypts credentials, keeps tokens on their intended hosts
     call.headers.Authorization === 'Bearer azure-only-token' && !call.body?.includes(s.reader.secret)))
   assert.ok(s.reads.every(({ url, options }) => url.hostname === s.first.host && options.method === 'GET' &&
     options.headers.Authorization === 'Bearer veeam-only-token' && !options.body && !url.href.includes(s.reader.secret)))
+})
+
+test('Saved charges expire and refresh on the next ordinary Cost Atlas read', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T12:00:00Z') })
+  fixture(t)
+  assert.equal((await save()).status, 200)
+  t.mock.timers.tick(4 * 60 * 60_000 - 60_000)
+  const original = await actuals()
+  assert.equal(original.body.asOf, '2026-12-19T12:00:00.000Z')
+  assert.equal(billingCalls(), 1)
+  t.mock.timers.tick(2 * 60_000)
+  const refreshed = await actuals()
+  assert.equal(refreshed.body.asOf, '2026-12-19T16:01:00.000Z')
+  assert.equal(billingCalls(), 2)
+})
+
+test('A throttled refresh keeps the original charges and timestamp until Azure QPU retry time', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T12:00:00Z') })
+  const s = fixture(t)
+  assert.equal((await save()).status, 200)
+  const original = await actuals()
+  assert.equal(original.body.scopes[0].totals[0].amount, 4.5)
+  t.mock.timers.tick(30_000)
+  s.billingStatus = 429
+  s.billingHeaders = { 'x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after': '137' }
+  const limited = await actuals(s.selected, true)
+  assert.equal(limited.status, 200)
+  assert.equal(limited.body.status, 'ready')
+  assert.equal(limited.body.retryAt, '2026-12-19T12:02:47.000Z')
+  assert.equal(limited.body.asOf, original.body.asOf)
+  assert.deepEqual(limited.body.scopes, original.body.scopes)
+  assert.deepEqual(limited.body.comparisons, original.body.comparisons)
+  assert.equal(billingCalls(), 2)
+  s.billingStatus = 200
+  t.mock.timers.tick(136_000)
+  assert.deepEqual(await actuals(), limited)
+  assert.deepEqual(await actuals(s.selected, true), limited)
+  assert.equal(billingCalls(), 2)
+  t.mock.timers.tick(2_000)
+  const recovered = await actuals(s.selected, true)
+  assert.equal(recovered.body.status, 'ready')
+  assert.equal(recovered.body.retryAt, undefined)
+  assert.equal(recovered.body.asOf, '2026-12-19T12:02:48.000Z')
+  assert.equal(billingCalls(), 3)
+})
+
+test('A throttled appliance without cached charges cannot borrow them from the same reader on another source', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-19T12:00:00Z') })
+  const s = fixture(t)
+  assert.equal((await save()).status, 200)
+  const original = await actuals()
+  s.selected = s.other.id
+  // An existing connection at process startup has credentials but no in-memory charges.
+  await storeReader(await client(), s.reader)
+  s.billingStatus = 429
+  s.billingHeaders = { 'retry-after': '90' }
+  const limited = await actuals()
+  assert.equal(limited.status, 200)
+  assert.equal(limited.body.source, s.other.id)
+  assert.equal(limited.body.status, 'throttled')
+  assert.equal(limited.body.retryAt, '2026-12-19T12:01:30.000Z')
+  assert.equal(limited.body.scopes, undefined)
+  assert.equal(limited.body.asOf, undefined)
+  assert.deepEqual(await actuals(s.selected, true), limited)
+  s.selected = s.first.id
+  assert.deepEqual(await actuals(), original)
+  assert.equal(billingCalls(), 2)
+})
+
+test('A billing permission denial clears old charges even if the following request is throttled', async t => {
+  const s = fixture(t)
+  assert.equal((await save()).status, 200)
+  assert.equal((await actuals()).body.status, 'ready')
+  s.billingStatus = 403
+  const denied = await actuals(s.selected, true)
+  assert.equal(denied.status, 502)
+  assert.equal(denied.body.scopes, undefined)
+  s.billingStatus = 429
+  const limited = await actuals()
+  assert.equal(limited.status, 200)
+  assert.equal(limited.body.status, 'throttled')
+  assert.equal(limited.body.scopes, undefined)
+  assert.equal(billingCalls(), 3)
 })
 
 test('Failed replacement and source changes cannot overwrite or expose another reader', async t => {
@@ -247,6 +336,7 @@ test('204 means no charges reported, partial billing fails closed and disconnect
   const actual = await actuals()
   assert.deepEqual(actual.body.comparisons, [])
   assert.deepEqual(actual.body.scopes[0].totals, [])
+  assert.equal(billingCalls(), 1, 'a verified 204 is a real empty billing result')
   s.billingStatus = 200
   s.more = 'https://other.example.test'
   assert.equal((await actuals(s.selected, true)).status, 502)

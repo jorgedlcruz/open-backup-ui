@@ -28,13 +28,15 @@ function sidebar(pathname, configuredPlatforms) {
    createElement(AppSidebar, {configuredPlatforms}))))));
 }
 
-test('Azure Lens groups six views independently of Protection Lens and selects Overview at the root', () => {
- const routes = ['/vbazure', '/vbazure/atlas', '/vbazure/sla', '/vbazure/recovery-readiness', '/vbazure/cost-atlas', '/vbazure/workers'];
+test('Azure Lens groups six explicit views independently of the preferred landing link', () => {
+ const routes = ['/vbazure/overview', '/vbazure/atlas', '/vbazure/sla', '/vbazure/recovery-readiness', '/vbazure/cost-atlas', '/vbazure/workers'];
  for (const route of routes) {
   const menu = sidebar(route, ['vbazure', 'vbr']);
   const group = menu.querySelector('#sidebar-workspace-vbazure');
   assert.equal(group.querySelector('button[aria-controls="sidebar-azure-lens"]').getAttribute('aria-expanded'), 'true');
   assert.deepEqual(group.querySelectorAll('#sidebar-azure-lens a').map(a => a.getAttribute('href')), routes);
+  assert.equal(group.querySelector('a').getAttribute('href'), '/vbazure');
+  assert.deepEqual(breadcrumbsForPath(route).slice(1), [{label:'Azure Lens',href:'/vbazure'}, {label:navigationLabels[route]}]);
   assert.deepEqual(group.querySelectorAll('a[aria-current="page"]').map(a => a.getAttribute('href')), [route]);
   assert.equal(menu.querySelector('#sidebar-protection-lens'), null);
  }

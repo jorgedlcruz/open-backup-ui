@@ -6389,6 +6389,8 @@
   "Select a saved Microsoft Azure connection to publish these widgets.": "Select a saved Microsoft Azure connection to publish these widgets.",
   "Microsoft Azure": "Microsoft Azure",
   "Azure Lens": "Azure Lens",
+  "Your default opens when you enter Azure Lens or sign in to Azure in this browser.": "Your default opens when you enter Azure Lens or sign in to Azure in this browser.",
+  "Choose the Azure view that opens after sign-in in this browser": "Choose the Azure view that opens after sign-in in this browser",
   "SLA Radar": "SLA Radar",
   "Recovery Readiness": "Recovery Readiness",
   "Azure access": "Azure access",
@@ -7098,5 +7100,10 @@
   "For billing only, use Cost Management Reader on each selected subscription.": "For billing only, use Cost Management Reader on each selected subscription.",
   "Resource group filters limit the costs shown here. The app can read the entire subscription.": "Resource group filters limit the costs shown here. The app can read the entire subscription.",
   "Check billing visibility and Reader or Cost Management Reader access.": "Check billing visibility and Reader or Cost Management Reader access.",
-  "You need permission to register an app and assign roles in each subscription.": "You need permission to register an app and assign roles in each subscription."
+  "You need permission to register an app and assign roles in each subscription.": "You need permission to register an app and assign roles in each subscription.",
+  "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.": "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.",
+  "Open on localhost": "Open on localhost",
+  "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.",
+  "Azure is limiting billing requests. Retrying at {time}.": "Azure is limiting billing requests. Retrying at {time}.",
+  "Showing costs from {time}.": "Showing costs from {time}."
 }

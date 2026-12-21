@@ -6389,6 +6389,8 @@
   "Select a saved Microsoft Azure connection to publish these widgets.": "これらのウィジェットを公開するには、保存済みの Microsoft Azure 接続を選択してください。",
   "Microsoft Azure": "Microsoft Azure",
   "Azure Lens": "Azure Lens",
+  "Your default opens when you enter Azure Lens or sign in to Azure in this browser.": "このブラウザーで Azure Lens を開くか Azure にログインすると、既定のビューが開きます。",
+  "Choose the Azure view that opens after sign-in in this browser": "このブラウザーでログイン後に開く Azure ビューを選択",
   "SLA Radar": "SLA Radar",
   "Recovery Readiness": "復元の準備状況",
   "Azure access": "Azure へのアクセス",
@@ -7098,5 +7100,10 @@
   "For billing only, use Cost Management Reader on each selected subscription.": "請求情報のみが必要な場合は、選択した各サブスクリプションで Cost Management Reader ロールを使用してください。",
   "Resource group filters limit the costs shown here. The app can read the entire subscription.": "リソースグループのフィルターは、ここに表示されるコストにのみ適用されます。アプリにはサブスクリプション全体の読み取り権限があります。",
   "Check billing visibility and Reader or Cost Management Reader access.": "請求情報の表示設定と Reader または Cost Management Reader の権限を確認してください。",
-  "You need permission to register an app and assign roles in each subscription.": "アプリを登録し、各サブスクリプションでロールを割り当てる権限が必要です。"
+  "You need permission to register an app and assign roles in each subscription.": "アプリを登録し、各サブスクリプションでロールを割り当てる権限が必要です。",
+  "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.": "HTTP ではクライアントシークレットを入力できません。別のデバイスから HTTPS で接続するか、Open Backup UI サーバーで localhost を開いてください。",
+  "Open on localhost": "localhost で開く",
+  "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "アプリは作成済みですか？そのアプリの appId と password の値を使用し、同じサブスクリプションを選択してください。スクリプトは再実行しないでください。",
+  "Azure is limiting billing requests. Retrying at {time}.": "Azure が課金情報のリクエストを制限しています。{time} に再試行します。",
+  "Showing costs from {time}.": "{time} 時点のコストを表示しています。"
 }

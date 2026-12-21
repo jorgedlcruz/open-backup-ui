@@ -2,6 +2,9 @@
 .card[data-lens=atlas], .card[data-lens=workers] { --lens-tint:var(--ops-chart-active) }
 .card[data-lens=sla], .card[data-lens=readiness] { --lens-tint:var(--ops-chart-warning) }
 .viewing { margin-left:auto }
+.foot small { margin-top:0 }
+.foot button { flex:none; max-width:58%; line-height:1.3 }
+.foot button svg { flex:none }
 .figure { max-width:40%; overflow-wrap:anywhere }
 .figure strong { font-size:clamp(18px,2vw,23px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .ring { width:22%; max-width:62px }
@@ -19,5 +22,6 @@
   .content .card p { margin:4px 0 }
   .content .chart svg { max-height:54px }
   .content .chart { min-height:66px }
+  .content .foot { padding-block:1px }
   .links { margin-top:7px; padding-top:4px }
 }

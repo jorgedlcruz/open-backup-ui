@@ -1,5 +1,6 @@
 // Open Backup UI v1.6.0
 import { lenses } from '../lens/navigation'
+import { azureLenses } from '../vbazure/navigation'
 import { pluginPlatforms } from '../inventory-catalog/platforms'
 import { recoverySessionReference } from '../vbm-recovery/presentation'
 
@@ -26,7 +27,7 @@ export const navigationLabels: Record<string,string> = {
   '/settings/ai-settings':'AI Integrations', '/settings/mcp':'MCP', '/settings/telemetry':'Telemetry',
   '/settings/identity/users':'Users', '/settings/identity/roles':'Roles', '/settings/identity/applications':'Applications',
   '/vro':'Recovery Plans', '/k10':'Overview',
-  '/vbazure':'Overview', '/vbazure/atlas':'Object Atlas', '/vbazure/cost-atlas':'Cost Atlas',
+  '/vbazure':'Azure Lens', '/vbazure/overview':'Overview', '/vbazure/atlas':'Object Atlas', '/vbazure/cost-atlas':'Cost Atlas',
   '/vbazure/sla':'SLA Radar', '/vbazure/workers':'Worker Insights',
   '/vbazure/jobs':'Jobs & Policies', '/vbazure/objects':'Protected Data', '/vbazure/sessions':'Sessions',
   '/vbazure/recovery-center':'Recovery Center',
@@ -65,6 +66,8 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
   const trail:Breadcrumb[]=[{label:sectionNames[section] || defaults[section]}]
   const parent=(href:string)=>({label:navigationLabels[href],href})
   if(path==='/vbazure/restore')return [...trail,parent('/vbazure/recovery-center'),{label:'Recovery'}]
+  const azureLens=azureLenses.find(item=>item.href===path)
+  if(azureLens)return [...trail,parent('/vbazure'),{label:azureLens.title}]
   const lens=lenses.find(item=>item.href===path)
   if(lens)return [...trail,parent('/vbr/lens'),{label:lens.title}]
   if(path==='/vbr/lens/deployment/bottlenecks')return [...trail,parent('/vbr/lens'),{label:'Deployment insights',href:'/vbr/lens/deployment'},{label:'Bottleneck sessions'}]

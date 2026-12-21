@@ -6389,6 +6389,8 @@
   "Select a saved Microsoft Azure connection to publish these widgets.": "이 위젯을 게시하려면 저장된 Microsoft Azure 연결을 선택하세요.",
   "Microsoft Azure": "Microsoft Azure",
   "Azure Lens": "Azure Lens",
+  "Your default opens when you enter Azure Lens or sign in to Azure in this browser.": "이 브라우저에서 Azure Lens에 들어가거나 Azure에 로그인하면 기본 보기가 열립니다.",
+  "Choose the Azure view that opens after sign-in in this browser": "이 브라우저에서 로그인 후 열 Azure 보기 선택",
   "SLA Radar": "SLA Radar",
   "Recovery Readiness": "복구 준비 상태",
   "Azure access": "Azure 액세스",
@@ -7098,5 +7100,10 @@
   "For billing only, use Cost Management Reader on each selected subscription.": "청구 정보만 필요한 경우 선택한 각 구독에서 Cost Management Reader 역할을 사용하세요.",
   "Resource group filters limit the costs shown here. The app can read the entire subscription.": "리소스 그룹 필터는 여기에 표시되는 비용만 제한합니다. 앱에는 전체 구독에 대한 읽기 권한이 있습니다.",
   "Check billing visibility and Reader or Cost Management Reader access.": "청구 정보 표시 설정과 Reader 또는 Cost Management Reader 권한을 확인하세요.",
-  "You need permission to register an app and assign roles in each subscription.": "앱을 등록하고 각 구독에서 역할을 할당할 권한이 필요합니다."
+  "You need permission to register an app and assign roles in each subscription.": "앱을 등록하고 각 구독에서 역할을 할당할 권한이 필요합니다.",
+  "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.": "HTTP에서는 클라이언트 암호를 입력할 수 없습니다. 다른 기기에서 HTTPS로 접속하거나 Open Backup UI 서버에서 localhost를 여세요.",
+  "Open on localhost": "localhost에서 열기",
+  "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "이미 앱을 만드셨나요? 해당 앱의 appId와 password 값을 사용하고 같은 구독을 선택하세요. 스크립트를 다시 실행하지 마세요.",
+  "Azure is limiting billing requests. Retrying at {time}.": "Azure에서 청구 정보 요청을 제한하고 있습니다. {time}에 다시 시도합니다.",
+  "Showing costs from {time}.": "{time} 기준 비용을 표시합니다."
 }

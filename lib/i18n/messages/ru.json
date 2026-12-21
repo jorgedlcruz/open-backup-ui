@@ -6389,6 +6389,8 @@
   "Select a saved Microsoft Azure connection to publish these widgets.": "Выберите сохранённое подключение к Microsoft Azure, чтобы опубликовать эти виджеты.",
   "Microsoft Azure": "Microsoft Azure",
   "Azure Lens": "Azure Lens",
+  "Your default opens when you enter Azure Lens or sign in to Azure in this browser.": "В этом браузере при переходе в Azure Lens или входе в Azure открывается вид по умолчанию.",
+  "Choose the Azure view that opens after sign-in in this browser": "Выберите вид Azure, который откроется после входа в этом браузере",
   "SLA Radar": "SLA Radar",
   "Recovery Readiness": "Готовность к восстановлению",
   "Azure access": "Доступ к Azure",
@@ -7098,5 +7100,10 @@
   "For billing only, use Cost Management Reader on each selected subscription.": "Для доступа только к данным о расходах используйте роль Cost Management Reader в каждой выбранной подписке.",
   "Resource group filters limit the costs shown here. The app can read the entire subscription.": "Фильтры групп ресурсов ограничивают отображаемые здесь затраты. Приложение имеет доступ на чтение ко всей подписке.",
   "Check billing visibility and Reader or Cost Management Reader access.": "Проверьте видимость данных о расходах и наличие роли Reader или Cost Management Reader.",
-  "You need permission to register an app and assign roles in each subscription.": "Вам нужны разрешения на регистрацию приложения и назначение ролей в каждой подписке."
+  "You need permission to register an app and assign roles in each subscription.": "Вам нужны разрешения на регистрацию приложения и назначение ролей в каждой подписке.",
+  "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.": "Ввод секрета клиента по HTTP отключён. Подключитесь с другого устройства по HTTPS или откройте localhost на сервере Open Backup UI.",
+  "Open on localhost": "Открыть на localhost",
+  "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "Уже создали приложение? Используйте его значения appId и password и выберите те же подписки. Не запускайте скрипт повторно.",
+  "Azure is limiting billing requests. Retrying at {time}.": "Azure ограничивает число запросов к данным о расходах. Повторная попытка в {time}.",
+  "Showing costs from {time}.": "Показаны расходы по состоянию на {time}."
 }

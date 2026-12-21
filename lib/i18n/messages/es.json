@@ -6389,6 +6389,8 @@
   "Select a saved Microsoft Azure connection to publish these widgets.": "Seleccione una conexión guardada de Microsoft Azure para publicar estos widgets.",
   "Microsoft Azure": "Microsoft Azure",
   "Azure Lens": "Azure Lens",
+  "Your default opens when you enter Azure Lens or sign in to Azure in this browser.": "Tu vista predeterminada se abre al entrar en Azure Lens o iniciar sesión en Azure en este navegador.",
+  "Choose the Azure view that opens after sign-in in this browser": "Elige la vista de Azure que se abre al iniciar sesión en este navegador",
   "SLA Radar": "SLA Radar",
   "Recovery Readiness": "Preparación para la recuperación",
   "Azure access": "Acceso a Azure",
@@ -7098,5 +7100,10 @@
   "For billing only, use Cost Management Reader on each selected subscription.": "Si solo necesitas consultar la facturación, usa Cost Management Reader en cada suscripción seleccionada.",
   "Resource group filters limit the costs shown here. The app can read the entire subscription.": "Los filtros de grupos de recursos limitan los costes que se muestran aquí. La aplicación puede leer toda la suscripción.",
   "Check billing visibility and Reader or Cost Management Reader access.": "Comprueba la visibilidad de la facturación y los permisos de Reader o Cost Management Reader.",
-  "You need permission to register an app and assign roles in each subscription.": "Necesitas permiso para registrar una aplicación y asignar roles en cada suscripción."
+  "You need permission to register an app and assign roles in each subscription.": "Necesitas permiso para registrar una aplicación y asignar roles en cada suscripción.",
+  "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.": "La entrada del secreto de cliente está deshabilitada por HTTP. Usa HTTPS desde otro dispositivo o abre localhost en el servidor de Open Backup UI.",
+  "Open on localhost": "Abrir en localhost",
+  "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "¿Ya has creado la aplicación? Usa sus valores de appId y password y selecciona las mismas suscripciones. No vuelvas a ejecutar el script.",
+  "Azure is limiting billing requests. Retrying at {time}.": "Azure está limitando las consultas de facturación. Se volverá a intentar a las {time}.",
+  "Showing costs from {time}.": "Se muestran los costes registrados el {time}."
 }

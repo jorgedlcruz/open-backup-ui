@@ -2,7 +2,8 @@
 // Open Backup UI v1.6.0
 import { useRef, useState, type RefObject } from 'react'
 import Link from 'next/link'
-import { Aperture, ArrowUpRight, Check, ChevronDown } from 'lucide-react'
+import { Aperture, ArrowUpRight, Check, ChevronDown, Loader2, Star } from 'lucide-react'
+import { useAzureLensPreference } from '@/components/lens/lens-preferences'
 import { useEvidence } from '@/components/investigation/shared'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
@@ -123,6 +124,7 @@ function Gallery({view,close,focusLink}:{
   view:AzureView; close:()=>void; focusLink:RefObject<HTMLAnchorElement|null>
 }) {
   const {t,formatDate}=useI18n()
+  const preference=useAzureLensPreference()
   const {data:response,loading}=useEvidence(load,0)
   const data=response?.data ?? {}
   const activeLens=azureLenses.find(lens=>lens.id===view)
@@ -138,11 +140,15 @@ function Gallery({view,close,focusLink}:{
   return <>
     <div className={styles.heading}>
       <h2><Aperture size={17}/>{t('Choose your Lens')}</h2>
-      {loading && <p role="status">{t('Refreshing previews…')}</p>}
+      {preference?.error ? <p role="alert" className={styles.error}>{preference.error}</p>
+        : preference?.message ? <p role="status">{preference.message}</p>
+        : loading ? <p role="status">{t('Refreshing previews…')}</p>
+        : <p>{t('Your default opens when you enter Azure Lens or sign in to Azure in this browser.')}</p>}
     </div>
     <nav className={styles.deck} aria-label={t('Azure Lens')}>
       {azureLenses.map(({id,title,href,detail,icon:Icon})=>{
         const selected=id===view, preview=data[id]
+        const isDefault=preference?.defaultView===id
         return <article key={id} data-lens={id} className={styles.card+' '+ui.card+(selected?' '+styles.selected:'')}>
           <Link href={destination(id,href)} prefetch={false}
             ref={id===(activeLens?.id ?? 'overview')?focusLink:undefined} onClick={close}
@@ -161,8 +167,18 @@ function Gallery({view,close,focusLink}:{
               </small>
               <div className={styles.preview+' '+ui.chart}><Miniature id={id} data={data}/></div>
             </div>
-            <small className={styles.context}>{context[id]}</small>
           </Link>
+          <div className={styles.foot+' '+ui.foot}>
+            <small className={styles.context}>{context[id]}</small>
+            {preference && <button type="button" className={styles.defaultButton}
+              aria-label={t(isDefault?'{view} is the default view':'Make {view} the default view',{view:t(title)})}
+              title={t('Choose the Azure view that opens after sign-in in this browser')}
+              aria-pressed={isDefault} disabled={!!preference.saving || isDefault}
+              onClick={()=>void preference.save(id)}>
+              {preference.saving===id?<Loader2 size={13} className="animate-spin"/>:<Star size={13}/>}
+              {preference.saving===id?t('Saving…'):isDefault?t('Default view'):t('Make default')}
+            </button>}
+          </div>
         </article>
       })}
     </nav>

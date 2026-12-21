@@ -43,7 +43,7 @@ export type AccessInfo = {
   secure:boolean
 }
 export type SpendResponse = {
-  source:string; status:'disconnected'|'disabled'|'ready'; asOf?:string
+  source:string; status:'disconnected'|'disabled'|'ready'|'throttled'; asOf?:string; retryAt?:string
   scopes?:{name:string; groups:string[]; totals:{currency:string; amount:number}[]}[]
   comparisons?:CostVariance[]
 }

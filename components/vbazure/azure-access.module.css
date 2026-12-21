@@ -17,6 +17,8 @@
   background:color-mix(in srgb,var(--background) 28%,transparent); color:var(--foreground); font-size:13px; font-weight:400;
 }
 .layout input:disabled { opacity:.55 }
+.secretHelp { display:grid; justify-items:start; gap:8px; line-height:1.55 }
+.secretHelp a { white-space:normal; height:auto; min-height:32px }
 .layout option { background:var(--popover); color:var(--popover-foreground) }
 .layout input:focus-visible { outline:2px solid var(--ops-accent); outline-offset:2px }
 .layout dl { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:5px 20px }

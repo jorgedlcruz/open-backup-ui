@@ -1,7 +1,7 @@
 'use client'
 // Open Backup UI v1.6.0
 import Link from 'next/link'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ArrowUpRight, Wallet } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useEvidence } from '@/components/investigation/shared'
@@ -38,15 +38,30 @@ function Variance({row}:{row:CostVariance}) {
 }
 
 export function ActualSpend({source,revision}:{source:string;revision:number}) {
-  const {locale,t,formatNumber}=useI18n()
+  const {locale,t,formatNumber,formatDate}=useI18n()
+  const [retry,setRetry]=useState({revision:-1,attempt:0})
+  // Automatic retries can share a successful refresh from another open tab.
+  const force=revision>0 && retry.revision!==revision
   const load=useCallback((signal:AbortSignal)=>applicationRequest<SpendResponse>(
-    '/api/vbazure/actual-costs?source='+encodeURIComponent(source)+(revision?'&refresh=1':''),{signal}),[source,revision])
-  const {data,error,loading}=useEvidence(load,revision)
+    '/api/vbazure/actual-costs?source='+encodeURIComponent(source)+(force?'&refresh=1':''),{signal}),[source,force])
+  const {data,error,loading}=useEvidence(load,revision+retry.attempt)
+  const current=!error && data?.source===source ? data : null
+  const retryAt=current?.retryAt
+  useEffect(()=>{
+    if(!retryAt || loading) return
+    const delay=Math.max(5000,Math.min(Date.parse(retryAt)-Date.now()+500,2_147_483_647))
+    const timer=setTimeout(()=>setRetry(previous=>({revision,attempt:previous.attempt+1})),delay)
+    return ()=>clearTimeout(timer)
+  },[retryAt,loading,revision])
   const ready=!error && data?.source===source && data.status==='ready'
   return <section className={styles.spend} aria-label={t('Azure spend')}>
     <header><h2><Wallet size={17}/>{t('Azure spend')}</h2>
-      <Link href="/settings/data-sources/azure">{ready?t('Azure access'):t('Set up Azure access')}<ArrowUpRight size={14}/></Link>
+      <Link href="/settings/data-sources/azure">{current?.status==='disconnected'?t('Set up Azure access'):t('Azure access')}<ArrowUpRight size={14}/></Link>
     </header>
+    {retryAt && <p role="status">
+      {t('Azure is limiting billing requests. Retrying at {time}.',{time:formatDate(retryAt,{timeStyle:'medium'})})}
+      {current?.asOf && <> {t('Showing costs from {time}.',{time:formatDate(current.asOf,{dateStyle:'medium',timeStyle:'short'})})}</>}
+    </p>}
     {error ? <p role="alert">{t(error)}</p> : ready ? <>
       {data.comparisons?.length ? data.comparisons.map(row=><Variance key={row.currency} row={row}/>) :
         <p>{t('No charges reported yet.')}</p>}
@@ -56,7 +71,7 @@ export function ActualSpend({source,revision}:{source:string;revision:number}) {
           <b>{totals.map(item=>new Intl.NumberFormat(locale,{style:'currency',currency:item.currency,currencyDisplay:'code'}).format(item.amount)).join(' · ')||t('No data')}</b>
         </div>)}
       </details>
-    </> : loading ? <p>{t('Checking Azure billing access…')}</p> :
+    </> : retryAt ? null : loading ? <p>{t('Checking Azure billing access…')}</p> :
       <p>{data?.status==='disabled'?t('Enable cost reporting in Azure access.'):t('Connect Azure Cost Management to view actual costs.')}</p>}
   </section>
 }

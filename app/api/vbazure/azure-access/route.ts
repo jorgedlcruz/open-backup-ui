@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { azureClient, AzureSourceError, type AzureClient } from '@/lib/server/vbazure'
 import { AccessError, checkSelection, discoverAccess, readerSchema, readReader, storeReader, type AzureReader } from '@/lib/server/azure-access'
-import { ArmError, readAzureVmRuntime, readSpend } from '@/lib/server/azure-vm-arm'
+import { ArmError, readAzureVmRuntime } from '@/lib/server/azure-vm-arm'
+import { clearBilling, verifyBilling } from '@/lib/server/azure-billing'
 import { applicationOrigin, isSameApplicationOrigin } from '@/lib/server/request-origin'
 import { rows, text } from '@/lib/vbazure/collect'
 
@@ -63,6 +64,7 @@ export async function POST(request:NextRequest) {
     if (data.source!==client.id) throw new AccessError('Reload the selected appliance before making changes.',409)
     if (data.action==='remove') {
       await storeReader(client)
+      clearBilling(client)
       return json({removed:true})
     }
     if (data.action==='save' && !secure(request)) throw new AccessError('Use HTTPS or localhost to submit the client secret.',403)
@@ -70,7 +72,7 @@ export async function POST(request:NextRequest) {
     if (!reader) throw new AccessError('Configure Azure access first.')
     const info=await discoverAccess(client,secure(request))
     checkSelection(info,reader)
-    const spend=await readSpend(client.id,reader)
+    const spend=await verifyBilling(client,reader)
     const vm=await sampleVm(client,reader).catch(()=>undefined)
     if (!reader.costs && !vm?.powerState) throw new AccessError('Sign-in succeeded but VM access could not be verified. Check Reader permissions and the VM inventory.',403)
     if ((await azureClient()).scope!==client.scope) throw new AccessError('The Azure connection changed during the check.',409)

@@ -56,7 +56,7 @@ function accessError(message:string,t:(key:string)=>string) {
   }
 }
 
-export function AzureAccess() {
+export function AzureAccess({separate=false}:{separate?:boolean}) {
   const {t}=useI18n()
   const [revision,setRevision]=useState(0)
   const [notice,setNotice]=useState<Check & {saved:boolean}>()
@@ -76,7 +76,8 @@ export function AzureAccess() {
       notice.costs ? notice.hasRows ? t('Cost data available.') : t('Billing access verified. No charges reported yet.') : '',
     ].filter(Boolean).join(' ')}</p>}
     {error ? <Notice error>{accessError(error,t)}</Notice> : loading || !data ? <DataLoading status={t('Reading Azure accounts…')}/> :
-      <AccessForm key={data.source.id+revision} info={data} completed={message=>{setNotice(message);setRevision(n=>n+1)}}/>}
+      <AccessForm key={data.source.id+revision} info={data} separate={separate && revision===0}
+        completed={message=>{setNotice(message);setRevision(n=>n+1)}}/>}
   </main>
 }
 
@@ -125,14 +126,14 @@ function CloudShell({command,selected}:{command:string;selected:number}) {
   </section>
 }
 
-function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check & {saved:boolean})=>void}) {
+function AccessForm({info,completed,separate=false}:{info:AccessInfo;separate?:boolean;completed:(message:Check & {saved:boolean})=>void}) {
   const {t,formatNumber}=useI18n()
   const {accounts,subscriptions,connection}=info
   const [creating,setCreating]=useState(false)
-  const [account,setAccount]=useState(connection ? connection.accountId || '' : accounts[0]?.accountId || '')
+  const [account,setAccount]=useState(separate ? '' : connection ? connection.accountId || '' : accounts[0]?.accountId || '')
   const app=accounts.find(a=>a.accountId===account)
   const [tenant,setTenant]=useState(connection?.tenantId || subscriptions[0]?.tenantId || '')
-  const [application,setApplication]=useState(connection?.clientId || '')
+  const [application,setApplication]=useState(separate ? '' : connection?.clientId || '')
   const [selected,setSelected]=useState<Record<string,string>>(()=>Object.fromEntries(
     connection?.scopes.map(s=>[s.subscriptionId,s.groups.join(', ')]) || []))
   const [costs,setCosts]=useState(connection?.costs ?? true)
@@ -175,13 +176,25 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
   const tenantField=<label>{t('Tenant ID')}<select value={tenant} onChange={e=>{setTenant(e.target.value);resetScope()}}>
     {[...new Set(subscriptions.map(s=>s.tenantId))].map(id=><option key={id}>{id}</option>)}
   </select></label>
-  const clientField=<label><span>{t('Client ID')}{creating && <code> · appId</code>}</span>
+  const clientField=<label><span>{t('Client ID')}{!app && <code> · appId</code>}</span>
     <input required value={application} onChange={e=>setApplication(e.target.value)}/></label>
-  const secretField=<label><span>{t('Client secret')}{creating && <code> · password</code>}</span>
+  const secretField=<label><span>{t('Client secret')}{!app && <code> · password</code>}</span>
     <input type="password" ref={secret} required autoComplete="new-password" disabled={!info.secure}
-      placeholder={connection&&!creating?t('Re-enter the secret to save changes'):t('Enter the secret value')}/>
+      aria-describedby={info.secure?undefined:'azure-secret-help'}
+      placeholder={!info.secure?'':connection&&!creating?t('Re-enter the secret to save changes'):t('Enter the secret value')}/>
   </label>
-  const secureWarning=!info.secure && <Notice>{t('Enter the secret over HTTPS or on localhost on the server.')}</Notice>
+  // Carry only the form mode across origins. No account IDs, scopes or secrets in links.
+  const port=typeof window==='undefined'?'':window.location.port
+  const localUrl='http://127.0.0.1'+(port?':'+port:'')+'/settings/data-sources/azure'+(app?'':'?app=separate')
+  const secureWarning=!info.secure && <Notice>
+    <div id="azure-secret-help" className={styles.secretHelp}>
+      <span>{t('Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.')}</span>
+      {!app && <span>{t('Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.')}</span>}
+      <Button asChild variant="outline" size="sm">
+        <a href={localUrl} target="_blank" rel="noopener noreferrer">{t('Open on localhost')} <ArrowUpRight size={14}/></a>
+      </Button>
+    </div>
+  </Notice>
   return <div className={styles.layout}>
     <form className={ops.panel} onSubmit={e=>{e.preventDefault();void submit('save')}} autoComplete="off">
       <fieldset disabled={!!busy}>
@@ -195,7 +208,7 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
           {creating ? <>
             {tenantField}
             <p>{t('You need permission to register an app and assign roles in each subscription.')}</p>
-            {secureWarning}
+            {!info.secure && <Notice>{t('Enter the secret over HTTPS or on localhost on the server.')}</Notice>}
           </> : <>
           <label>{t('Microsoft Entra application')}
             <select value={account} onChange={e=>{setAccount(e.target.value);setApplication('');resetScope()}}>
@@ -206,8 +219,9 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
           {app ? <dl><dt>{t('Tenant ID')}</dt><dd>{tenantId}</dd><dt>{t('Client ID')}</dt><dd>{clientId}</dd></dl> :
             <div className={styles.fields}>{tenantField}{clientField}</div>}
           {secretField}
-          <p>{t('Veeam shares IDs only. New secrets inherit all app permissions. Prefer a separate read-only app.')}</p>
           {secureWarning}
+          {app && <p>{t('Veeam shares IDs only. New secrets inherit all app permissions. Prefer a separate read-only app.')}</p>}
+          {separate && !app && info.secure && <p>{t('Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.')}</p>}
           </>}
         </section>
         <section>
@@ -237,6 +251,7 @@ function AccessForm({info,completed}:{info:AccessInfo;completed:(message:Check &
           <h2><KeyRound size={17}/>{t('Application credentials')}</h2>
           <p>{t('Copy appId and password from the output. Store the password securely. Azure shows it only once.')}</p>
           <div className={styles.fields}>{clientField}{secretField}</div>
+          {secureWarning}
         </section>}
         {error && <Notice error>{accessError(error,t)}</Notice>}
         <footer><span>{t('{count} selected',{count:formatNumber(scopes.length)})}</span>

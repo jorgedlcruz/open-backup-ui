@@ -27,7 +27,7 @@ function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:stri
       hostname:login?'login.microsoftonline.com':'management.azure.com',
       method:login || query?'POST':'GET',path,signal,rejectUnauthorized:true,
       headers:login?{'Content-Type':'application/x-www-form-urlencoded'}:
-        {Authorization:'Bearer '+auth.token,...(query && {'Content-Type':'application/json'})},
+        {Authorization:'Bearer '+auth.token,...(query && {'Content-Type':'application/json',ClientType:'OpenBackupUI'})},
     },res=>{
       res.on('error',reject)
       if (query && res.statusCode===204) {
@@ -37,8 +37,11 @@ function microsoft(path:string,signal:AbortSignal,auth:{form:string}|{token:stri
       }
       if (res.statusCode!==200) {
         res.destroy()
+        if (query && res.statusCode===429) {
+          reject(new ArmError('Azure is limiting cost requests. Try again later.',billingRetryTime(res.headers)))
+          return
+        }
         reject(new ArmError(login?'Microsoft Entra rejected the application sign-in. Check its tenant, ID and secret.':
-          res.statusCode===429?'Azure is limiting cost requests. Try again later.':
           res.statusCode===403?'Azure denied billing access. Check Cost Management Reader and billing visibility.':
             'Azure could not return the selected cost data.'))
         return
@@ -75,7 +78,25 @@ async function bearer(source:string,tenant:string,id:string,secret:string,signal
   return token
 }
 
-export class ArmError extends Error {}
+export class ArmError extends Error {
+  constructor(message:string,readonly retryAt?:number) {super(message)}
+}
+
+// Cost Management can return several independent limits. Respect the longest
+// wait, including the standard Retry-After HTTP-date form.
+function billingRetryTime(headers:import('node:http').IncomingHttpHeaders={}) {
+  const now=Date.now()
+  let retryAt=now
+  for (const [name,value] of Object.entries(headers)) {
+    if (!/^(retry-after|x-ms-ratelimit-microsoft\.costmanagement-[\w-]+-retry-after)$/i.test(name)) continue
+    for (const item of Array.isArray(value)?value:[value]) {
+      if (!item) continue
+      const until=/^\d+$/.test(item)?now+Number(item)*1000:Date.parse(item)
+      if (Number.isFinite(until) && until<=8.64e15) retryAt=Math.max(retryAt,until)
+    }
+  }
+  return retryAt>now?retryAt:now+60_000
+}
 
 // The only billing operation is a fixed, read-only Cost Management query.
 export async function readSpend(source:string,reader:AzureReader,now=new Date()) {

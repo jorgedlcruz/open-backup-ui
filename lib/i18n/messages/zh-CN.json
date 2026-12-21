@@ -6389,6 +6389,8 @@
   "Select a saved Microsoft Azure connection to publish these widgets.": "选择已保存的 Microsoft Azure 连接以发布这些小组件。",
   "Microsoft Azure": "Microsoft Azure",
   "Azure Lens": "Azure Lens",
+  "Your default opens when you enter Azure Lens or sign in to Azure in this browser.": "在此浏览器中进入 Azure Lens 或登录 Azure 时，将打开默认视图。",
+  "Choose the Azure view that opens after sign-in in this browser": "选择在此浏览器中登录后打开的 Azure 视图",
   "SLA Radar": "SLA Radar",
   "Recovery Readiness": "恢复就绪情况",
   "Azure access": "Azure 访问权限",
@@ -7098,5 +7100,10 @@
   "For billing only, use Cost Management Reader on each selected subscription.": "如果只需查看账单，请在每个所选订阅中使用 Cost Management Reader 角色。",
   "Resource group filters limit the costs shown here. The app can read the entire subscription.": "资源组筛选器仅限于此处显示的费用。应用可读取整个订阅的数据。",
   "Check billing visibility and Reader or Cost Management Reader access.": "请检查账单可见性以及 Reader 或 Cost Management Reader 权限。",
-  "You need permission to register an app and assign roles in each subscription.": "你需要有权注册应用并在每个订阅中分配角色。"
+  "You need permission to register an app and assign roles in each subscription.": "你需要有权注册应用并在每个订阅中分配角色。",
+  "Client secret entry is disabled over HTTP. Use HTTPS from another device or open localhost on the Open Backup UI server.": "通过 HTTP 连接时无法输入客户端密钥。请从其他设备使用 HTTPS 连接，或在 Open Backup UI 服务器上打开 localhost。",
+  "Open on localhost": "在 localhost 上打开",
+  "Already created the app? Use its appId and password and select the same subscriptions. Do not run the script again.": "已创建应用？请使用该应用的 appId 和 password 值，并选择相同的订阅。请勿再次运行脚本。",
+  "Azure is limiting billing requests. Retrying at {time}.": "Azure 正在限制计费请求。将在 {time} 重试。",
+  "Showing costs from {time}.": "当前显示的是 {time} 时的费用数据。"
 }
