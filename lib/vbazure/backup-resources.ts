@@ -1,5 +1,6 @@
 // Open Backup UI v1.6.0
 import { optionalReadFailure, readAzurePages, record, rows, text } from './collect'
+import { costRegion } from './cost-regions'
 import type { AzureRead } from './model'
 
 export type BackupResource = {
@@ -7,6 +8,8 @@ export type BackupResource = {
   group: string
   kind: 'repository' | 'snapshot' | 'worker' | 'appliance'
   resourceId?: string
+  region?: string
+  policyId?: string
 }
 
 const provider = {
@@ -20,6 +23,42 @@ const groupName = /^[\p{L}\p{N}_.()-]{1,90}$/u
 const arm = /^\/subscriptions\/([^/]+)\/resourceGroups\/([^/]+)(?:\/providers\/([^/]+\/[^/]+)\/([\w.-]{1,260}))?$/i
 const lower = (value: unknown) => text(value).toLowerCase()
 
+// Links are identifiers only. Never request a provider-supplied URL.
+function pointId(disk: Record<string, unknown>) {
+  const href = text(record(record(disk._links).restorepoint).href)
+  const id = href.match(/\/restorePoints\/virtualMachines\/([^/?#]+)\/?(?:[?#].*)?$/i)?.[1]
+  return id && guid.test(id) ? id.toLowerCase() : ''
+}
+
+// An expired session does not invalidate an otherwise valid resource ID.
+// Limit enrichment to snapshot sessions, avoiding thousands of empty SLA runs.
+async function snapshotOwners(read:AzureRead, disks:Record<string,unknown>[]) {
+  const owners = new Map<string, {region?:string; policyId?:string}>()
+  const wanted = new Set(disks.map(pointId).filter(Boolean))
+  if (!wanted.size) return owners
+  const bounded:AzureRead = (path,query) => {
+    if (Number(query?.Offset) >= 5000) throw Error('Snapshot ownership lookup limit reached.')
+    return read(path,query)
+  }
+  const points = await readAzurePages(bounded, '/restorePoints/virtualMachines')
+  const retained = points.items.filter(p => wanted.has(lower(p.id)) && p.backupDestination === 'Snapshot')
+  if (!retained.length) return owners
+  const sessions = await readAzurePages(bounded, '/jobSessions', {Types:'PolicySnapshot'})
+  const policies = new Map<string,string>()
+  for (const session of sessions.items) {
+    const policy = lower(record(session.backupJobInfo).policyId)
+    const id = lower(session.id)
+    if (session.type === 'PolicySnapshot' && guid.test(policy) && guid.test(id)) policies.set(id,policy)
+  }
+  for (const point of retained) {
+    owners.set(lower(point.id), {
+      region:text(point.regionName) || undefined,
+      policyId:policies.get(lower(point.jobSessionId)),
+    })
+  }
+  return owners
+}
+
 // These are placement hints and individual resources, never proof that the
 // entire group is dedicated to backups. Do not use protected-object groups.
 export async function discoverBackupResources(read: AzureRead, subscriptionIds: string[]): Promise<{
@@ -30,7 +69,8 @@ export async function discoverBackupResources(read: AzureRead, subscriptionIds: 
   if (!allowed.size) return { resources: [], partial }
 
   const found = new Map<string, BackupResource>()
-  function add(kind: BackupResource['kind'], subscription: unknown, group: unknown, resource?: unknown) {
+  function add(kind: BackupResource['kind'], subscription: unknown, group: unknown, resource?: unknown,
+    region?: string, policyId?: string) {
     const id = text(resource)
     const match = arm.exec(id)
     const subscriptionId = lower(subscription) || lower(match?.[1])
@@ -48,7 +88,8 @@ export async function discoverBackupResources(read: AzureRead, subscriptionIds: 
     const key = kind + '/' + subscriptionId + '/' + lower(name)
     if (id) {
       found.delete(key)
-      found.set(kind + ':' + lower(id), { subscriptionId, group:name, kind, resourceId:id })
+      found.set(kind + ':' + lower(id), { subscriptionId, group:name, kind, resourceId:id,
+        ...(region && {region:costRegion(region)}), ...(policyId && {policyId}) })
     } else {
       found.set(key, { subscriptionId, group:name, kind })
     }
@@ -81,7 +122,7 @@ export async function discoverBackupResources(read: AzureRead, subscriptionIds: 
     // The selected virtual network may be shared or in a different group.
     if (row.resourceGroup) add('worker', text(row.subscriptionId) || server.subscriptionId, row.resourceGroup)
   }
-  for (const row of workers) add('worker', undefined, undefined, row.resourceId)
+  for (const row of workers) add('worker', undefined, undefined, row.resourceId, text(row.region))
 
   // A repository references Veeam's storage account key, not its Azure ID.
   const accounts = new Set(repositories.map(row => lower(row.azureStorageAccountId)).filter(Boolean))
@@ -109,6 +150,7 @@ export async function discoverBackupResources(read: AzureRead, subscriptionIds: 
     }
     if (unresolved.size) partial = true
   }
+  const owners = await snapshotOwners(read, snapshots)
   for (const row of snapshots) {
     // DiskSnapshot.name is the snapshot name. diskId and diskName describe
     // the protected disk and are never billable snapshot identifiers.
@@ -122,7 +164,9 @@ export async function discoverBackupResources(read: AzureRead, subscriptionIds: 
     }
     const snapshot = text(row.name)
     if (!snapshot || !id || !name) { partial = true; continue }
-    add('snapshot', id, name, '/subscriptions/' + id + '/resourceGroups/' + name + '/providers/' + provider.snapshot + '/' + snapshot)
+    const owner = owners.get(pointId(row))
+    add('snapshot', id, name, '/subscriptions/' + id + '/resourceGroups/' + name + '/providers/' + provider.snapshot + '/' + snapshot,
+      owner?.region || text(record(row.region).name), owner?.policyId)
   }
   return { resources: Array.from(found.values()), partial }
 }

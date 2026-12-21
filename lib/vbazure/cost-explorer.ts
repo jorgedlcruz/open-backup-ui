@@ -80,6 +80,7 @@ export function historySeries(history: AzureCostHistory, filters: ExplorerFilter
   const available = days.filter(day => day.total !== null)
   return {
     days, labels, values, available,
+    otherIndex: ranked.length > keys.length ? keys.length : -1,
     baseline: days.find(day => day.state === 'complete'),
     latest: available.at(-1),
     partial: days.filter(day => day.state === 'partial').length,

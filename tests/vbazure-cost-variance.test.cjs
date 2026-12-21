@@ -30,7 +30,7 @@ test('Cost Management receives a daily resource query with native and USD sums a
           totalCost: { name: 'PreTaxCost', function: 'Sum' },
           totalCostUSD: { name: 'CostUSD', function: 'Sum' },
         },
-        grouping: [{ type: 'Dimension', name: 'ResourceId' }],
+        grouping: [{ type: 'Dimension', name: 'ResourceId' }, { type: 'Dimension', name: 'ResourceLocation' }],
         filter: { dimensions: { name: 'ResourceGroup', operator: 'In', values: groups } },
       },
     })

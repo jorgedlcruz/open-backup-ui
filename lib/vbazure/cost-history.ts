@@ -26,6 +26,7 @@ export type AzureCostHistory = {
   days: number
   snapshots: DailyCostSnapshot[]
   warning?: string
+  warnings?: string[]
 }
 
 export function summarizePrediction(data: AzureCosts, capturedAt: string): DailyCostSnapshot {

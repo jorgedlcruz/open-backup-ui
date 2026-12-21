@@ -37,6 +37,13 @@ function key(name: string) {
 
 const regions = new Map(Object.keys(locations).map(name => [key(name), name]))
 
+// Cost Management can use the country-first meter label (e.g. "us west 3").
+// Keep both the ARM and billing spellings without conflating paired regions.
+for (const name of Object.keys(locations)) {
+  const parts = name.match(/^(.+) (US|Europe|Asia|India)( \d+)?$/)
+  if (parts) regions.set(key(parts[2] + ' ' + parts[1] + (parts[3] ?? '')), name)
+}
+
 export function costRegion(name?: string) {
   const region = name?.trim()
   if (!region || /^(unknown|not reported|unavailable|all regions)$/i.test(region)) return 'Unassigned'

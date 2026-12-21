@@ -16,13 +16,40 @@
   padding: 17px 21px 0;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: var(--ops-small, 12px);
   font-weight: 550;
 }
 .mapTitle svg { color: #7de6de; }
 .mapTitle span { margin-left: auto; color: #a9cce1; font-size: var(--ops-caption, 11px); }
-.map { display: block; width: 100%; overflow: hidden; max-height: 465px; }
+.comparison {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  padding: 10px 21px 3px;
+  color: #c5def2;
+  font-size: var(--ops-small, 12px);
+  font-variant-numeric: tabular-nums;
+}
+.comparison strong { margin-left: 3px; white-space: nowrap; }
+.coverage { color: #b3cfe3; padding: 3px 21px 8px; font-size: var(--ops-caption, 11px); line-height: 1.5; }
+.predicted::before, .actual::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 1px;
+  background: #a1cdff;
+}
+.actual::before { border-radius: 50%; background: #90f6de; }
+.predicted strong, .regions .predicted { color: #a1cdff; }
+.actual strong, .regions .actual { color: #90f6de; }
+.delta { color: #90f6de; }
+.delta[data-over=true] { color: #ffbe72; }
+.map { display: block; width: 100%; overflow: hidden; max-height: 465px; font-variant-numeric: tabular-nums; }
 .pin { cursor: pointer; outline: none; }
 .callout { fill: #0a263f; stroke: #539dbf; stroke-width: .75; }
 .pin:focus-visible .callout, .pin:hover .callout, .pin[aria-pressed=true] .callout {
@@ -42,8 +69,8 @@
 }
 .regions button {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px 10px;
   background: #86ccff0c;
   border: 1px solid #81bbdd55;
@@ -51,13 +78,17 @@
   cursor: pointer;
   white-space: nowrap;
   font-size: var(--ops-small, 12px);
+  font-variant-numeric: tabular-nums;
 }
+.regions button > span { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.regions button > span + span { min-height: 18px; color: #b2cfeb; }
+.comparison ~ .regions button > span:first-child strong { font-size: var(--ops-caption, 11px); color: #b2cfeb; font-weight: 450; }
 .regions button:hover, .regions button[aria-pressed=true], .regions button:focus-visible {
   background: #73f1d917;
   border-color: #79e4d4;
   outline: none;
 }
-.regions strong { color: #90f6de; font-variant-numeric: tabular-nums; }
+.regions strong:not(.delta) { color: #90f6de; }
 .breakdown { padding: clamp(20px, 2.1vw, 32px); display: flex; flex-direction: column; min-width: 0; }
 .breakdown h2, .breakdown dt, .amount, .excluded summary {
   display: flex;
@@ -114,7 +145,8 @@
 @container (max-width: 530px) {
   .breakdown { display: flex; align-items: stretch; }
   .breakdown .bar { margin-top: 18px; }
-  .regions { padding-inline: 12px; }
+  .regions, .comparison { padding-inline: 12px; }
+  .comparison { padding-top: 0; column-gap: 12px; }
   .mapTitle { padding: 13px 12px 7px; }
 }
 .objects { font-size: var(--ops-small, 12px); }

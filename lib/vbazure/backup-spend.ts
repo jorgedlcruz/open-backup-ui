@@ -1,6 +1,7 @@
 // Open Backup UI v1.6.0
 import type { BackupResource } from './backup-resources'
 import type { DailyCostSnapshot } from './cost-history'
+import { costRegion } from './cost-regions'
 import { comparePortfolio, matchedCosts, type AzureCharge, type AzureSpend } from './cost-variance'
 
 type Kind = BackupResource['kind']
@@ -17,7 +18,9 @@ export type BackupAmounts = {
   latest?:string
   appliance?:number
   window?:ReturnType<typeof matchedCosts>
+  days?: {date:string; charges:Placement[]}[]
 }
+type Placement = {region?:string; policyId?:string; amount:number; inferred:boolean}
 export type BackupSpend = {
   groups:Group[]
   partial:boolean
@@ -73,7 +76,7 @@ export function backupSpend(spends:AzureSpend[],scopes:Scope[],inventory:Discove
   history:DailyCostSnapshot[],confirmed:boolean):BackupSpend {
   const groups:Group[]=[]
   const indices=new Map<string,number>()
-  const exact=new Map<string,Kind>()
+  const exact=new Map<string,BackupResource>()
   const selected=new Map(scopes.map(scope=>[scope.subscriptionId.toLowerCase(),scope]))
   for (const resource of inventory.resources) {
     const id=resource.subscriptionId.toLowerCase(),name=resource.group.toLowerCase()
@@ -87,7 +90,7 @@ export function backupSpend(spends:AzureSpend[],scopes:Scope[],inventory:Discove
       groups.push({name:resource.group,subscription:scope.name,kinds:[]})
     }
     if (!groups[index].kinds.includes(resource.kind)) groups[index].kinds.push(resource.kind)
-    if (resource.resourceId) exact.set(resource.resourceId.toLowerCase(),resource.kind)
+    if (resource.resourceId) exact.set(resource.resourceId.toLowerCase(),resource)
   }
 
   const entries:Entry[]=[]
@@ -101,7 +104,7 @@ export function backupSpend(spends:AzureSpend[],scopes:Scope[],inventory:Discove
       const group=indices.get(parts[2]+'/'+parts[4])
       if (group==null) continue
       const known=exact.get(id)
-      const kind=known??hint(parts,groups[group])
+      const kind=known?.kind??hint(parts,groups[group])
       if (kind) entries.push({line,kind,group,subscription,inferred:!known})
     }
   })
@@ -116,7 +119,8 @@ export function backupSpend(spends:AzureSpend[],scopes:Scope[],inventory:Discove
   function summarize(includeNames:boolean):BackupAmounts {
     const amounts:GroupAmounts[]=groups.map(()=>({total:null}))
     const billed=new Map<string,number>()
-    const daily=new Map<string,{amount:number;subscriptions:Set<number>}>()
+    type Day = {amount:number;subscriptions:Set<number>; charges:Map<string,Placement>}
+    const daily=new Map<string,Day>()
     let total:number|null=null,appliance:number|undefined
     for (const {line,kind,subscription,group,inferred} of entries) {
       if (inferred && !includeNames) continue
@@ -131,15 +135,34 @@ export function backupSpend(spends:AzureSpend[],scopes:Scope[],inventory:Discove
       row.total=(row.total??0)+amount
       total=(total??0)+amount
       billed.set(line.currency,(billed.get(line.currency)??0)+line.actual)
-      const day=daily.get(line.date)??{amount:0,subscriptions:new Set<number>()}
+      const day:Day=daily.get(line.date)??{amount:0,subscriptions:new Set(),charges:new Map()}
       day.subscriptions.add(subscription)
       day.amount+=amount
+      // Storage location is not the region of the workloads in a repository.
+      // Keep shared accounts in the backup bill without assigning them to a VM.
+      const resource=exact.get(line.resourceId.toLowerCase())
+      const place=costRegion(resource?.region || line.location)
+      const region=kind==='repository' || place==='Unassigned' || !/^[\p{L}\p{N} .()-]{1,90}$/u.test(place) ? undefined : place
+      const policyId=kind==='snapshot' ? resource?.policyId : undefined
+      const key=JSON.stringify([region,policyId,inferred])
+      const charge=day.charges.get(key)??{region,policyId,inferred,amount:0}
+      charge.amount+=amount
+      day.charges.set(key,charge)
       daily.set(line.date,day)
     }
     const reported=new Map([...daily].map(([day,value])=>[day,{amount:value.amount,subscriptions:value.subscriptions.size}]))
+    const window=partial || total==null ? undefined : matchedCosts(spends,history,currency,reported)
+    // Only return aggregates on days that meet the same coverage rules as the
+    // billing comparison. Never send ARM IDs, resource names or session links.
+    const days=window && !('reason' in window) ? history.flatMap(sample=>{
+      const day=daily.get(sample.date)
+      if (!day || day.subscriptions.size!==spends.length || !sample.complete || sample.unpricedPolicies ||
+        sample.date<window.start || sample.date>window.end || !sample.rows.length) return []
+      return [{date:sample.date,charges:[...day.charges.values()]}]
+    }) : undefined
     return {currency,groups:amounts,total,appliance,latest:[...daily.keys()].sort().at(-1),
       billed:[...billed].map(([currency,amount])=>({currency,amount})),
-      window:partial || total==null ? undefined : matchedCosts(spends,history,currency,reported)}
+      window,days}
   }
   const matched=summarize(false)
   const hints=entries.filter(e=>e.inferred)

@@ -39,9 +39,10 @@ function Variance({row}:{row:CostVariance}) {
   </div>
 }
 
-function BackupBreakdown({report}:{report:BackupSpend}) {
+type MatchOptions={includeNames:boolean;setIncludeNames:(value:boolean)=>void}
+
+function BackupBreakdown({report,includeNames,setIncludeNames}:{report:BackupSpend}&MatchOptions) {
   const {locale,t,formatDate,formatNumber}=useI18n()
-  const [includeNames,setIncludeNames]=useState(false)
   const approximate=includeNames && !!report.withNames
   const view=(includeNames && report.withNames) || report.matched
   const money=new Intl.NumberFormat(locale,{style:'currency',currency:view.currency})
@@ -123,7 +124,7 @@ function BackupBreakdown({report}:{report:BackupSpend}) {
   </>
 }
 
-function SpendReport({data,forecastCurrency}:{data:SpendResponse;forecastCurrency?:string}) {
+function SpendReport({data,forecastCurrency,...options}:{data:SpendResponse;forecastCurrency?:string}&MatchOptions) {
   const {locale,t,formatNumber}=useI18n()
   const backup=data.backup
   const [showBilling,setShowBilling]=useState(!backup?.groups.length || backup.confirmed || !backup.detailed)
@@ -137,7 +138,7 @@ function SpendReport({data,forecastCurrency}:{data:SpendResponse;forecastCurrenc
       </div>
       <span>{t('All policies and regions')}</span>
     </div>}
-    {!billing ? <BackupBreakdown report={backup}/> : <>
+    {!billing ? <BackupBreakdown report={backup} {...options}/> : <>
       {comparisons?.length ? comparisons.map(row=><Variance key={row.currency} row={row}/>) :
         <p>{t('No charges reported yet.')}</p>}
       <details><summary>{t('Billing scope')} · {t('{count} selected',{count:formatNumber(data.scopes?.length ?? 0)})}</summary>
@@ -150,13 +151,14 @@ function SpendReport({data,forecastCurrency}:{data:SpendResponse;forecastCurrenc
   </>
 }
 
-export function ActualSpend({source,revision,forecastCurrency}:{source:string;revision:number;forecastCurrency?:string}) {
-  const {t,formatDate}=useI18n()
+// One billing request drives the map, spend panel and timeline. Filtering is local.
+export function useAzureSpend(source:string|undefined,revision:number) {
+  const [names,setNames]=useState<string>()
   const [retry,setRetry]=useState({revision:-1,attempt:0})
   // Automatic retries can share a successful refresh from another open tab.
   const force=revision>0 && retry.revision!==revision
-  const load=useCallback((signal:AbortSignal)=>applicationRequest<SpendResponse>(
-    '/api/vbazure/actual-costs?source='+encodeURIComponent(source)+(force?'&refresh=1':''),{signal}),[source,force])
+  const load=useCallback(async(signal:AbortSignal)=>source ? applicationRequest<SpendResponse>(
+    '/api/vbazure/actual-costs?source='+encodeURIComponent(source)+(force?'&refresh=1':''),{signal}) : null,[source,force])
   const {data,error,loading}=useEvidence(load,revision+retry.attempt)
   const current=!error && data?.source===source ? data : null
   const retryAt=current?.retryAt
@@ -166,7 +168,16 @@ export function ActualSpend({source,revision,forecastCurrency}:{source:string;re
     const timer=setTimeout(()=>setRetry(previous=>({revision,attempt:previous.attempt+1})),delay)
     return ()=>clearTimeout(timer)
   },[retryAt,loading,revision])
-  const ready=!error && data?.source===source && data.status==='ready'
+  const ready=current?.status==='ready' ? current : null
+  const includeNames=!!source && names===source && !!ready?.backup?.withNames
+  const setIncludeNames=(enabled:boolean)=>setNames(enabled?source:undefined)
+  const view=includeNames?ready?.backup?.withNames:ready?.backup?.matched
+  return {current,error,ready,loading,retryAt,includeNames,setIncludeNames,view}
+}
+
+export function ActualSpend({spend,forecastCurrency}:{spend:ReturnType<typeof useAzureSpend>;forecastCurrency:string}) {
+  const {t,formatDate}=useI18n()
+  const {current,error,ready,loading,retryAt,includeNames,setIncludeNames}=spend
   return <section className={styles.spend} aria-label={t('Azure spend')}>
     <header><h2><Wallet size={17}/>{t('Azure spend')}</h2>
       <Link href="/settings/data-sources/azure">{current?.status==='disconnected'?t('Set up Azure access'):t('Azure access')}<ArrowUpRight size={14}/></Link>
@@ -176,8 +187,8 @@ export function ActualSpend({source,revision,forecastCurrency}:{source:string;re
       {current?.asOf && <> {t('Showing costs from {time}.',{time:formatDate(current.asOf,{dateStyle:'medium',timeStyle:'short'})})}</>}
     </p>}
     {error ? <p role="alert">{t(error)}</p> : ready ?
-      <SpendReport key={source} data={data} forecastCurrency={forecastCurrency}/>
+      <SpendReport key={ready.source} data={ready} forecastCurrency={forecastCurrency} includeNames={includeNames} setIncludeNames={setIncludeNames}/>
       : retryAt ? null : loading ? <p>{t('Checking Azure billing access…')}</p> :
-      <p>{data?.status==='disabled'?t('Enable cost reporting in Azure access.'):t('Connect Azure Cost Management to view actual costs.')}</p>}
+      <p>{current?.status==='disabled'?t('Enable cost reporting in Azure access.'):t('Connect Azure Cost Management to view actual costs.')}</p>}
   </section>
 }

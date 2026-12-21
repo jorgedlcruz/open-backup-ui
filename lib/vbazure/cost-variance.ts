@@ -2,7 +2,7 @@
 import type { DailyCostSnapshot } from './cost-history'
 
 type SpendDay = { date: string; currency: string; actual: number }
-export type AzureCharge = SpendDay & { usd?: number; resourceId: string }
+export type AzureCharge = SpendDay & { usd?: number; resourceId: string; location?: string }
 export type AzureSpend = { from: string; to: string; resourceGroups: string[]; days: SpendDay[]; lines?: AzureCharge[] }
 export type CostVariance = {
   currency: string
@@ -68,7 +68,7 @@ export async function queryAzureSpend(subscriptionId: string, resourceGroups: st
         totalCost: { name: 'PreTaxCost', function: 'Sum' },
         ...(detailed && { totalCostUSD: { name: 'CostUSD', function: 'Sum' } }),
       },
-      ...(detailed && { grouping: [{ type: 'Dimension', name: 'ResourceId' }] }),
+      ...(detailed && { grouping: [{ type: 'Dimension', name: 'ResourceId' }, { type: 'Dimension', name: 'ResourceLocation' }] }),
       ...(scope.size && { filter: { dimensions: { name: 'ResourceGroup', operator: 'In', values: resourceGroups } } }),
     },
   })
@@ -83,6 +83,7 @@ export async function queryAzureSpend(subscriptionId: string, resourceGroups: st
   const dateIndex = names.indexOf('usagedate'), currencyIndex = names.indexOf('currency')
   const costIndex = names.indexOf('pretaxcost'), groupIndex = names.indexOf('resourcegroup')
   const resourceIndex = names.indexOf('resourceid'), usdIndex = names.indexOf('costusd')
+  const locationIndex = names.indexOf('resourcelocation')
   if (new Set(names).size !== names.length || Math.min(dateIndex, currencyIndex, costIndex) < 0) throw incomplete()
   const days = new Map<string, SpendDay>()
   const lines: AzureCharge[] | undefined = resourceIndex >= 0 ? [] : undefined
@@ -97,6 +98,7 @@ export async function queryAzureSpend(subscriptionId: string, resourceGroups: st
     if (lines) lines.push({
       date, currency, actual: amount, resourceId: chargeResourceId(row[resourceIndex], subscription, scope),
       ...(usdIndex >= 0 && { usd: row[usdIndex] }),
+      ...(typeof row[locationIndex] === 'string' && { location:row[locationIndex].trim() }),
     })
     const key = date + currency
     const actual = (days.get(key)?.actual ?? 0) + amount

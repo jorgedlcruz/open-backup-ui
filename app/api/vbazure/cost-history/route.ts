@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
     if ((await azureClient(client.id)).scope !== client.scope) return json({error:'Azure connection changed. Refresh this view.'},409)
     const response: AzureCostHistory = {
       source, asOf: new Date().toISOString(), days, snapshots, warning: warnings.join(' ') || undefined,
+      warnings: warnings.length ? warnings : undefined,
     }
     return json(response)
   } catch (error) {

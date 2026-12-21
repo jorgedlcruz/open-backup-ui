@@ -9,9 +9,10 @@ import { FilterFields } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 import { DataLoading } from '@/components/ui/data-loading'
 import { atlasScope } from '@/lib/vbazure/cost-atlas'
+import { atlasComparison } from '@/lib/vbazure/cost-comparison'
 import { AzureHeader } from './azure-header'
 import { CostPredictions } from './cost-predictions'
-import { ActualSpend } from './cost-variance'
+import { ActualSpend, useAzureSpend } from './cost-variance'
 import { CostOptimization } from './cost-optimization'
 import { PredictionHistory, historyRanges } from './cost-explorer'
 import { updateQuery } from './inventory-table'
@@ -40,10 +41,12 @@ export function CostAtlas() {
     atlasScope(live?.data.estimates ?? [], saved, params), [live, saved, params])
   const filterCount = Number(!!filters.search) + filters.policies.length + filters.regions.length
   const source = live?.source ?? saved?.source
+  const spend = useAzureSpend(mismatch ? undefined : source?.id, revision)
+  const comparison = useMemo(() => atlasComparison(saved, spend.view, filters), [saved, spend.view, filters])
 
   return <div className={ops.console}>
     <AzureHeader view="costs" sourceName={source?.name} asOf={live?.asOf ?? saved?.asOf}
-      refreshing={predictions.loading || history.loading} onRefresh={() => { predictions.refresh(); history.refresh(); setRevision(n=>n+1) }} />
+      refreshing={predictions.loading || history.loading || spend.loading} onRefresh={() => { predictions.refresh(); history.refresh(); setRevision(n=>n+1) }} />
     {live?.data.warnings?.length ? <Notice>{t('Partial estimate')}</Notice> : null}
     <section key={source?.id} className={ops.panel} aria-label="Cost Atlas">
       <FilterWorkspace label="Cost Atlas filters" activeCount={filterCount} onClear={clear}
@@ -52,7 +55,7 @@ export function CostAtlas() {
           <FilterFacet title="Job or policy" selected={filters.policies} singleLine defaultOpen
             options={policies} onChange={policy => updateQuery({ policy })} />
           <FilterFacet title="Region" selected={filters.regions} defaultOpen
-            options={regions} onChange={region => updateQuery({ region })} />
+            options={regions.map(r => r.value === 'Unassigned' ? {...r, label:t('Unassigned')} : r)} onChange={region => updateQuery({ region })} />
         </FilterFields>}
         actions={<>
           {currencies.length > 1 && <select className={styles.currency} aria-label={t('Currency')} value={filters.currency}
@@ -66,16 +69,17 @@ export function CostAtlas() {
             </div>
           </div>
         </>}>
-        {predictions.error ? <Notice error>{predictions.error}</Notice> : live
-          ? <CostPredictions estimates={live.data.estimates} filters={filters} annual={annual} clear={clear}
+        {predictions.error ? <Notice error>{t(predictions.error)}</Notice> : live
+          ? <CostPredictions estimates={live.data.estimates} filters={filters} annual={annual} comparison={comparison} clear={clear}
             selectRegion={region => updateQuery({ region: filters.regions.length === 1 && filters.regions[0] === region ? null : region })} />
           : <DataLoading status={t('Loading estimates…')} />}
-        {saved?.warning && <Notice>{t(saved.warning)}</Notice>}
-        {source && !mismatch && <ActualSpend source={source.id} revision={revision} forecastCurrency={filters.currency}/>}
+        {saved?.warning && <Notice>{saved.warnings?.map(message => t(message)).join(' ') || t(saved.warning)}</Notice>}
+        {saved && !!spend.view?.days?.length && !comparison && <Notice>{t('No matching charges for these filters.')}</Notice>}
+        {source && !mismatch && <ActualSpend spend={spend} forecastCurrency={filters.currency}/>}
         {live && <CostOptimization estimates={live.data.estimates} filters={filters}/>}
-        {history.error ? <Notice error>{history.error}</Notice> : mismatch
+        {history.error ? <Notice error>{t(history.error)}</Notice> : mismatch
           ? <Notice>{t('Azure connection changed. Refresh Cost Atlas.')}</Notice> : saved
-          ? <PredictionHistory data={saved} filters={filters} clear={clear} changeDays={n => updateQuery({ days: String(n) })} />
+          ? <PredictionHistory data={saved} filters={filters} comparison={comparison} clear={clear} changeDays={n => updateQuery({ days: String(n) })} />
           : <DataLoading status={t('Loading estimates…')} />}
       </FilterWorkspace>
     </section>
