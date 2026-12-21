@@ -5,9 +5,17 @@ import { useI18n } from '@/components/providers/i18n-provider'
 import type { LucideIcon } from 'lucide-react'
 import { ArrowUpRight, Camera, DatabaseBackup, Archive, RadioTower, CircleDot } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { CostCategory } from '@/lib/vbazure/costs'
 import type { AzureStatus, AzureProtection, AzureInventory } from '@/lib/vbazure/model'
 import ops from '@/components/operations/operations.module.css'
 import styles from './azure.module.css'
+
+// Use the same category colors in the map summary, history and spend breakdown.
+export const costColors: Record<CostCategory, string> = {
+  snapshotCost: 'var(--chart-1)', backupCost: 'var(--chart-2)', archiveCost: 'var(--chart-4)',
+  continuousBackupCost: 'color-mix(in srgb, var(--chart-2) 48%, var(--chart-4))',
+  trafficCost: 'var(--chart-3)', transactionCost: 'var(--chart-5)',
+}
 
 export const labels = { success:'Success', warning:'Warning', failed:'Failed', running:'Running', other:'Unknown' }
 const tones = { success:ops.success, warning:ops.warning, failed:ops.danger, running:ops.active, other:ops.neutral }

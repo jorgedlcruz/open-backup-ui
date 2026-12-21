@@ -10,15 +10,11 @@ import type { AtlasComparison } from '@/lib/vbazure/cost-comparison'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { Button } from '@/components/ui/button'
 import { costCategories, costKeys, costSummary, type CostFilters, type AzureCostPolicy, type CostCategory } from '@/lib/vbazure/costs'
+import { costColors } from './presentation'
 import { CostMap } from './cost-map'
 import { hrefFor } from '@/lib/vbazure/links'
 import ops from '@/components/operations/operations.module.css'
 import styles from './cost.module.css'
-
-const colors: Record<CostCategory, string> = {
-  snapshotCost: '#2cb5af', backupCost: '#3b82ed', archiveCost: '#a17ae8',
-  continuousBackupCost: '#7a86e8', trafficCost: '#edaa43', transactionCost: '#d57694',
-}
 
 export function CostPredictions({ estimates, filters, annual, comparison, selectRegion, clear }: {
   estimates: AzureCostPolicy[]; filters: CostFilters; annual: boolean
@@ -61,10 +57,10 @@ export function CostPredictions({ estimates, filters, annual, comparison, select
           <p>{entries.length ? <>{t('Objects')} · {formatNumber(summary.objectCount)} · {t('Policies')} · {formatNumber(summary.policyCount)}</> : t('No matching prices')}</p>
           {!!summary.total && <div className={styles.bar} aria-hidden="true">
             {categories.map(key => (summary.costs[key] ?? 0) > 0 && <span key={key}
-              style={{ flexGrow: summary.costs[key] ?? 0, backgroundColor: colors[key] }} />)}
+              style={{ flexGrow: summary.costs[key] ?? 0, backgroundColor: costColors[key] }} />)}
           </div>}
           <dl>{categories.map(key => <div key={key}>
-            <dt><i style={{ backgroundColor: colors[key] }} />{t(costCategories[key])}</dt>
+            <dt><i style={{ backgroundColor: costColors[key] }} />{t(costCategories[key])}</dt>
             <dd>{money(summary.costs[key])}</dd>
           </div>)}</dl>
           {!!summary.unknown && <p className={styles.warning}>{t('Unpriced objects')} · {formatNumber(summary.unknown)}</p>}

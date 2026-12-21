@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useCallback, useId, useRef, useState } from 'react'
 import { ArrowUp, ChevronLeft, ChevronRight, CircleStop, File, Folder, FolderOpen, HardDrive, Loader2, RefreshCw, ShoppingCart } from 'lucide-react'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -57,7 +58,7 @@ export function CloseFileSession({source,session,transferring,onStopRequested}:S
         <AlertDialogTitle>{t('Close this file recovery session?')}</AlertDialogTitle>
         <AlertDialogDescription>{t('Veeam will stop the recovery helper and clear your cart. Wait for downloads to finish before closing.')}</AlertDialogDescription>
       </AlertDialogHeader>
-      {error && <p className="text-sm text-destructive" role="alert">{t(error)}</p>}
+      {error && <p className="text-sm text-destructive" role="alert">{azureMessage(t, error)}</p>}
       <AlertDialogFooter>
         <AlertDialogCancel disabled={closing}>{t('Cancel')}</AlertDialogCancel>
         <AlertDialogAction disabled={closing || transferring} onClick={event=>{event.preventDefault();void closeSession()}}>
@@ -147,7 +148,7 @@ function Explorer({source,session,cart,toggle,onMode}:Session & {
         disabled={loading} onClick={()=>setRevision(v=>v+1)}><RefreshCw/></Button>
     </div>
     {loading ? <div className={ops.empty} role="status"><Loader2 className="animate-spin" size={20}/>{t('Reading the guest folder…')}</div>
-      : error ? <div className={ops.empty} role="alert">{t(error)}
+      : error ? <div className={ops.empty} role="alert">{azureMessage(t, error)}
         <Button variant="outline" size="sm" onClick={()=>setRevision(v=>v+1)}>{t('Retry')}</Button>
       </div>
       : data && <>

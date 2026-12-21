@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { Trans, useI18n } from '@/components/providers/i18n-provider'
 
 import * as React from "react"
 import { SortableTableHead } from '@/components/ui/sortable-table-head'
@@ -62,7 +63,7 @@ export const columns: ColumnDef<VBMRestorePoint>[] = [
         header: ({ /* column */ }) => {
             return (
                 <div className="flex items-center space-x-2">
-                    <span>Content Type</span>
+                    <span><Trans>{"Content type"}</Trans></span>
                 </div>
             )
         },
@@ -82,7 +83,7 @@ export const columns: ColumnDef<VBMRestorePoint>[] = [
                             {t.label}
                         </div>
                     ))}
-                    {types.length === 0 && <span className="text-muted-foreground text-xs">Unknown</span>}
+                    {types.length === 0 && <span className="text-muted-foreground text-xs"><Trans>{"Unknown"}</Trans></span>}
                 </div>
             )
         },
@@ -126,14 +127,16 @@ export const columns: ColumnDef<VBMRestorePoint>[] = [
         cell: ({ row }) => {
             const isCopy = row.original.isCopy;
             const isLongTerm = row.original.isLongTermCopy;
-            if (isLongTerm) return <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">Archive</span>
-            if (isCopy) return <span className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded">Copy</span>
-            return <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">Primary</span>
+            if (isLongTerm) return <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded"><Trans>{"Archive"}</Trans></span>
+            if (isCopy) return <span className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded"><Trans>{"Copy"}</Trans></span>
+            return <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded"><Trans>{"Primary"}</Trans></span>
         }
     }
 ]
 
 export function VBMRestorePointsTable({ data, loading, lookupData }: VBMRestorePointsTableProps) {
+  const { t: uiText } = useI18n()
+
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
 
@@ -166,12 +169,12 @@ export function VBMRestorePointsTable({ data, loading, lookupData }: VBMRestoreP
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Backup Time</TableHead>
-                                <TableHead>Content Type</TableHead>
-                                <TableHead>Organization</TableHead>
-                                <TableHead>Repository</TableHead>
-                                <TableHead>Job</TableHead>
-                                <TableHead>Type</TableHead>
+                                <TableHead>{uiText("Backup time")}</TableHead>
+                                <TableHead>{uiText("Content type")}</TableHead>
+                                <TableHead>{uiText("Organization")}</TableHead>
+                                <TableHead>{uiText("Repository")}</TableHead>
+                                <TableHead>{uiText("Job")}</TableHead>
+                                <TableHead>{uiText("Type")}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -220,7 +223,7 @@ export function VBMRestorePointsTable({ data, loading, lookupData }: VBMRestoreP
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={columns.length} className="h-24 text-center">
-                                    No restore points found.
+                                    {uiText("No restore points")}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -228,7 +231,7 @@ export function VBMRestorePointsTable({ data, loading, lookupData }: VBMRestoreP
                 </Table>
             </div>
             <div className="text-xs text-muted-foreground">
-                Showing {table.getRowModel().rows.length} restore points
+                {uiText("Showing")} {table.getRowModel().rows.length} {uiText("restore points")}
             </div>
         </div>
     )

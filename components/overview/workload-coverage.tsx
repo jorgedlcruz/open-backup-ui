@@ -12,41 +12,47 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useI18n } from '@/components/providers/i18n-provider'
 import styles from './overview.module.css'
 
+// Secondary slices blend chart tokens to keep categories stable when a
+// group is filtered or the branding palette changes.
+function shade(base: number, tint: number) {
+  return 'color-mix(in srgb, var(--chart-' + base + ') 66%, var(--chart-' + tint + '))'
+}
+
 const categoryStyles = {
-  datacenter: { color: '#359ee7', Icon: Server },
-  vbm: { color: '#46c4c8', Icon: Users },
-  iaas: { color: '#b77be3', Icon: Cloud },
-  'vbr-vms': { color: '#359ee7', Icon: Monitor },
-  'vbr-aws-ec2': { color: '#eeaf51', Icon: Monitor },
-  'vbr-aws-vpc': { color: '#57b982', Icon: Network },
-  'vbr-aws-efs': { color: '#56b7cc', Icon: Files },
-  'vbr-aws-rds': { color: '#bb86d7', Icon: Database },
-  'vbr-aws-dynamodb': { color: '#df769a', Icon: Database },
-  'vbr-aws-fsx': { color: '#a3c977', Icon: Files },
-  'vbr-aws-redshift': { color: '#d39491', Icon: Database },
-  'vbr-aws-redshiftserverless': { color: '#dc9764', Icon: Database },
-  'vbr-azure-vm': { color: '#6badeb', Icon: Monitor },
-  'vbr-azure-sql': { color: '#958cdd', Icon: Database },
-  'vbr-azure-fileshare': { color: '#76bdba', Icon: Files },
-  'vbr-azure-vnet': { color: '#87b5d2', Icon: Network },
-  'vbr-azure-cosmosdb': { color: '#bf89bf', Icon: Database },
-  'vbr-azure-postgresflexibleserver': { color: '#a3a6d3', Icon: Database },
-  'vbr-google-instance': { color: '#77a5b9', Icon: Monitor },
-  'vbr-google-mysql': { color: '#d2b073', Icon: Database },
-  'vbr-google-postgresql': { color: '#79abb1', Icon: Database },
-  'vbr-google-spanner': { color: '#b691b3', Icon: Database },
-  'vbr-computers': { color: '#7690ef', Icon: Laptop },
-  'vbr-unstructured': { color: '#ec9d54', Icon: Files },
-  'vbr-applications': { color: '#d870ad', Icon: AppWindow },
-  'vbr-entra': { color: '#88b163', Icon: Fingerprint },
-  'vbr-other': { color: '#8196ac', Icon: Database },
-  'vbm-User': { color: '#46c4c8', Icon: UserRound },
-  'vbm-Site': { color: '#b77be3', Icon: Globe2 },
-  'vbm-Team': { color: '#f27785', Icon: UsersRound },
-  'vbm-Group': { color: '#aa9975', Icon: Users },
+  datacenter: { color: 'var(--chart-2)', Icon: Server },
+  vbm: { color: 'var(--chart-1)', Icon: Users },
+  iaas: { color: 'var(--chart-4)', Icon: Cloud },
+  'vbr-vms': { color: 'var(--chart-2)', Icon: Monitor },
+  'vbr-aws-ec2': { color: 'var(--chart-3)', Icon: Monitor },
+  'vbr-aws-vpc': { color: 'var(--chart-1)', Icon: Network },
+  'vbr-aws-efs': { color: shade(1, 2), Icon: Files },
+  'vbr-aws-rds': { color: 'var(--chart-4)', Icon: Database },
+  'vbr-aws-dynamodb': { color: 'var(--chart-5)', Icon: Database },
+  'vbr-aws-fsx': { color: shade(1, 3), Icon: Files },
+  'vbr-aws-redshift': { color: shade(5, 1), Icon: Database },
+  'vbr-aws-redshiftserverless': { color: shade(3, 5), Icon: Database },
+  'vbr-azure-vm': { color: shade(2, 4), Icon: Monitor },
+  'vbr-azure-sql': { color: shade(4, 2), Icon: Database },
+  'vbr-azure-fileshare': { color: shade(1, 4), Icon: Files },
+  'vbr-azure-vnet': { color: shade(2, 1), Icon: Network },
+  'vbr-azure-cosmosdb': { color: shade(4, 5), Icon: Database },
+  'vbr-azure-postgresflexibleserver': { color: shade(4, 1), Icon: Database },
+  'vbr-google-instance': { color: shade(2, 3), Icon: Monitor },
+  'vbr-google-mysql': { color: shade(3, 4), Icon: Database },
+  'vbr-google-postgresql': { color: shade(1, 5), Icon: Database },
+  'vbr-google-spanner': { color: shade(4, 3), Icon: Database },
+  'vbr-computers': { color: shade(2, 5), Icon: Laptop },
+  'vbr-unstructured': { color: shade(5, 3), Icon: Files },
+  'vbr-applications': { color: shade(5, 4), Icon: AppWindow },
+  'vbr-entra': { color: shade(3, 1), Icon: Fingerprint },
+  'vbr-other': { color: 'var(--muted-foreground)', Icon: Database },
+  'vbm-User': { color: 'var(--chart-1)', Icon: UserRound },
+  'vbm-Site': { color: 'var(--chart-4)', Icon: Globe2 },
+  'vbm-Team': { color: 'var(--chart-5)', Icon: UsersRound },
+  'vbm-Group': { color: 'var(--chart-3)', Icon: Users },
 }
 function styleFor(id: string) {
-  return Object.hasOwn(categoryStyles, id) ? categoryStyles[id as keyof typeof categoryStyles] : { color: '#8196ac', Icon: Network }
+  return Object.hasOwn(categoryStyles, id) ? categoryStyles[id as keyof typeof categoryStyles] : { color: 'var(--muted-foreground)', Icon: Network }
 }
 
 const sections = [

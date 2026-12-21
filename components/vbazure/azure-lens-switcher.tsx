@@ -102,9 +102,9 @@ function Miniature({id, data}:{id:AzureLens; data:AzureLensPreviews}) {
       return <>
         <Figure value={n(total,{notation:'compact',maximumFractionDigits:2})} label={currency}/>
         <svg className={styles.activity} viewBox="0 0 720 300" aria-hidden="true">
-          <g fill="var(--muted-foreground)" opacity=".36">{paths.map((d,i)=><path key={i} d={d}/>)}</g>
+          <g fill="color-mix(in srgb, var(--primary) 68%, var(--foreground))" opacity=".36">{paths.map((d,i)=><path key={i} d={d}/>)}</g>
           {points.map(({x,y,total:amount},i)=><circle key={i} cx={x} cy={y} r={10+Math.sqrt(amount/(total||1))*16}
-            fill="var(--ops-accent)" stroke="var(--card)" strokeWidth={4}/>)}
+            fill="var(--ops-active)" stroke="var(--popover)" strokeWidth={4}/>)}
         </svg>
       </>
     }

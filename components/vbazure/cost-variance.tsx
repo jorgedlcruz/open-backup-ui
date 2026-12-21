@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowUpRight, Wallet } from 'lucide-react'
@@ -186,7 +187,7 @@ export function ActualSpend({spend,forecastCurrency}:{spend:ReturnType<typeof us
       {t('Azure is limiting billing requests. Retrying at {time}.',{time:formatDate(retryAt,{timeStyle:'medium'})})}
       {current?.asOf && <> {t('Showing costs from {time}.',{time:formatDate(current.asOf,{dateStyle:'medium',timeStyle:'short'})})}</>}
     </p>}
-    {error ? <p role="alert">{t(error)}</p> : ready ?
+    {error ? <p role="alert">{azureMessage(t, error)}</p> : ready ?
       <SpendReport key={ready.source} data={ready} forecastCurrency={forecastCurrency} includeNames={includeNames} setIncludeNames={setIncludeNames}/>
       : retryAt ? null : loading ? <p>{t('Checking Azure billing access…')}</p> :
       <p>{current?.status==='disabled'?t('Enable cost reporting in Azure access.'):t('Connect Azure Cost Management to view actual costs.')}</p>}

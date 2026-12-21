@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Info, Loader2 } from 'lucide-react'
@@ -145,7 +146,7 @@ export function RestoreFields({context,draft,change,busy,ready,onOptions}:{conte
     {accountRequired && <Choice label={t('Azure service account')} items={context.options.serviceAccounts}
       value={serviceAccountId} change={value=>reset(mode,value)}/>}
     {accountRequired && !context.options.serviceAccounts.length && <Notice>{t('No service account has the required recovery role.')}</Notice>}
-    {error && <Notice error>{t(error)} <button className="underline" type="button" onClick={()=>setRetry(n=>n+1)}>{t('Retry')}</button></Notice>}
+    {error && <Notice error>{azureMessage(t, error)} <button className="underline" type="button" onClick={()=>setRetry(n=>n+1)}>{t('Retry')}</button></Notice>}
     {operation==='retrieve' && <div className={styles.pair}>
       <label className={styles.field}><span>{t('Retrieval priority')}</span><select value={draft.priority}
         onChange={e=>change({priority:e.target.value as 'Normal'|'High'})}><option value="Normal">{t('Normal')}</option><option value="High">{t('High')}</option></select></label>

@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { useState } from "react"
 import { VeeamOneGridNode } from "@/lib/types/veeam-one"
@@ -14,6 +15,8 @@ interface SavedReportsBrowserProps {
 }
 
 export function SavedReportsBrowser({ items }: SavedReportsBrowserProps) {
+  const { t: uiText } = useI18n()
+
     // Navigation stack to track folder history
     const [navStack, setNavStack] = useState<VeeamOneGridNode[]>([])
 
@@ -41,8 +44,8 @@ export function SavedReportsBrowser({ items }: SavedReportsBrowserProps) {
         return (
             <div className="flex flex-col items-center justify-center p-12 text-center text-muted-foreground border-2 border-dashed rounded-xl">
                 <Folder className="h-12 w-12 mb-4 opacity-20" />
-                <h3 className="text-lg font-medium">No saved reports found</h3>
-                <p className="text-sm">There are no saved reports available in this view.</p>
+                <h3 className="text-lg font-medium">{uiText("No saved reports found")}</h3>
+                <p className="text-sm">{uiText("There are no saved reports available in this view.")}</p>
             </div>
         )
     }
@@ -50,14 +53,14 @@ export function SavedReportsBrowser({ items }: SavedReportsBrowserProps) {
     return (
         <div className="space-y-6">
             {/* Header / Breadcrumbs */}
-            <nav aria-label="Report folders" className={`${styles.breadcrumbs} overflow-x-auto pb-2`}>
+            <nav aria-label={uiText("Report folders")} className={`${styles.breadcrumbs} overflow-x-auto pb-2`}>
                 <Button
                     variant="ghost"
                     size="sm"
                     className={navStack.length === 0 ? "font-bold text-foreground" : ""}
                     onClick={handleRootClick}
                 >
-                    Root
+                    {uiText("Root")}
                 </Button>
                 {navStack.map((folder, index) => (
                     <div key={folder.id} className="flex items-center">
@@ -79,7 +82,7 @@ export function SavedReportsBrowser({ items }: SavedReportsBrowserProps) {
                 <div className="flex items-center">
                     <Button variant="ghost" size="sm" onClick={handleBackClick} className="gap-2">
                         <CornerUpLeft className="h-4 w-4" />
-                        Back to {navStack.length > 1 ? navStack[navStack.length - 2].name : 'Root'}
+                        {uiText("Back to")} {navStack.length > 1 ? navStack[navStack.length - 2].name : uiText("Root")}
                     </Button>
                 </div>
             )}
@@ -102,7 +105,7 @@ export function SavedReportsBrowser({ items }: SavedReportsBrowserProps) {
                                     </div>
                                     <div className="space-y-1">
                                         <h3 className="font-medium truncate max-w-[200px]" title={item.name}>{item.name}</h3>
-                                        <p className="text-xs text-muted-foreground">Folder</p>
+                                        <p className="text-xs text-muted-foreground">{uiText("Folder")}</p>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -122,7 +125,7 @@ export function SavedReportsBrowser({ items }: SavedReportsBrowserProps) {
                                     </div>
                                     <div className="space-y-1 w-full">
                                         <h3 className="font-medium leading-none truncate max-w-full" title={item.name}>{item.name}</h3>
-                                        <p className="text-xs text-muted-foreground">Report</p>
+                                        <p className="text-xs text-muted-foreground">{uiText("Report")}</p>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -132,7 +135,7 @@ export function SavedReportsBrowser({ items }: SavedReportsBrowserProps) {
 
                 {displayItems.length === 0 && (
                     <div className="col-span-full py-12 text-center text-muted-foreground">
-                        This folder is empty.
+                        {uiText("This folder is empty.")}
                     </div>
                 )}
             </div>

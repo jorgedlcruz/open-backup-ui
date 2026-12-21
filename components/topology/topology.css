@@ -1,5 +1,5 @@
 /* Open Backup UI v1.6.0 */
-.topology-page { min-width:0; }
+.topology-page { min-width:0; --job-tone:color-mix(in srgb,var(--chart-4) 70%,var(--foreground)); }
 .topology-metric { text-align:left; cursor:pointer; }
 .topology-metric[aria-pressed=true] { border-color:var(--ops-green); }
 .topology-toggle,.topology-chips,.topology-toolbar,.topology-summary,.topology-lanes,.topology-lanes > span { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
@@ -17,9 +17,9 @@
 .topology-summary strong { color:var(--foreground); font-variant-numeric:tabular-nums; }
 .topology-lanes { gap:14px; }
 .topology-lanes i { width:7px; height:7px; border-radius:2px; }
-.topology-lanes i.workload { background:var(--ops-chart-active); }
-.topology-lanes i.job { background:#b0a1e6; }
-.topology-lanes i.repository { background:var(--ops-chart-success); }
+.topology-lanes i.workload { background:var(--ops-active); }
+.topology-lanes i.job { background:var(--job-tone); }
+.topology-lanes i.repository { background:var(--ops-success); }
 .topology-focus-bar { display:flex; align-items:center; gap:8px; padding:8px 20px; border-bottom:1px solid var(--border); color:var(--ops-green); background:color-mix(in srgb,var(--ops-accent) 5%,var(--card)); font-size:var(--ops-small,11px); }
 .topology-focus-bar span { flex:1; overflow-wrap:anywhere; min-width:0; }
 .topology-body { display:grid; grid-template-columns:minmax(0,1fr); }
@@ -31,7 +31,7 @@
 .topology-details { border-left:1px solid var(--border); padding:20px; max-height:650px; overflow-y:auto; min-width:0; }
 .topology-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--ops-caption,10px); color:var(--muted-foreground); text-transform:uppercase; letter-spacing:1px; }
 .topology-kind-icon { display:inline-flex; padding:10px; background:var(--muted); border:1px solid var(--border); border-radius:8px; margin:12px 0; }
-.topology-kind-icon.workload { color:var(--ops-active); } .topology-kind-icon.job { color:#b0a1e6; } .topology-kind-icon.repository { color:var(--ops-success); }
+.topology-kind-icon.workload { color:var(--ops-active); } .topology-kind-icon.job { color:var(--job-tone); } .topology-kind-icon.repository { color:var(--ops-success); }
 .topology-details h2 { font-size:calc(19px * var(--ops-density,1)); font-weight:600; letter-spacing:-.4px; overflow-wrap:anywhere; margin-bottom:4px; }
 .topology-muted { color:var(--muted-foreground); font-size:var(--ops-small,11px); line-height:1.6; }
 .topology-status { margin:14px 0; }

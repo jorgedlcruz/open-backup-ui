@@ -8,9 +8,9 @@
 .metric [class*="metricValue"] { gap:6px; flex-wrap:wrap; font-size:clamp(22px,2vw,32px) }
 .tags,.line,.selector,.headerLink { display:flex; align-items:center; gap:7px; flex-wrap:wrap }
 .kind { display:inline-flex; gap:5px; align-items:center; color:var(--foreground); font-size:var(--ops-small,12px); white-space:nowrap }
-.kind svg { color:var(--ops-chart-active); flex-shrink:0 }
-.kind[data-kind=Snapshot] svg { color:var(--ops-chart-success) }
-.kind[data-kind=Archive] svg { color:var(--ops-chart-warning) }
+.kind svg { color:var(--ops-active); flex-shrink:0 }
+.kind[data-kind=Snapshot] svg { color:var(--ops-success) }
+.kind[data-kind=Archive] svg { color:var(--ops-warning) }
 .tags { gap:6px 15px }
 .titleLink,.headerLink { font-weight:550; color:var(--foreground); text-align:left; overflow-wrap:anywhere; cursor:pointer }
 .titleLink:hover,.headerLink:hover,.info a:hover { color:var(--ops-accent); text-decoration:underline; text-underline-offset:3px }

@@ -68,7 +68,8 @@ export const columns: ColumnDef<VeeamSession>[] = [
         accessorKey: "result.result",
         id: "status",
         header: "Status",
-        cell: ({ row }) => {
+        cell: function SessionStatus({ row }) {
+            const { t } = useI18n()
             const result = row.original.result?.result
             return (
                 <Badge
@@ -84,7 +85,7 @@ export const columns: ColumnDef<VeeamSession>[] = [
                     {result === 'Warning' && <AlertTriangle className="w-3 h-3" />}
                     {result === 'Failed' && <XCircle className="w-3 h-3" />}
                     {(!result || result === 'None') && <HelpCircle className="w-3 h-3" />}
-                    {result || 'Unknown'}
+                    {t(result || 'Unknown')}
                 </Badge>
             )
         },
@@ -101,7 +102,10 @@ export const columns: ColumnDef<VeeamSession>[] = [
         accessorKey: "sessionType", // Using sessionType as 'Type'
         id: "type",
         header: "Type",
-        cell: ({ row }) => <div className="text-sm text-muted-foreground">{row.getValue("type")}</div>,
+        cell: function SessionType({ row }) {
+            const { t } = useI18n()
+            return <div className="text-sm text-muted-foreground">{t(row.getValue<string>("type") || "Unknown")}</div>
+        },
         filterFn: (row, id, value) => {
             return value.includes(row.getValue(id))
         },
@@ -109,12 +113,13 @@ export const columns: ColumnDef<VeeamSession>[] = [
     {
         accessorKey: "creationTime",
         header: "Time",
-        cell: ({ row }) => {
+        cell: function SessionTime({ row }) {
+            const { locale } = useI18n()
             const date = new Date(row.getValue("creationTime"))
             return (
                 <div className="text-sm">
-                    <span>{date.toLocaleDateString()}</span>
-                    <span className="text-muted-foreground ml-2">{date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span>{date.toLocaleDateString(locale)}</span>
+                    <span className="text-muted-foreground ml-2">{date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
             )
         },
@@ -131,10 +136,11 @@ interface TooltipPayload {
 }
 
 const CustomTooltip = ({ active, payload, label }: { active?: boolean, payload?: TooltipPayload[], label?: string }) => {
+    const { t, locale } = useI18n()
     if (active && payload && payload.length) {
         return (
             <div className="border border-border/50 bg-background grid min-w-[8rem] items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
-                <div className="font-medium text-foreground">{new Date(label || "").toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+                <div className="font-medium text-foreground">{new Date(label || "").toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}</div>
                 <div className="grid gap-1.5">
                     {payload.map((entry: TooltipPayload, index: number) => {
                         if (entry.value === 0) return null; // Hide if value is 0
@@ -155,7 +161,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean, payload?:
                                     }}
                                 />
                                 <div className="flex flex-1 justify-between leading-none items-center gap-4">
-                                    <span className="text-muted-foreground">{entry.name}</span>
+                                    <span className="text-muted-foreground">{t(entry.name)}</span>
                                     <span className="text-foreground font-mono font-medium tabular-nums">{entry.value}</span>
                                 </div>
                             </div>
@@ -178,7 +184,7 @@ export function SessionsOverview({
     onTimeRangeChange,
     defaultFilterType = ["BackupJob"]
 }: SessionsOverviewProps) {
-  const { t: uiText } = useI18n()
+  const { t: uiText, locale } = useI18n()
 
     // Table State
     const [sorting, setSorting] = React.useState<SortingState>([])
@@ -339,13 +345,13 @@ export function SessionsOverview({
             <CardHeader className="pb-2 shrink-0">
                 <div className="flex items-center justify-between">
                     <div>
-                        <CardTitle>Sessions Overview</CardTitle>
+                        <CardTitle>{uiText("Sessions Overview")}</CardTitle>
                         <CardDescription>
                             {loading ? (
                                 <Skeleton className="h-4 w-[250px]" />
                             ) : (
                                 <span>
-                                    {totalSessions} sessions processed • {successRate}% success rate
+                                    {uiText("{count} sessions processed • {percent}% success rate", { count: totalSessions, percent: successRate })}
                                 </span>
                             )}
                         </CardDescription>
@@ -356,7 +362,7 @@ export function SessionsOverview({
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" size="sm" className="h-7" disabled={loading}>
                                     <CalendarDays className="h-4 w-4 mr-2" />
-                                    {timeRange === "7d" ? "Last 7 Days" : "Last 30 Days"}
+                                    {timeRange === "7d" ? uiText("Last 7 Days") : uiText("Last 30 Days")}
                                     <ChevronDown className="h-4 w-4 ml-2" />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -365,13 +371,13 @@ export function SessionsOverview({
                                     checked={timeRange === "7d"}
                                     onCheckedChange={() => onTimeRangeChange("7d")}
                                 >
-                                    Last 7 Days
+                                    {uiText("Last 7 Days")}
                                 </DropdownMenuCheckboxItem>
                                 <DropdownMenuCheckboxItem
                                     checked={timeRange === "30d"}
                                     onCheckedChange={() => onTimeRangeChange("30d")}
                                 >
-                                    Last 30 Days
+                                    {uiText("Last 30 Days")}
                                 </DropdownMenuCheckboxItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -380,17 +386,17 @@ export function SessionsOverview({
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" size="sm" className="h-7" disabled={loading}>
                                     <FolderUp className="h-4 w-4" />
-                                    <span className="hidden lg:inline ml-2">Export</span>
+                                    <span className="hidden lg:inline ml-2">{uiText("Export")}</span>
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                                 <DropdownMenuItem onClick={exportToCSV}>
                                     <FileSpreadsheet className="mr-2 h-4 w-4" />
-                                    Export as CSV
+                                    {uiText("Export as CSV")}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={exportToJSON}>
                                     <FileJson className="mr-2 h-4 w-4" />
-                                    Export as JSON
+                                    {uiText("Export as JSON")}
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -410,30 +416,30 @@ export function SessionsOverview({
                             disabled={loading}
                         /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={<FilterFields>{table.getColumn("status") && <><DataTableFacetedFilter
                                 column={table.getColumn("status")}
-                                title="Status"
+                                title={uiText("Status")}
                                 options={[
-                                    { label: "Success", value: "Success", icon: CheckCircle2 },
-                                    { label: "Warning", value: "Warning", icon: AlertTriangle },
-                                    { label: "Failed", value: "Failed", icon: XCircle },
+                                    { label: uiText("Success"), value: "Success", icon: CheckCircle2 },
+                                    { label: uiText("Warning"), value: "Warning", icon: AlertTriangle },
+                                    { label: uiText("Failed"), value: "Failed", icon: XCircle },
                                 ]}
                             /></>}
 {table.getColumn("type") && <><DataTableFacetedFilter
                                 column={table.getColumn("type")}
-                                title="Type"
+                                title={uiText("Type")}
                                 options={
                                     Array.from(new Set(sessions.map(s => s.sessionType))).map(type => ({
-                                        label: type,
+                                        label: uiText(type),
                                         value: type
                                     }))
                                 }
-                            /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+                            /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
                             {table
                                 .getAllColumns()
                                 .filter((column) => typeof column.accessorFn !== "undefined" && column.getCanHide())
                                 .map((column) => {
                                     return (
                                         <GridColumnChoice
-                                            key={column.id}
+                                            key={typeof column.columnDef.header === "string" ? uiText(column.columnDef.header) : column.id}
                                             className="capitalize"
                                             checked={column.getIsVisible()}
                                             onCheckedChange={(value) => column.toggleVisibility(!!value)}
@@ -463,7 +469,7 @@ export function SessionsOverview({
                                     dataKey="date"
                                     tickLine={false}
                                     axisLine={false}
-                                    tickFormatter={(val) => new Date(val).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                    tickFormatter={(val) => new Date(val).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}
                                     fontSize={12}
                                     minTickGap={30}
                                 />
@@ -540,7 +546,7 @@ export function SessionsOverview({
                                 ) : (
                                     <TableRow>
                                         <TableCell colSpan={columns.length} className="h-24 text-center">
-                                            No results.
+                                            {uiText("No results.")}
                                         </TableCell>
                                     </TableRow>
                                 )
@@ -551,11 +557,11 @@ export function SessionsOverview({
 {/* 4. Pagination */}
 <div className="flex items-center justify-between px-2 pb-2 shrink-0">
                     <div className="flex-1 text-sm text-muted-foreground">
-                        {loading ? <Skeleton className="h-4 w-24" /> : `${table.getFilteredRowModel().rows.length} sessions`}
+                        {loading ? <Skeleton className="h-4 w-24" /> : uiText("{count} sessions", { count: String(table.getFilteredRowModel().rows.length) })}
                     </div>
                     <div className="flex items-center space-x-6 lg:space-x-8">
                         <div className="flex items-center space-x-2">
-                            {loading ? <Skeleton className="h-4 w-32" /> : <p className="text-sm font-medium">Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}</p>}
+                            {loading ? <Skeleton className="h-4 w-32" /> : <p className="text-sm font-medium">{uiText("Page {page} of {total}", { page: table.getState().pagination.pageIndex + 1, total: table.getPageCount() })}</p>}
                         </div>
                         <div className="flex items-center space-x-2">
                             <Button
@@ -564,7 +570,7 @@ export function SessionsOverview({
                                 onClick={() => table.previousPage()}
                                 disabled={!table.getCanPreviousPage() || loading}
                             >
-                                <span className="sr-only">Go to previous page</span>
+                                <span className="sr-only">{uiText("Go to previous page")}</span>
                                 <ChevronLeft className="h-4 w-4" />
                             </Button>
                             <Button
@@ -573,7 +579,7 @@ export function SessionsOverview({
                                 onClick={() => table.nextPage()}
                                 disabled={!table.getCanNextPage() || loading}
                             >
-                                <span className="sr-only">Go to next page</span>
+                                <span className="sr-only">{uiText("Go to next page")}</span>
                                 <ChevronRight className="h-4 w-4" />
                             </Button>
                         </div>

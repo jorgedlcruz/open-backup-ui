@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Download, File, Folder, Loader2, RotateCcw, ShoppingCart, X } from 'lucide-react'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
@@ -224,7 +225,7 @@ export function AzureFileCart({source,session,vm,items,setItems,onBusy,onBrowse,
     {progress && <ul className={styles.items}>{progress.results.map(result=><li key={result.path}>
       <bdi>{result.path}</bdi><strong>{t(result.status)}</strong>
     </li>)}</ul>}
-    {error && <p className={styles.error} role="alert">{t(error)}{taskId && !progress?.finished && ' '+t('Checking task status again…')}</p>}
+    {error && <p className={styles.error} role="alert">{azureMessage(t, error)}{taskId && !progress?.finished && ' '+t('Checking task status again…')}</p>}
     {downloadName && <p className={styles.note} role="status">{t('Download requested')} · <bdi>{downloadName}</bdi>. {t('Wait for your browser to finish saving before closing the session.')}</p>}
     {!uncertain && <footer className={styles.footer}>
       {edit ? <>

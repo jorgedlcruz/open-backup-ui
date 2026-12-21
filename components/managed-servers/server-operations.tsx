@@ -30,7 +30,8 @@ function Badge({ label, tone = 'neutral' }: { label: string; tone?: Tone }) {
   return <span className={cn(ops.badge, ops[tone])}><span className={ops.dot} />{t(label)}</span>
 }
 function Availability({ row }: { row: ServerRow }) {
-  return <Badge label={row.server.status || 'Not reported'} tone={row.server.status === 'Available' ? 'success' : row.server.status === 'Unavailable' ? 'danger' : 'neutral'} />
+  const { t } = useI18n()
+  return <Badge label={row.server.status || t("Not reported")} tone={row.server.status === 'Available' ? 'success' : row.server.status === 'Unavailable' ? 'danger' : 'neutral'} />
 }
 function Updates({ row }: { row: ServerRow }) {
   const { t, formatNumber } = useI18n()
@@ -38,11 +39,12 @@ function Updates({ row }: { row: ServerRow }) {
   return <div className={styles.updates}><Badge label={update.label} tone={update.tone} />{outdated > 0 && <small className={ops.warning}>{t('Outdated assigned resources')} · {formatNumber(outdated)}</small>}</div>
 }
 function RoleHealth({ role }: { role: ServerRole }) {
-  if (!['proxy', 'repository'].includes(role.kind)) return <span className={styles.muted}>Assignment only</span>
+  const { t } = useI18n()
+  if (!['proxy', 'repository'].includes(role.kind)) return <span className={styles.muted}>{t("Assignment only")}</span>
   return <div className={styles.badges}>
-    <Badge label={role.online === true ? 'Online' : role.online === false ? 'Offline' : 'Availability unknown'} tone={role.online === true ? 'success' : role.online === false ? 'danger' : 'neutral'} />
-    {role.disabled === true && <Badge label="Disabled" tone="warning" />}
-    <Badge label={role.outdated === true ? 'Update required' : role.outdated === false ? 'Components current' : 'Updates not reported'} tone={role.outdated === true ? 'warning' : 'neutral'} />
+    <Badge label={role.online === true ? t("Online") : role.online === false ? t("Offline") : t("Availability unknown")} tone={role.online === true ? 'success' : role.online === false ? 'danger' : 'neutral'} />
+    {role.disabled === true && <Badge label={t("Disabled")} tone="warning" />}
+    <Badge label={role.outdated === true ? t("Update required") : role.outdated === false ? t("Components current") : t("Updates not reported")} tone={role.outdated === true ? 'warning' : 'neutral'} />
   </div>
 }
 const issueFilters: { value: ServerIssue; label: string }[] = [
@@ -54,6 +56,7 @@ const updateLabels: Record<string, string> = { CheckInProgress: 'Checking update
 const roleScope = 'Roles cover backup-server and default-mount flags, proxy and repository hosts, explicit gateways, and mount-server assignments. Automatic gateway selection and component-port settings do not establish fixed roles.'
 
 function ServerDetail({ row, rows }: { row: ServerRow; rows: ServerRow[] }) {
+  const { t } = useI18n()
   const [query, setQuery] = useState(''), [page, setPage] = useState(0)
   const s = row.server, update = hostUpdate(s), issues = serverIssues(row), ports = componentPorts(s)
   const matching = row.roles.filter(r => `${roleNames[r.kind]} ${r.name} ${r.evidence}`.toLowerCase().includes(query.toLowerCase()))
@@ -61,53 +64,53 @@ function ServerDetail({ row, rows }: { row: ServerRow; rows: ServerRow[] }) {
   const parent = validId(s.parentHostId) ? rows.find(r => r.server.id === s.parentHostId)?.server : null
   const children = rows.filter(r => r.server.parentHostId === s.id)
   const findings = [
-    issues.unavailable && 'VBR reports this managed server unavailable. Review host connectivity and the assigned resources below.',
-    update.failed && 'The host update check or installation failed. VBR does not provide failure details in this inventory.',
-    update.issue && !update.failed && 'VBR reports host updates available or out-of-date software.',
-    row.roles.some(r => r.outdated === true) && 'At least one assigned proxy or repository reports outdated components.',
-    issues.roles && 'At least one assigned proxy or repository is offline or disabled. This is separate from managed-server availability.',
-    !row.rolesComplete && 'Role evidence is incomplete. The visible assignments may be a subset.',
+    issues.unavailable && t("VBR reports this managed server unavailable. Review host connectivity and the assigned resources below."),
+    update.failed && t("The host update check or installation failed. VBR does not provide failure details in this inventory."),
+    update.issue && !update.failed && t("VBR reports host updates available or out-of-date software."),
+    row.roles.some(r => r.outdated === true) && t("At least one assigned proxy or repository reports outdated components."),
+    issues.roles && t("At least one assigned proxy or repository is offline or disabled. This is separate from managed-server availability."),
+    !row.rolesComplete && t("Role evidence is incomplete. The visible assignments may be a subset."),
     ...row.conflicts,
   ].filter(Boolean) as string[]
-  const portText = (value?: number | null) => value != null && Number.isInteger(value) && value >= 0 && value <= 65535 ? value : 'Not reported'
+  const portText = (value?: number | null) => value != null && Number.isInteger(value) && value >= 0 && value <= 65535 ? value : t('Not reported')
   return <>
     {!!findings.length && <div className={styles.findings}><TriangleAlert size={18} /><ul>{findings.map(f => <li key={f}>{f}</li>)}</ul></div>}
     <div className={styles.detailGrid}>
       <Panel title="Availability & identity" subtitle="Managed-server availability is independent of each assigned resource.">
         <dl className={styles.facts}>
-          <div><dt>Availability</dt><dd><Availability row={row} /></dd></div>
-          <div><dt>Server type</dt><dd>{serverType(s.type)}{s.viHostType && ` · ${s.viHostType}`}</dd></div>
-          <div><dt>VBR Linux appliance</dt><dd>{s.isVBRLinuxAppliance === true ? 'Reported appliance' : s.isVBRLinuxAppliance === false ? 'No' : 'Not reported'}</dd></div>
-          <div><dt><Trans>{"Description"}</Trans></dt><dd>{s.description || 'Not reported'}</dd></div>
-          <div><dt>Managed-server ID</dt><dd><code>{s.id}</code></dd></div>
-          <div><dt>Parent server</dt><dd>{validId(s.parentHostId) ? <Link className={ops.textLink} href={serverHref(s.parentHostId)}>{parent?.name || s.parentHostName || s.parentHostId}<ArrowUpRight size={13} /></Link> : 'Not reported'}</dd></div>
-          {!!children.length && <div><dt>Loaded child hosts</dt><dd className={styles.linkList}>{children.map(child => <Link key={child.server.id} href={serverHref(child.server.id)}>{child.server.name || child.server.id}<ArrowUpRight size={13} /></Link>)}</dd></div>}
+          <div><dt>{t("Availability")}</dt><dd><Availability row={row} /></dd></div>
+          <div><dt>{t("Server type")}</dt><dd>{t(serverType(s.type))}{s.viHostType && ` · ${s.viHostType}`}</dd></div>
+          <div><dt>{t("VBR Linux appliance")}</dt><dd>{s.isVBRLinuxAppliance === true ? t("Reported appliance") : s.isVBRLinuxAppliance === false ? t("No") : t("Not reported")}</dd></div>
+          <div><dt><Trans>{"Description"}</Trans></dt><dd>{s.description || t("Not reported")}</dd></div>
+          <div><dt>{t("Managed-server ID")}</dt><dd><code>{s.id}</code></dd></div>
+          <div><dt>{t("Parent server")}</dt><dd>{validId(s.parentHostId) ? <Link className={ops.textLink} href={serverHref(s.parentHostId)}>{parent?.name || s.parentHostName || s.parentHostId}<ArrowUpRight size={13} /></Link> : t("Not reported")}</dd></div>
+          {!!children.length && <div><dt>{t("Loaded child hosts")}</dt><dd className={styles.linkList}>{children.map(child => <Link key={child.server.id} href={serverHref(child.server.id)}>{child.server.name || child.server.id}<ArrowUpRight size={13} /></Link>)}</dd></div>}
         </dl>
       </Panel>
       <Panel title="Updates & maintenance" subtitle="Host update state and assigned-resource component reports retain their own scope.">
         <dl className={styles.facts}>
-          <div><dt>Host update state</dt><dd><Badge label={update.label} tone={update.tone} /></dd></div>
-          <div><dt>Automatic update deadline</dt><dd>{date(s.autoUpdateDeadline)}<small>A reported schedule does not confirm installation or completion.</small></dd></div>
-          <div><dt>Outdated assigned resources</dt><dd>{row.roles.filter(r => r.outdated === true).length}<small>Only proxies and directly hosted repositories with explicit update reports.</small></dd></div>
-          <div><dt>Missing resource update reports</dt><dd>{row.roles.filter(r => ['proxy', 'repository'].includes(r.kind) && r.outdated == null).length}</dd></div>
-          <div><dt>Component versions / failure logs</dt><dd>Not exposed by these inventory endpoints</dd></div>
+          <div><dt>{t("Host update state")}</dt><dd><Badge label={update.label} tone={update.tone} /></dd></div>
+          <div><dt>{t("Automatic update deadline")}</dt><dd>{date(s.autoUpdateDeadline)}<small>{t("A reported schedule does not confirm installation or completion.")}</small></dd></div>
+          <div><dt>{t("Outdated assigned resources")}</dt><dd>{row.roles.filter(r => r.outdated === true).length}<small>{t("Only proxies and directly hosted repositories with explicit update reports.")}</small></dd></div>
+          <div><dt>{t("Missing resource update reports")}</dt><dd>{row.roles.filter(r => ['proxy', 'repository'].includes(r.kind) && r.outdated == null).length}</dd></div>
+          <div><dt>{t("Component versions / failure logs")}</dt><dd>{t("Not exposed by these inventory endpoints")}</dd></div>
         </dl>
-        <p className={ops.panelFoot}>“No updates available” is a host update-check result. It does not certify every assigned component. Missing update state stays unreported.</p>
+        <p className={ops.panelFoot}>{t("“No updates available” is a host update-check result. It does not certify every assigned component. Missing update state stays unreported.")}</p>
       </Panel>
     </div>
-    <Panel title="Assigned roles & resources" subtitle={roleScope} action={<span className={ops.smallTag}>{row.roles.length} REPORTED ASSIGNMENTS</span>}>
+    <Panel title="Assigned roles & resources" subtitle={roleScope} action={<span className={ops.smallTag}>{row.roles.length} {t("REPORTED ASSIGNMENTS")}</span>}>
       <FilterWorkspace label="Assigned roles & resources filters" search={<><SearchBox label="Search assigned roles and resources" value={query} onChange={v => { setQuery(v); setPage(0) }} /></>} onClear={()=>{setQuery('');setPage(0)}} filters={null}>
-{matching.length ? <div className={ops.tableScroll}><SortableGrid rows={matching} columns={[{id:'role',value:r=>roleNames[r.kind]},{id:'name',value:r=>r.name},{id:'evidence',value:r=>r.evidence},{id:'health',value:r=>r.online===false?"Offline":r.disabled?"Disabled":r.outdated?"Outdated":r.online===true?"Online":null}]} onSortChange={()=>setPage(0)}>{(matching)=>(<table className={cn(ops.table, styles.roleTable)}><thead><tr><th>Role</th><th>Assignment</th><th>Evidence</th><th>Resource status</th></tr></thead><tbody>{matching.slice(current * 10, current * 10 + 10).map(role => <tr key={role.key}><td>{roleNames[role.kind]}</td><td>{role.href ? <Link className={ops.textLink} href={role.href}>{role.name}<ArrowUpRight size={13} /></Link> : role.name}</td><td className={styles.muted}>{role.evidence}</td><td><RoleHealth role={role} /></td></tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>{query ? 'No assignments match this search.' : 'No assignments were returned by the loaded role sources.'}</Empty>}
+{matching.length ? <div className={ops.tableScroll}><SortableGrid rows={matching} columns={[{id:'role',value:r=>roleNames[r.kind]},{id:'name',value:r=>r.name},{id:'evidence',value:r=>r.evidence},{id:'health',value:r=>r.online===false?"Offline":r.disabled?"Disabled":r.outdated?"Outdated":r.online===true?"Online":null}]} onSortChange={()=>setPage(0)}>{(matching)=>(<table className={cn(ops.table, styles.roleTable)}><thead><tr><th>{t("Role")}</th><th>{t("Assignment")}</th><th>{t("Evidence")}</th><th>{t("Resource status")}</th></tr></thead><tbody>{matching.slice(current * 10, current * 10 + 10).map(role => <tr key={role.key}><td>{t(roleNames[role.kind])}</td><td>{role.href ? <Link className={ops.textLink} href={role.href}>{role.name}<ArrowUpRight size={13} /></Link> : role.name}</td><td className={styles.muted}>{t(role.evidence)}</td><td><RoleHealth role={role} /></td></tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>{query ? t("No assignments match this search.") : t("No assignments were returned by the loaded role sources.")}</Empty>}
 <Pager page={current} count={matching.length} size={10} onChange={setPage} label="role assignments" />
-<p className={ops.panelFoot}>An assignment indicates configuration, not current use by a job. Investigate linked proxies and repositories for their operating details.</p>
+<p className={ops.panelFoot}>{t("An assignment indicates configuration, not current use by a job. Investigate linked proxies and repositories for their operating details.")}</p>
 </FilterWorkspace></Panel>
     <div className={styles.detailGrid}>
       <Panel title="Component ports" subtitle="Ports reported in the host configuration; service reachability is not measured here.">
-        {ports.length ? <div className={ops.tableScroll}><SortableGrid rows={ports} columns={[{id:'component',value:r=>r.componentName},{id:'port',value:r=>r.port},{id:'source',value:r=>r.source}]}>{(ports)=>(<table className={ops.table}><thead><tr><th>Component</th><th>Port</th><th>Source</th></tr></thead><tbody>{ports.map((c, index) => <tr key={index}><td>{c.componentName || 'Not reported'}</td><td>{portText(c.port)}</td><td>{c.source}</td></tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>No component-port settings were returned.</Empty>}
-        <dl className={styles.facts}><div><dt>Network data-transfer ports</dt><dd>{portText(s.networkSettings?.portRangeStart)} – {portText(s.networkSettings?.portRangeEnd)}</dd></div><div><dt>SSH data-transfer ports</dt><dd>{portText(s.sshSettings?.portRangeStart)} – {portText(s.sshSettings?.portRangeEnd)}</dd></div></dl>
+        {ports.length ? <div className={ops.tableScroll}><SortableGrid rows={ports} columns={[{id:'component',value:r=>r.componentName},{id:'port',value:r=>r.port},{id:'source',value:r=>r.source}]}>{(ports)=>(<table className={ops.table}><thead><tr><th>{t("Component")}</th><th>{t("Port")}</th><th>{t("Source")}</th></tr></thead><tbody>{ports.map((c, index) => <tr key={index}><td>{c.componentName || t("Not reported")}</td><td>{portText(c.port)}</td><td>{t(c.source)}</td></tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>{t("No component-port settings were returned.")}</Empty>}
+        <dl className={styles.facts}><div><dt>{t("Network data-transfer ports")}</dt><dd>{portText(s.networkSettings?.portRangeStart)} – {portText(s.networkSettings?.portRangeEnd)}</dd></div><div><dt>{t("SSH data-transfer ports")}</dt><dd>{portText(s.sshSettings?.portRangeStart)} – {portText(s.sshSettings?.portRangeEnd)}</dd></div></dl>
       </Panel>
       <Panel title="Optional component configuration" subtitle="Configured optional components; this is not a version or installation-health inventory.">
-        {s.optionalComponents?.optionalComponents?.length ? <ul className={styles.optional}>{s.optionalComponents.optionalComponents.map((c, index) => <li key={index}><strong>{c.displayName || c.optionalComponent || 'Not reported'}</strong>{c.displayName && c.optionalComponent && <small>{c.optionalComponent}</small>}</li>)}</ul> : <Empty>{s.optionalComponents?.optionalComponents ? 'No optional components are configured in the returned settings.' : 'Optional component settings were not reported.'}</Empty>}
+        {s.optionalComponents?.optionalComponents?.length ? <ul className={styles.optional}>{s.optionalComponents.optionalComponents.map((c, index) => <li key={index}><strong>{c.displayName || c.optionalComponent || t("Not reported")}</strong>{c.displayName && c.optionalComponent && <small>{c.optionalComponent}</small>}</li>)}</ul> : <Empty>{s.optionalComponents?.optionalComponents ? t("No optional components are configured in the returned settings.") : t("Optional component settings were not reported.")}</Empty>}
       </Panel>
     </div>
   </>
@@ -168,7 +171,7 @@ export function ServerOperations({ id, service, initialType = 'all' }: { id?: st
       data={data} loading={loading} retry={retryEnrollment} />}
     {!data ? loading ? <Loading>{t('Loading inventory…')}</Loading> : <Empty>{t('Inventory is unavailable.')}</Empty> : <>
       {!!data.warnings.length && <details className={ops.warnings}><summary>{t('Data coverage notes')} · {formatNumber(data.warnings.length)}</summary><ul>{data.warnings.map(w => <li key={w}>{t(w)}</li>)}</ul></details>}
-      {id ? selected ? <ServerDetail key={serverIdentity(selected.server)} row={selected} rows={rows} /> : candidates.length>1 ? <Panel title="Choose an appliance"><ul>{candidates.map(({server})=><li key={serverIdentity(server)}><Link className={ops.textLink} href={serverHref(server.id,server.platformServiceDetails?.tag)}>{server.platformServiceDetails?.name || server.name} · {t(server.status || 'Not reported')}</Link></li>)}</ul></Panel> : <Empty>{data.servers.complete ? t('Server not found.') : t('Server not found. The inventory is incomplete.')}<Link className={ops.backLink} href="/vbr/infrastructure/managed-servers">{t('Server inventory')}</Link></Empty> : <>
+      {id ? selected ? <ServerDetail key={serverIdentity(selected.server)} row={selected} rows={rows} /> : candidates.length>1 ? <Panel title="Choose an appliance"><ul>{candidates.map(({server})=><li key={serverIdentity(server)}><Link className={ops.textLink} href={serverHref(server.id,server.platformServiceDetails?.tag)}>{server.platformServiceDetails?.name || server.name} · {t(server.status || t("Not reported"))}</Link></li>)}</ul></Panel> : <Empty>{data.servers.complete ? t('Server not found.') : t('Server not found. The inventory is incomplete.')}<Link className={ops.backLink} href="/vbr/infrastructure/managed-servers">{t('Server inventory')}</Link></Empty> : <>
         <div className={ops.metrics}>
           <button className={cn(ops.metric, styles.metric)} onClick={() => quick('all')}><div className={ops.metricLabel}><Trans>{"Managed Servers"}</Trans><Server size={17} /></div><div className={ops.metricValue}>{formatNumber(rows.length)}</div><p>{t('Available')} · {formatNumber(rows.filter(r => r.server.status === 'Available').length)}</p></button>
           <button className={cn(ops.metric, styles.metric)} onClick={() => quick('attention')}><div className={ops.metricLabel}>{t('Needs attention')}<TriangleAlert size={17} /></div><div className={cn(ops.metricValue, counts.attention ? ops.danger : ops.neutral)}>{formatNumber(counts.attention)}</div><p>{t('Unavailable')} · {formatNumber(counts.unavailable)} · {t('Update issues')} · {formatNumber(counts.updates)}</p></button>
@@ -177,7 +180,7 @@ export function ServerOperations({ id, service, initialType = 'all' }: { id?: st
         </div>
         <Panel title="Server inventory" action={<span className={ops.smallTag}>{t('Matching records')} · {formatNumber(view.count)}</span>}>
           <FilterWorkspace activeCount={Object.keys(filters).filter(k=>filters[k as keyof ServerFilters]!==defaultServerFilters[k as keyof ServerFilters]).length} label="Server inventory filters" search={<><SearchBox label="Search servers, roles, resources, or IDs" value={filters.query} onChange={v => change('query', v)} /></>} onClear={() => { setFilters(defaultServerFilters); setPage(0) }} filters={<FilterFields><FilterCondition>{issueFilters.map(f => <button key={f.value} aria-pressed={filters.issue === f.value} onClick={() => change('issue', f.value)} className={cn(styles.quickFilter, filters.issue === f.value && styles.selected)}>{t(f.label)}<span>{formatNumber(counts[f.value])}</span></button>)}</FilterCondition>
-<FilterSelect label={"Server type"} value={filters.type} onValueChange={e => change('type', e)}><option value="all">{t('All types')}</option><option value="vmware">VMware vSphere</option><option value="hyperv">Microsoft Hyper-V</option>{pluginPlatforms.filter(p=>p.key===filters.type || rows.some(r=>p.servers.includes(r.server.type || ''))).map(p=><option value={p.key} key={p.key}>{p.name}</option>)}{[...new Set(rows.map(r => r.server.type || 'unknown'))].sort().map(type => <option key={type} value={type}>{type === 'unknown' ? t('Not reported') : t(serverType(type))}</option>)}</FilterSelect>
+<FilterSelect label={"Server type"} value={filters.type} onValueChange={e => change('type', e)}><option value="all">{t('All types')}</option><option value="vmware">{t("VMware vSphere")}</option><option value="hyperv">{t("Microsoft Hyper-V")}</option>{pluginPlatforms.filter(p=>p.key===filters.type || rows.some(r=>p.servers.includes(r.server.type || ''))).map(p=><option value={p.key} key={p.key}>{p.name}</option>)}{[...new Set(rows.map(r => r.server.type || 'unknown'))].sort().map(type => <option key={type} value={type}>{type === 'unknown' ? t('Not reported') : t(serverType(type))}</option>)}</FilterSelect>
 <FilterSelect label={"Assigned role"} value={filters.role} onValueChange={e => change('role', e)}><option value="all">{t('All roles')}</option>{Object.entries(roleNames).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}<option value="none">{t('No assignments returned')}</option></FilterSelect>
 <FilterSelect label={"Host updates"} value={filters.update} onValueChange={e => change('update', e)}><option value="all">{t('All update states')}</option>{Object.entries(updateLabels).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}<option value="unknown">{t('Not reported / invalid')}</option></FilterSelect>
 </FilterFields>} actions={<><GridViewMenu><select aria-label={t('Server sort order')} value={order} onChange={e => { setOrder(e.target.value); setPage(0) }}><option value="risk">{t('Issues first')}</option><option value="name">{t('Name A–Z')}</option><option value="roles">{t('Most assignments')}</option></select></GridViewMenu></>}>

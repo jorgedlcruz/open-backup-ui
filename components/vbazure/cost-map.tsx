@@ -105,14 +105,14 @@ export function CostMap({ regions, money, selected, onSelect, annual, currency, 
     <svg className={styles.map} viewBox="0 0 720 298" aria-label={t('Workload regions')}>
       <defs>
         <linearGradient id={id + '-land'} x1="0%" y1="0%" x2="100%" y2="85%">
-          <stop stopColor="#326a9b" /><stop offset=".7" stopColor="#26557e" /><stop offset="1" stopColor="#1d6580" />
+          <stop stopColor="var(--map-relief)" /><stop offset=".7" stopColor="var(--map-land)" /><stop offset="1" stopColor="var(--map-coast)" />
         </linearGradient>
         <pattern id={id + '-grid'} width="60" height="60" patternUnits="userSpaceOnUse">
-          <path d="M0 60 V0 H60" fill="none" stroke="#7bb6e3" opacity=".17" strokeWidth=".7" />
+          <path d="M0 60 V0 H60" fill="none" stroke="var(--map-accent)" opacity=".17" strokeWidth=".7" />
         </pattern>
       </defs>
       <rect width="720" height="298" fill={`url(#${id}-grid)`} />
-      <g fill={`url(#${id}-land)`} stroke="#8ac6f1" strokeOpacity=".35" strokeWidth=".52">
+      <g fill={`url(#${id}-land)`} stroke="var(--map-ink)" strokeOpacity=".35" strokeWidth=".52">
         {paths.map((path, i) => <path key={i} d={path} />)}
       </g>
       {mapped.map(region => {
@@ -123,7 +123,8 @@ export function CostMap({ regions, money, selected, onSelect, annual, currency, 
         const height = comparison ? 38 : 30
         const label = placeLabel(region, Math.max(76, title.length * 5.8 + 16, width), height, placed, mapped)
         const radius = 3 + 3.5 * Math.sqrt(region.value / peak)
-        const accent = pair?.over ? '#ffbe72' : comparison && !pair ? '#b9c8da' : '#5ce9d2'
+        const accent = !comparison ? 'var(--map-forecast)' : !pair ? 'var(--map-muted)'
+          : pair.over ? 'var(--map-over)' : 'var(--map-actual)'
         return <g key={region.name} className={styles.pin} tabIndex={0} role="button"
           aria-label={description} aria-pressed={selected.includes(region.name)}
           onClick={() => onSelect(region.name)}
@@ -134,17 +135,17 @@ export function CostMap({ regions, money, selected, onSelect, annual, currency, 
             }
           }}>
           <title>{description}</title>
-          {label && <line x1={region.x} y1={region.y} x2={label.x + Math.sign(region.x - label.x) * label.width / 2} y2={label.y} stroke="#67e8f9" opacity=".8" />}
+          {label && <line x1={region.x} y1={region.y} x2={label.x + Math.sign(region.x - label.x) * label.width / 2} y2={label.y} stroke="var(--map-accent)" opacity=".8" />}
           <circle cx={region.x} cy={region.y} r={radius * 2.5} fill={accent} opacity=".14" />
           <circle cx={region.x} cy={region.y} r={radius + 3} fill={accent} fillOpacity=".22" stroke={accent} strokeWidth=".6" />
-          <circle cx={region.x} cy={region.y} r={radius} fill={accent} stroke="#f2fbff" strokeWidth="1.1" />
+          <circle cx={region.x} cy={region.y} r={radius} fill={accent} stroke="var(--map-surface)" strokeWidth="1.35" />
           {label && <g transform={`translate(${label.x} ${label.y})`}>
             <rect className={styles.callout} x={-label.width / 2} y={-height / 2} rx="5" width={label.width} height={height} />
-            <text y={comparison ? -5 : -3} fill="#e1efff" textAnchor="middle" fontSize={comparison ? 10 : 8.7}>
+            <text y={comparison ? -5 : -3} fill="var(--map-ink)" textAnchor="middle" fontSize={comparison ? 10 : 8.7}>
               {region.label}{pair && <tspan dx="7" fill={accent}>{pair.difference}</tspan>}
             </text>
             <text y={comparison ? 10 : 9} fill={accent} textAnchor="middle" fontWeight="650" fontSize="11.4">
-              {pair ? <><tspan fill="#a1cdff">▪ {pair.forecast}</tspan><tspan dx="9" fill="#90f6de">● {pair.actual}</tspan></> : price}
+              {pair ? <><tspan fill="var(--map-forecast)">▪ {pair.forecast}</tspan><tspan dx="9" fill="var(--map-actual)">● {pair.actual}</tspan></> : price}
             </text>
           </g>}
         </g>

@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -106,7 +107,7 @@ function Investigation({job,session,revision,source}:{job:AzureJobDetail;session
     return load<JobRun>(query,signal)
   },[job.policy.id,session,source,revision])
   const {data,error} = useEvidence(fetch,revision)
-  if (error) return <Notice>{t(error)}</Notice>
+  if (error) return <Notice>{azureMessage(t, error)}</Notice>
   return data ? <JobWorkspace key={data.data.id} job={job} run={data.data}/> :
     <DataLoading status={t('Reading workload results and policy logs…')}/>
 }
@@ -203,7 +204,7 @@ export function JobDetails({id}:{id:string}) {
           <RefreshCw className={loading?'animate-spin':''}/>{t('Refresh')}</Button>
       </div>
     </header>
-    {error ? <Notice error>{t(error)}</Notice> : data ? <>
+    {error ? <Notice error>{azureMessage(t, error)}</Notice> : data ? <>
       <Detail key={data.source.id} job={data.data} source={data.source.id} revision={revision}/>
       <footer className={ops.footer}><span>{data.source.name} · {t('Updated {date}',{date:stamp(data.data.asOf)+' UTC'})}</span><span>{t('Azure appliance')} · UTC</span></footer>
     </> : <DataLoading status={t('Loading policy and session history…')}/>}

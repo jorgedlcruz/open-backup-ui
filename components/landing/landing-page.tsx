@@ -310,7 +310,7 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
     return (
         <div className="min-h-screen flex" style={{ fontFamily: 'var(--font-manrope), sans-serif' }}>
             {/* Feature showcase */}
-            <div className="hidden min-w-0 lg:flex lg:w-1/2 relative bg-[#0a151b]">
+            <div className="hidden min-w-0 lg:flex lg:w-1/2 relative bg-background">
                 <FeatureCarousel />
             </div>
             {/* Right Form Section (Moved from Left to Right) */}
@@ -386,7 +386,7 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
                     )}>
                         {/* Header Row */}
                         <div className="flex items-center gap-3 mb-6 pt-4">
-                            <Shield className="h-7 w-7 text-[#00b336]" />
+                            <Shield className="h-7 w-7 text-primary" />
                             <span className="text-lg font-bold">Open Backup UI</span>
                         </div>
 
@@ -438,7 +438,7 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
                                         className={cn(
                                             "group relative p-3 rounded-lg border transition-all",
                                             "bg-card hover:bg-accent/50",
-                                            source.isAuthenticated && "border-[#00b336]/30 bg-[#00b336]/5"
+                                            source.isAuthenticated && "border-ops-success/30 bg-ops-success/5"
                                         )}
                                     >
                                         <div className="flex items-center gap-3">
@@ -457,9 +457,9 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-medium text-sm truncate">{source.name}</span>
                                                     {source.isAuthenticated ? (
-                                                        <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5 bg-green-500/10 text-green-500 hover:bg-green-500/20 border-green-500/20">{t("Connected")}</Badge>
+                                                        <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5 bg-ops-success/10 text-ops-success hover:bg-ops-success/20 border-ops-success/20">{t("Connected")}</Badge>
                                                     ) : (
-                                                        <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5 bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border-amber-500/20">
+                                                        <Badge variant="secondary" className="text-xs px-1.5 py-0 h-5 bg-ops-warning/10 text-ops-warning hover:bg-ops-warning/20 border-ops-warning/20">
                                                             {t(failure ? "Failed" : source.hasCredentials ? "Ready" : "Setup")}
                                                         </Badge>
                                                     )}
@@ -534,7 +534,7 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
                                             "w-full p-6 rounded-xl border-2 border-dashed transition-all",
                                             "flex flex-col items-center justify-center gap-2",
                                             "text-muted-foreground hover:text-foreground",
-                                            "hover:border-[#00b336] hover:bg-[#00b336]/5"
+                                            "hover:border-primary hover:bg-primary/5"
                                         )}
                                     >
                                         <Plus className="h-8 w-8" />
@@ -550,7 +550,7 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
                             <div className="pt-4 mt-auto border-t">
                                 <Button
                                     size="default"
-                                    className="w-full bg-[#00b336] hover:bg-[#00a030] text-white"
+                                    className="w-full"
                                     onClick={allAuthenticated ? () => window.location.href = "/dashboard" : handleConnectAll}
                                     disabled={isLoading || !!loadError || connecting.size > 0}
                                 >
@@ -675,7 +675,7 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
                             <Button
                                 onClick={handleAddSource}
                                 disabled={!canAddSource || !newSourceHostname.trim()}
-                                className="w-full h-12 bg-[#00b336] hover:bg-[#00a030] text-lg font-medium"
+                                className="w-full h-12 text-lg font-medium"
                             >{t("Add Source")}</Button>
                         </div>
                     </div>
@@ -819,7 +819,6 @@ export function LandingPage({hasViewer=false, connectAzure=false}:{hasViewer?:bo
                         <Button
                             onClick={handleAuthenticate}
                             disabled={authState.loading || !authState.username || !authState.password}
-                            className="bg-[#00b336] hover:bg-[#00a030]"
                         >
                             {authState.loading ? (
                                 <>

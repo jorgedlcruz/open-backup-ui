@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { AlarmHistoryItem } from "@/lib/types/veeam-one-alarms"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts"
@@ -96,6 +97,8 @@ const CustomLegend = ({ payload, chartData }: { payload?: LegendPayload[], chart
 };
 
 export function AlarmHistoryChart({ data }: AlarmHistoryChartProps) {
+  const { t: uiText } = useI18n()
+
     // Transform data: Group by date and pivot statuses to columns
     const chartData = useMemo(() => {
         const grouped = data.reduce((acc, item) => {
@@ -118,7 +121,7 @@ export function AlarmHistoryChart({ data }: AlarmHistoryChartProps) {
     return (
         <div className="relative w-full h-[262px] rounded-lg border p-6 text-left shadow-sm bg-card border-border">
             <dt className="text-sm font-medium text-foreground mb-2">
-                Alarm History
+                {uiText("alarm history")}
             </dt>
             <div className="h-[175px] w-full">
                 <ResponsiveContainer width="100%" height="100%">

@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useCallback, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -190,7 +191,7 @@ export function ProtectedObject({id}:{id:string}) {
         <Button size="sm" variant="outline" onClick={()=>setRevision(r=>r+1)} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : undefined}/>{t('Refresh')}</Button>
       </div>
     </header>
-    {error ? <Notice error>{t(error)}</Notice> : !detail ? <DataLoading status={t('Reading retained Azure restore points…')}/> :
+    {error ? <Notice error>{azureMessage(t, error)}</Notice> : !detail ? <DataLoading status={t('Reading retained Azure restore points…')}/> :
       <>
         {!!detail.warnings.length && <Notice>{detail.warnings.map(message=>t(message)).join(' ')}</Notice>}
         <Summary detail={detail}/>

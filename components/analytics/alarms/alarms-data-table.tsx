@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import * as React from "react"
 import { SortableTableHead } from '@/components/ui/sortable-table-head'
@@ -32,6 +33,8 @@ export function AlarmsDataTable<TData>({
     onRowClick,
     pageSize = 20
 }: DataTableProps<TData>) {
+  const { t: uiText } = useI18n()
+
     const [sorting,setSorting] = React.useState<import('@tanstack/react-table').SortingState>([])
     const table = useReactTable({
         state: {sorting}, onSortingChange: setSorting,
@@ -111,7 +114,7 @@ export function AlarmsDataTable<TData>({
                                     colSpan={columns.length}
                                     className="h-24 text-center text-muted-foreground"
                                 >
-                                    No results.
+                                    {uiText("No results")}
                                 </td>
                             </tr>
                         )}
@@ -124,17 +127,17 @@ export function AlarmsDataTable<TData>({
                 <p className="text-sm text-muted-foreground tabular-nums">
                     {totalRows > 0 ? (
                         <>
-                            Showing{" "}
+                            {uiText("Showing")}{" "}
                             <span className="font-medium text-foreground">
                                 {firstRowIndex}-{lastRowIndex}
                             </span>{" "}
-                            of{" "}
+                            {uiText("of")}{" "}
                             <span className="font-medium text-foreground">
                                 {totalRows.toLocaleString()}
                             </span>
                         </>
                     ) : (
-                        "No results"
+                        uiText("No results")
                     )}
                 </p>
                 <div className="flex items-center gap-1">
@@ -145,7 +148,7 @@ export function AlarmsDataTable<TData>({
                         onClick={() => table.setPageIndex(0)}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        <span className="sr-only">First page</span>
+                        <span className="sr-only">{uiText("First page")}</span>
                         <ChevronsLeft className="h-4 w-4" />
                     </Button>
                     <Button
@@ -155,7 +158,7 @@ export function AlarmsDataTable<TData>({
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        <span className="sr-only">Previous page</span>
+                        <span className="sr-only">{uiText("Previous page")}</span>
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <Button
@@ -165,7 +168,7 @@ export function AlarmsDataTable<TData>({
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
-                        <span className="sr-only">Next page</span>
+                        <span className="sr-only">{uiText("Next page")}</span>
                         <ChevronRight className="h-4 w-4" />
                     </Button>
                     <Button
@@ -175,7 +178,7 @@ export function AlarmsDataTable<TData>({
                         onClick={() => table.setPageIndex(table.getPageCount() - 1)}
                         disabled={!table.getCanNextPage()}
                     >
-                        <span className="sr-only">Last page</span>
+                        <span className="sr-only">{uiText("Last page")}</span>
                         <ChevronsRight className="h-4 w-4" />
                     </Button>
                 </div>

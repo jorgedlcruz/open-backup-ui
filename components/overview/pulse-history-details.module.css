@@ -34,8 +34,8 @@
 .rate { flex-wrap:wrap; justify-content:space-between; column-gap:.6rem; row-gap:.2rem; color:var(--muted-foreground); font-size:.75rem; }
 .rate strong { color:var(--foreground); font-weight:650; }
 .rate > span:last-child { display:inline-flex; align-items:center; gap:.25rem; }
-.rate [data-met=true] svg { color:var(--ops-chart-success,#319d7b); }
-.rate [data-met=false] > span { color:var(--ops-chart-warning,#df9b31); }
+.rate [data-met=true] svg { color:var(--ops-success); }
+.rate [data-met=false] > span { color:var(--ops-warning); }
 .matches { min-height: 0; display:flex; flex-direction:column; border-top:1px solid var(--border); padding-top:.6rem; }
 .listTitle { flex-wrap:wrap; row-gap:.15rem; margin-bottom:.35rem; }
 .listTitle h4 { font-weight:650; margin:0; font-size:.81rem; }

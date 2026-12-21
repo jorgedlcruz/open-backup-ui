@@ -1,4 +1,6 @@
 // Open Backup UI v1.6.0
+import { translate } from '../i18n/model'
+import type { Translator } from '../i18n/presentation'
 import { z } from 'zod'
 import { investigationSessionSchema, newestFirst, recordStatus, validId, uuid, type Evidence } from '../investigation/model'
 
@@ -127,13 +129,18 @@ export function matchesEntity(e: DiscoveredEntity, query: string, issue: EntityI
   return (!q || [e.id, e.name, e.operatingSystem, e.operatingSystemVersion, e.agentVersion, ...(e.ipAddresses || [])].join(' ').toLowerCase().includes(q)) &&
     (issue === 'all' || entityIssues(e)[issue]) && (type === 'all' || (e.type || 'Unknown') === type) && (agent === 'all' || e.agentStatus === agent)
 }
-export function scheduleText(group: ProtectionGroup) {
+export function scheduleText(group: ProtectionGroup, t: Translator = (key, values) => translate({}, key, values)) {
   const s = group.options?.rescanSchedule
-  if (!s) return 'Not reported'
+  if (!s) return t('Not reported')
   const parts = []
-  if (s.daily?.isEnabled === true) parts.push(`At ${s.daily.localTime || 'time not reported'} · ${s.daily.days?.join(', ') || s.daily.dailyKind || 'days not reported'}`)
-  if (s.periodically?.isEnabled === true) parts.push(`Periodic · ${s.periodically.frequency ?? 'interval not reported'} ${s.periodically.periodicallyKind || ''}`.trim())
-  if (s.continuously?.isEnabled === true) parts.push('Continuous · configured window')
+  if (s.daily?.isEnabled === true) parts.push(t('At {time} · {days}', {
+    time: s.daily.localTime || t('time not reported'),
+    days: s.daily.days?.map(day => t(day)).join(', ') || t(s.daily.dailyKind || 'days not reported'),
+  }))
+  if (s.periodically?.isEnabled === true) parts.push(t('Periodic · {interval}', {
+    interval: [s.periodically.frequency ?? t('interval not reported'), t(s.periodically.periodicallyKind || '')].join(' ').trim(),
+  }))
+  if (s.continuously?.isEnabled === true) parts.push(t('Continuous · configured window'))
   if (parts.length) return parts.join(' / ')
-  return [s.daily, s.periodically, s.continuously].every(v => v?.isEnabled === false) ? 'All schedule modes disabled' : 'Schedule mode not reported'
+  return [s.daily, s.periodically, s.continuously].every(v => v?.isEnabled === false) ? t('All schedule modes disabled') : t('Schedule mode not reported')
 }

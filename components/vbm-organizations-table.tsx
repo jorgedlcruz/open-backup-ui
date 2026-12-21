@@ -1,6 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
-import { useI18n } from '@/components/providers/i18n-provider'
+import { Trans, useI18n } from '@/components/providers/i18n-provider'
 
 import { FilterFields,GridColumnChoice,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
@@ -109,20 +109,20 @@ export const columns: ColumnDef<VBMOrganization>[] = [
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">Open menu</span>
+                            <span className="sr-only"><Trans>{"Open menu"}</Trans></span>
                             <MoreHorizontal className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuLabel><Trans>{"Actions"}</Trans></DropdownMenuLabel>
                         <DropdownMenuItem asChild>
                             <Link href={`/vbm/protected-items?organization=${encodeURIComponent(org.name)}`}>
-                                <Shield className="mr-2 h-4 w-4" /> See Protected Items
+                                <Shield className="mr-2 h-4 w-4" /> <Trans>{"See Protected Items"}</Trans>
                             </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild>
                             <Link href={`/vbm/jobs?organizationId=${org.id}`}>
-                                <Briefcase className="mr-2 h-4 w-4" /> See Backup Jobs
+                                <Briefcase className="mr-2 h-4 w-4" /> <Trans>{"See Backup Jobs"}</Trans>
                             </Link>
                         </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -163,10 +163,10 @@ export function VBMOrganizationsTable({ data, loading }: VBMOrganizationsTablePr
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Region</TableHead>
-                            <TableHead>Type</TableHead>
-                            <TableHead>Services</TableHead>
+                            <TableHead>{uiText("Name")}</TableHead>
+                            <TableHead>{uiText("Region")}</TableHead>
+                            <TableHead>{uiText("Type")}</TableHead>
+                            <TableHead>{uiText("Services")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -195,7 +195,7 @@ export function VBMOrganizationsTable({ data, loading }: VBMOrganizationsTablePr
                         className="h-8 w-[150px] lg:w-[250px]"
                     /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={<FilterFields>{table.getColumn("region") && <><DataTableFacetedFilter
                             column={table.getColumn("region")}
-                            title="Region"
+                            title={uiText("Region")}
                             options={
                                 Array.from(new Set(data.map(item => item.region))).map(region => ({
                                     label: region,
@@ -206,7 +206,7 @@ export function VBMOrganizationsTable({ data, loading }: VBMOrganizationsTablePr
                         /></>}
 {table.getColumn("type") && <><DataTableFacetedFilter
                             column={table.getColumn("type")}
-                            title="Type"
+                            title={uiText("Type")}
                             options={
                                 Array.from(new Set(data.map(item => item.type))).map(type => ({
                                     label: type,
@@ -214,7 +214,7 @@ export function VBMOrganizationsTable({ data, loading }: VBMOrganizationsTablePr
                                     icon: Building2
                                 }))
                             }
-                        /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+                        /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
                         {table
                             .getAllColumns()
                             .filter((column) => typeof column.accessorFn !== "undefined" && column.getCanHide())
@@ -256,7 +256,7 @@ export function VBMOrganizationsTable({ data, loading }: VBMOrganizationsTablePr
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={columns.length} className="h-24 text-center">
-                                    No results.
+                                    {uiText("No results")}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -264,7 +264,7 @@ export function VBMOrganizationsTable({ data, loading }: VBMOrganizationsTablePr
                 </Table>
             </div>
 <div className="text-xs text-muted-foreground">
-                Showing {table.getRowModel().rows.length} organizations
+                {uiText("Showing")} {table.getRowModel().rows.length} {uiText("organizations")}
             </div>
 </FilterWorkspace></div>
     )

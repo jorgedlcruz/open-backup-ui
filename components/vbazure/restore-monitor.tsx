@@ -1,12 +1,14 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, ArrowUpRight, FileText, FolderOpen, FolderTree, Loader2, Map, RefreshCw } from 'lucide-react'
 import { applicationRequest, ApplicationRequestError } from '@/lib/api/application-request'
 import { hrefFor } from '@/lib/vbazure/links'
-import type { RecoveryProgress } from '@/lib/vbazure/recovery'
+import { mountMinutes, recoveryPollDelay, type RecoveryProgress } from '@/lib/vbazure/recovery'
+import { fileEvent, mountTimeout } from '@/lib/vbazure/recovery-messages'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Notice } from '@/components/investigation/shared'
@@ -21,8 +23,9 @@ import styles from './restore.module.css'
 
 export function RecoveryMonitor({source,session}:{source:string;session:string}) {
   const { stamp } = useAzureFormats()
-  const { t, formatNumber } = useI18n()
+  const { t, formatNumber, formatDate } = useI18n()
   const [data,setData] = useState<RecoveryProgress>()
+  const [checkedAt,setCheckedAt] = useState(0)
   const [error,setError] = useState<Error>()
   const [refresh,setRefresh] = useState(0)
   const [closing,setClosing] = useState(false)
@@ -51,11 +54,14 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
         if (control.signal.aborted) return
         setError(undefined)
         setData(result)
-        if (!result.saved && (result.fileSession?.stopping || (!result.ended && ['running','other'].includes(result.status)))) {
-          timer=setTimeout(read,closing || result.fileSession?.stopping ? 2500 : 6000)
-        }
+        setCheckedAt(Date.now())
+        const delay = recoveryPollDelay(result)
+        if (delay) timer=setTimeout(read, closing ? 2500 : delay)
       } catch (err) {
-        if (!control.signal.aborted) setError(err instanceof Error ? err : new Error('Could not read the recovery session.'))
+        if (control.signal.aborted) return
+        setError(err instanceof Error ? err : new Error('Could not read the recovery session.'))
+        const delay = err instanceof ApplicationRequestError && recoveryPollDelay(undefined, err)
+        if (delay) timer=setTimeout(read, delay)
       }
     }
     void read()
@@ -70,9 +76,12 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
   // Follow the mount as it becomes ready unless the operator chose the log.
   const activeTab=tab==='session-log' ? tab : browsing ? 'guest-files' : vm ? 'recovery-map' : 'session-log'
   const unavailable=error instanceof ApplicationRequestError && [404,410].includes(error.status)
+  const retrying=error instanceof ApplicationRequestError && recoveryPollDelay(undefined, error)
+  const minutes=data && !closing ? mountMinutes(data, checkedAt) : undefined
   const ended=data && files && !files.active && !files.stopping && (data.ended || ['success','warning','failed'].includes(data.status))
   // Veeam reports an operator closing the file browser as Canceled.
   const closed=ended && data.state==='Canceled'
+  const timedOut=ended && data.status==='failed' && data.log.some(entry=>mountTimeout(entry.message))
   const heading=data?.saved ? t('Last known state')+' · '+t(data.state) : ended && (closed || data.status!=='failed') ? 'File recovery closed' :
     files?.active && (closing || files.stopping) ? 'Closing file recovery' :
     files?.active && !files.ready ? 'Mounting the restore point' : data?.state || 'Awaiting status'
@@ -101,7 +110,7 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
           <p>{t('Check Recovery Center before starting another recovery.')}</p></div>
         {returnLink}
       </div>
-    </section> : error && <Notice error>{t(error.message)} {t('Check Recovery Center before starting another recovery.')}</Notice>}
+    </section> : error && <Notice error>{azureMessage(t, error.message)} {retrying ? t('Retrying the status check automatically.') : t('Check Recovery Center before starting another recovery.')}</Notice>}
     {!data && !error && <DataLoading status={t('Loading…')}/>}
     {data?.saved && <Notice>{t('Saved summary only. Live logs and actions are unavailable.')}</Notice>}
     {data && !unavailable && <section className={ops.panel}>
@@ -117,8 +126,16 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
         </TabsList>
         <TabsContent value="session-log">
           <div className={styles.sectionTitle}>
-            <div role="status"><h2>{t(heading)}</h2>
+            <div><h2 role="status">{timedOut ? t('Mount failed') : t(heading)}</h2>
+              {timedOut && <p role="alert">{t('The worker timed out. Files will not appear in this session.')}</p>}
               <p>{t('Started')} {stamp(data.started)} UTC{data.ended && !files?.stopping && ' · '+t('Finished')+' '+stamp(data.ended)+' UTC'}</p>
+              {minutes !== undefined && <p className={styles.muted}>
+                {t('Waiting for the worker')} · {formatNumber(minutes, {style:'unit',unit:'minute',unitDisplay:'short'})}
+                {' · '}{t('Last checked')} {formatDate(new Date(checkedAt), {timeStyle:'medium',timeZone:'UTC'})} UTC
+              </p>}
+              {minutes !== undefined && !error && <p>{tab === 'session-log'
+                ? t('The Files tab will be available when the worker finishes mounting the restore point.')
+                : t('Files will open automatically when the worker finishes mounting the restore point.')}</p>}
               {ended && <p>{t('Choose a restore point to start a new session.')}</p>}</div>
             {ended && returnLink}
             {!files && data.fileUrl && !data.ended && <Button asChild variant="outline" size="sm"><a href={data.fileUrl} target="_blank" rel="noreferrer"><FolderOpen/>{t('Open Veeam portal')}<ArrowUpRight/></a></Button>}
@@ -128,7 +145,7 @@ export function RecoveryMonitor({source,session}:{source:string;session:string})
             {!data.log.length && <p className={styles.muted}>{t('No log entries yet.')}</p>}
             <div>{data.log.map((entry,i)=><div key={i} className={ui.event}>
               <div className={ui.line}><time>{stamp(entry.at)} UTC</time><Status status={entry.status}/></div>
-              <p>{entry.message}</p>
+              <p>{files ? fileEvent(t,entry.message) : entry.message}</p>
             </div>)}</div>
           </div>
           <footer className={ops.panelFoot}>{t('Session')} · {session}</footer>

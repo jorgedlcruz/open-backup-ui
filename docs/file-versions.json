@@ -1457,6 +1457,7 @@
     "lib/vbazure/object-points.ts": "1.6.0",
     "lib/vbazure/object-view.ts": "1.6.0",
     "lib/vbazure/readiness.ts": "1.6.0",
+    "lib/vbazure/recovery-messages.ts": "1.6.0",
     "lib/vbazure/recovery-sessions.ts": "1.6.0",
     "lib/vbazure/recovery.ts": "1.6.0",
     "lib/vbazure/restore-actions.ts": "1.6.0",

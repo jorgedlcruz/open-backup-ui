@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -11,13 +12,15 @@ interface DynamicSummaryProps {
 }
 
 export function DynamicSummary({ parameters, summaryData }: DynamicSummaryProps) {
+  const { t: uiText } = useI18n()
+
     return (
         <div className="space-y-6">
             {/* Parameters Section */}
             {parameters.length > 0 && (
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-base">Report Parameters</CardTitle>
+                        <CardTitle className="text-base">{uiText("Report parameters")}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

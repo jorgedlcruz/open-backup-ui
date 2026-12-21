@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
 import { useI18n } from '@/components/providers/i18n-provider'
@@ -130,7 +131,7 @@ function SessionDetail({session, data}:{session:AzureSession; data:AzureInventor
       <dt>{t('Session ID')}</dt><dd>{session.id}</dd>
     </dl>
     {loading && <Loading>{t('Reading object tasks and session log…')}</Loading>}
-    {error && <Notice error>{t(error)} <Button size="sm" variant="outline" onClick={()=>setRevision(n=>n+1)}>{t('Retry')}</Button></Notice>}
+    {error && <Notice error>{azureMessage(t, error)} <Button size="sm" variant="outline" onClick={()=>setRevision(n=>n+1)}>{t('Retry')}</Button></Notice>}
     {detail && <>
       {detail.data.warnings.map(text=><Notice key={text}>{t(text)}</Notice>)}
       <section><h3>{t('Object sessions')} · {detail.data.tasks.length}</h3>

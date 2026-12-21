@@ -1,4 +1,6 @@
 // Open Backup UI v1.6.0
+import type { Translator } from '../i18n/presentation'
+
 export interface RecoveryPoint {
   id: string; backupId: string; creationTime: string; type?: string; malwareStatus?: string
   repositoryId?: string; repositoryName?: string
@@ -10,7 +12,7 @@ export interface WorkloadEvidence {
 export interface PolicyCheck { id: string; label: string; weight: number; state: 'pass' | 'fail' | 'unknown'; detail: string; action: string }
 
 // A policy assessment, never a probability of recovery. Unknown weights stay unknown.
-export function assessWorkload(evidence: WorkloadEvidence, rpoHours = 24, now = Date.now()) {
+export function assessWorkload(evidence: WorkloadEvidence, rpoHours = 24, now = Date.now(), t?: Translator) {
   if (!Number.isFinite(rpoHours) || rpoHours <= 0) throw new Error('RPO must be positive')
   const age = (p: RecoveryPoint) => now - Date.parse(p.creationTime)
   const valid = evidence.points.filter(p => Number.isFinite(age(p)) && age(p) >= 0)
@@ -24,10 +26,10 @@ export function assessWorkload(evidence: WorkloadEvidence, rpoHours = 24, now = 
   const checks: PolicyCheck[] = [
     { id: 'freshness', label: 'Recovery-point freshness', weight: 25,
       state: !freshEvidence ? 'unknown' : recent.length ? 'pass' : complete ? 'fail' : 'unknown',
-      detail: `${recent.length} observed point(s) within ${rpoHours} hours.`, action: 'Check the workload schedule and latest backup result.' },
+      detail: t ? t('{count} restore points in the last {hours} hours.', {count:recent.length,hours:rpoHours}) : `${recent.length} observed point(s) within ${rpoHours} hours.`, action: 'Check the workload schedule and latest backup result.' },
     { id: 'copies', label: 'Two recent repository copies', weight: 20,
       state: !freshEvidence ? 'unknown' : repositories.size >= 2 ? 'pass' : complete && mapped ? 'fail' : 'unknown',
-      detail: `${repositories.size} distinct repository ID(s) with a recent point. Failure-domain independence is unverified.`, action: 'Check backup-copy freshness and destination coverage.' },
+      detail: t ? t('{count} repositories with a recent restore point. Separate failure domains are unverified.', {count:repositories.size}) : `${repositories.size} distinct repository ID(s) with a recent point. Failure-domain independence is unverified.`, action: 'Check backup-copy freshness and destination coverage.' },
     { id: 'immutability', label: 'Deletion resistance', weight: 20, state: 'unknown', detail: 'Point-level immutable-until or offline-copy evidence is not integrated.', action: 'Verify protection of a qualifying recovery copy.' },
     { id: 'malware', label: 'Malware assessment', weight: 15, state: threat && freshEvidence ? 'fail' : 'unknown', detail: threat ? 'A returned point is marked suspicious or infected. This does not establish that every copy is affected.' : 'Reported Clean labels do not establish scan coverage, recency or provenance.', action: threat ? 'Review flagged points and confirm scan coverage before selecting a recovery candidate.' : 'Confirm malware scan coverage and provenance for a recovery candidate.' },
     { id: 'verification', label: 'Recovery verification', weight: 15, state: 'unknown', detail: 'Recovery-test and application-test evidence is not integrated.', action: 'Verify a recent recovery test against the workload recovery objective.' },

@@ -117,7 +117,7 @@ export function AlarmsFilterToolbar() {
                     <PopoverTrigger asChild>
                         <Button variant="outline" size="sm" className="h-10 border-dashed">
                             <Filter className="mr-2 h-4 w-4" />
-                            Status
+                            {uiText("Status")}
                             {selectedStatuses.length > 0 && (
                                 <>
                                     <Separator orientation="vertical" className="mx-2 h-4" />
@@ -127,7 +127,7 @@ export function AlarmsFilterToolbar() {
                                     <div className="hidden space-x-1 lg:flex">
                                         {selectedStatuses.length > 2 ? (
                                             <Badge variant="secondary" className="rounded-sm px-1 font-normal">
-                                                {selectedStatuses.length} selected
+                                                {selectedStatuses.length} {uiText("selected")}
                                             </Badge>
                                         ) : (
                                             statuses
@@ -138,7 +138,7 @@ export function AlarmsFilterToolbar() {
                                                         key={option.value}
                                                         className="rounded-sm px-1 font-normal"
                                                     >
-                                                        {option.label}
+                                                        {uiText(option.label)}
                                                     </Badge>
                                                 ))
                                         )}
@@ -149,9 +149,9 @@ export function AlarmsFilterToolbar() {
                     </PopoverTrigger>
                     <PopoverContent className="w-[200px] p-0" align="start">
                         <Command>
-                            <CommandInput placeholder="Status" />
+                            <CommandInput placeholder={uiText("Status")} />
                             <CommandList>
-                                <CommandEmpty>No results found.</CommandEmpty>
+                                <CommandEmpty>{uiText("No results found.")}</CommandEmpty>
                                 <CommandGroup>
                                     {statuses.map((option) => {
                                         const isSelected = selectedStatuses.includes(option.value)
@@ -170,7 +170,7 @@ export function AlarmsFilterToolbar() {
                                                 >
                                                     <Check className={cn("h-4 w-4")} />
                                                 </div>
-                                                <span>{option.label}</span>
+                                                <span>{uiText(option.label)}</span>
                                             </CommandItem>
                                         )
                                     })}
@@ -183,7 +183,7 @@ export function AlarmsFilterToolbar() {
                                                 onSelect={() => setSelectedStatuses([])}
                                                 className="justify-center text-center"
                                             >
-                                                Clear filters
+                                                {uiText("Clear filters")}
                                             </CommandItem>
                                         </CommandGroup>
                                     </>
@@ -194,7 +194,7 @@ export function AlarmsFilterToolbar() {
                 </Popover>
 
                 {(search || selectedStatuses.length > 0) && (
-                    <Button variant="ghost" size="icon" onClick={clearFilters} title="Clear Filters">
+                    <Button variant="ghost" size="icon" onClick={clearFilters} title={uiText("Clear filters")}>
                         <X className="h-4 w-4" />
                     </Button>
                 )}

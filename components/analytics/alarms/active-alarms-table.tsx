@@ -80,7 +80,7 @@ export function ActiveAlarmsTable({
                         className="max-w-sm"
                     /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={<FilterFields>{onRefresh && <><Button variant="outline" size="icon" onClick={onRefresh} disabled={isLoading}>
                             <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                        </Button></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+                        </Button></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
                         {table
                             .getAllColumns()
                             .filter((column) => column.getCanHide())
@@ -137,7 +137,7 @@ export function ActiveAlarmsTable({
                                     colSpan={columns.length}
                                     className="h-24 text-center"
                                 >
-                                    No results.
+                                    {uiText("No results")}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -146,8 +146,8 @@ export function ActiveAlarmsTable({
             </div>
 <div className="flex items-center justify-end space-x-2 py-4">
                 <div className="flex-1 text-sm text-muted-foreground">
-                    {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                    {table.getFilteredRowModel().rows.length} row(s) selected.
+                    {table.getFilteredSelectedRowModel().rows.length} {uiText("of")}{" "}
+                    {table.getFilteredRowModel().rows.length} {uiText("row(s) selected.")}
                 </div>
                 <div className="space-x-2">
                     <Button
@@ -156,7 +156,7 @@ export function ActiveAlarmsTable({
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        Previous
+                        {uiText("Previous")}
                     </Button>
                     <Button
                         variant="outline"
@@ -164,7 +164,7 @@ export function ActiveAlarmsTable({
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
-                        Next
+                        {uiText("Next")}
                     </Button>
                 </div>
             </div>

@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -106,7 +107,7 @@ export function AzureAtlas() {
 
   return <main className={ops.console} data-inspection-report>
     <AzureHeader view="atlas" asOf={asOf} sourceName={sourceName} refreshing={loading} onRefresh={refresh} actions={actions} />
-    {error && <Notice error>{t(error)}</Notice>}
+    {error && <Notice error>{azureMessage(t, error)}</Notice>}
     {data && <InventoryWarnings data={data} />}
     <section className={ops.panel + ' ' + styles.report} aria-label={t('Object Atlas')} aria-busy={loading}>
       <FilterWorkspace label={t('Grid filters')} activeCount={activeCount} onClear={() => update(cleanFilters)}

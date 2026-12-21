@@ -3,7 +3,12 @@ import { notFound } from 'next/navigation'
 import { ServerOperations } from '@/components/managed-servers/server-operations'
 import { validId } from '@/lib/investigation/model'
 
-export const metadata = { title: 'Managed Server Investigation' }
+import { getRequestI18n } from '@/lib/i18n/server'
+
+export async function generateMetadata() {
+  const { t } = await getRequestI18n()
+  return { title: t('Managed Server Investigation') }
+}
 export default async function ManagedServerPage({ params,searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{service?:string|string[]}> }) {
   const { id } = await params
   if (!validId(id)) notFound()

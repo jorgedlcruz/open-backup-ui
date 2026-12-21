@@ -84,7 +84,7 @@ export function ReportDataTable({ data }: ReportDataTableProps) {
     }
 
     if (data.length === 0) {
-        return <div className="text-center p-8 text-muted-foreground">No data available</div>
+        return <div className="text-center p-8 text-muted-foreground">{uiText("No data")}</div>
     }
 
     return (
@@ -98,24 +98,24 @@ export function ReportDataTable({ data }: ReportDataTableProps) {
                     className="max-w-sm"
                 /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={<FilterFields>{table.getColumn("status") && <><DataTableFacetedFilter
                         column={table.getColumn("status")}
-                        title="Status"
+                        title={uiText("Status")}
                         options={getUniqueValues("status")}
                     /></>}
 {table.getColumn("job_name") && <><DataTableFacetedFilter
                         column={table.getColumn("job_name")}
-                        title="Job Name"
+                        title={uiText("Job Name")}
                         options={getUniqueValues("job_name")}
                     /></>}
 {table.getColumn("protection_type") && <><DataTableFacetedFilter
                         column={table.getColumn("protection_type")}
-                        title="Protection Type"
+                        title={uiText("Protection type")}
                         options={getUniqueValues("protection_type")}
                     /></>}
 {table.getColumn("platform") && <><DataTableFacetedFilter
                         column={table.getColumn("platform")}
-                        title="Platform"
+                        title={uiText("Platform")}
                         options={getUniqueValues("platform")}
-                    /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+                    /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
                         {table.getAllColumns()
                             .filter((column) => column.getCanHide())
                             .map((column) => {
@@ -169,7 +169,7 @@ export function ReportDataTable({ data }: ReportDataTableProps) {
                                     colSpan={columns.length}
                                     className="h-24 text-center"
                                 >
-                                    No results.
+                                    {uiText("No results")}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -178,8 +178,8 @@ export function ReportDataTable({ data }: ReportDataTableProps) {
             </div>
 <div className="flex items-center justify-end space-x-2 py-4">
                 <div className="flex-1 text-sm text-muted-foreground">
-                    {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                    {table.getFilteredRowModel().rows.length} row(s) selected.
+                    {table.getFilteredSelectedRowModel().rows.length} {uiText("of")}{" "}
+                    {table.getFilteredRowModel().rows.length} {uiText("row(s) selected.")}
                 </div>
                 <div className="space-x-2">
                     <Button
@@ -188,7 +188,7 @@ export function ReportDataTable({ data }: ReportDataTableProps) {
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        Previous
+                        {uiText("Previous")}
                     </Button>
                     <Button
                         variant="outline"
@@ -196,7 +196,7 @@ export function ReportDataTable({ data }: ReportDataTableProps) {
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
-                        Next
+                        {uiText("Next")}
                     </Button>
                 </div>
             </div>

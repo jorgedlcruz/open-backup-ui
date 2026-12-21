@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { Trans } from '@/components/providers/i18n-provider'
 
 import { format, parseISO } from "date-fns"
 import { ColumnDef } from "@tanstack/react-table"
@@ -61,7 +62,7 @@ export const columns: ColumnDef<TriggeredAlarmItem>[] = [
             return (
                 <div className="flex items-center gap-2">
                     {getObjectTypeIcon(row.original.entityType)}
-                    <span className="text-xs sm:text-sm">{row.original.entityType || 'Unknown'}</span>
+                    <span className="text-xs sm:text-sm">{row.original.entityType || <Trans>{"Unknown"}</Trans>}</span>
                 </div>
             )
         }

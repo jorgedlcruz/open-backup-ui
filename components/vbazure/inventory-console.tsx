@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import Link from 'next/link'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { redirect, useSearchParams } from 'next/navigation'
@@ -124,7 +125,7 @@ function Inventory({view}:{view:View}) {
       actions={view==='sessions' && <Button size="sm" variant="outline" asChild>
         <Link href="/vbazure/recovery-center"><History/>{t('Recovery Center')}</Link>
       </Button>}/>
-    {error && <Notice error>{t(error)} <Link href="/settings/data-sources" className="underline">{t('Data Sources')}</Link></Notice>}
+    {error && <Notice error>{azureMessage(t, error)} <Link href="/settings/data-sources" className="underline">{t('Data Sources')}</Link></Notice>}
     {!data && loading && <DataLoading status={t('Reading Azure policies and protected resources…')}/>}
     {data && <>
       <InventoryWarnings data={data}/>

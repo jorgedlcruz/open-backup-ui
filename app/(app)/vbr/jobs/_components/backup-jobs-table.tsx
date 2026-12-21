@@ -338,14 +338,14 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
             <DropdownMenuContent align="start" className="w-56">
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <HardDrive className="mr-2 h-4 w-4 text-green-600" />
+                  <HardDrive className="mr-2 h-4 w-4 text-primary" />
                   <span>{t("Backup")}</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuSubContent className="w-56">
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>
-                        <Server className="mr-2 h-4 w-4 text-green-600" />
+                        <Server className="mr-2 h-4 w-4 text-primary" />
                         <span>{t("Virtual machine")}…</span>
                       </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
@@ -356,19 +356,19 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                     </DropdownMenuSub>
 
                     <DropdownMenuItem disabled>
-                      <Monitor className="mr-2 h-4 w-4 text-orange-500" />{t("Windows computer...")}</DropdownMenuItem>
+                      <Monitor className="mr-2 h-4 w-4 text-ops-active" />{t("Windows computer...")}</DropdownMenuItem>
                     <DropdownMenuItem disabled>
-                      <Terminal className="mr-2 h-4 w-4 text-yellow-500" />{t("Linux computer...")}</DropdownMenuItem>
+                      <Terminal className="mr-2 h-4 w-4 text-ops-warning" />{t("Linux computer...")}</DropdownMenuItem>
                     {rev3?<DropdownMenuSub><DropdownMenuSubTrigger><Laptop className="mr-2 h-4 w-4"/>{t("Mac computer...")}</DropdownMenuSubTrigger>
                       <DropdownMenuPortal><DropdownMenuSubContent><NativeJobLinks types={['MacAgentBackupServerPolicy','MacAgentBackupWorkstationPolicy']}/></DropdownMenuSubContent></DropdownMenuPortal></DropdownMenuSub>:
-                      <DropdownMenuItem disabled><Laptop className="mr-2 h-4 w-4 text-gray-500" />{t("Mac computer...")}</DropdownMenuItem>}
+                      <DropdownMenuItem disabled><Laptop className="mr-2 h-4 w-4 text-muted-foreground" />{t("Mac computer...")}</DropdownMenuItem>}
                     {rev3?<DropdownMenuSub><DropdownMenuSubTrigger><Terminal className="mr-2 h-4 w-4"/>{t("Unix computer...")}</DropdownMenuSubTrigger>
                       <DropdownMenuPortal><DropdownMenuSubContent><NativeJobLinks types={['UnixAgentBackup','UnixAgentBackupServerPolicy']}/></DropdownMenuSubContent></DropdownMenuPortal></DropdownMenuSub>:
-                      <DropdownMenuItem disabled><Terminal className="mr-2 h-4 w-4 text-green-800" />{t("Unix computer...")}</DropdownMenuItem>}
+                      <DropdownMenuItem disabled><Terminal className="mr-2 h-4 w-4 text-ops-success" />{t("Unix computer...")}</DropdownMenuItem>}
 
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>
-                        <LayoutGrid className="mr-2 h-4 w-4 text-gray-400" />
+                        <LayoutGrid className="mr-2 h-4 w-4 text-muted-foreground" />
                         <span>{t("Application")}</span>
                       </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
@@ -381,9 +381,9 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                     </DropdownMenuSub>
 
                     <DropdownMenuItem disabled>
-                      <LayoutGrid className="mr-2 h-4 w-4 text-green-500" />{t("Object storage...")}</DropdownMenuItem>
+                      <LayoutGrid className="mr-2 h-4 w-4 text-primary" />{t("Object storage...")}</DropdownMenuItem>
                     <DropdownMenuItem disabled>
-                      <FolderOpen className="mr-2 h-4 w-4 text-gray-500" />{t("File share...")}</DropdownMenuItem>
+                      <FolderOpen className="mr-2 h-4 w-4 text-muted-foreground" />{t("File share...")}</DropdownMenuItem>
 
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger>
@@ -411,7 +411,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                         <DropdownMenuSubContent className="w-48">
                           <DropdownMenuSub>
                             <DropdownMenuSubTrigger>
-                              <Server className="mr-2 h-4 w-4 text-orange-400" />
+                              <Server className="mr-2 h-4 w-4 text-ops-warning" />
                               <span>EC2</span>
                             </DropdownMenuSubTrigger>
                             <DropdownMenuPortal>
@@ -421,12 +421,12 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
                               </DropdownMenuSubContent>
                             </DropdownMenuPortal>
                           </DropdownMenuSub>
-                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-blue-400" /> RDS...</DropdownMenuItem>
-                          <DropdownMenuItem disabled><HardDrive className="mr-2 h-4 w-4 text-green-400" /> EFS...</DropdownMenuItem>
-                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-purple-400" /> DynamoDB...</DropdownMenuItem>
-                          <DropdownMenuItem disabled><HardDrive className="mr-2 h-4 w-4 text-green-500" /> FSx...</DropdownMenuItem>
-                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-red-500" /> Redshift...</DropdownMenuItem>
-                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-red-400" /> Redshift Serverless...</DropdownMenuItem>
+                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-ops-active" /> RDS...</DropdownMenuItem>
+                          <DropdownMenuItem disabled><HardDrive className="mr-2 h-4 w-4 text-ops-success" /> EFS...</DropdownMenuItem>
+                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-chart-4" /> DynamoDB...</DropdownMenuItem>
+                          <DropdownMenuItem disabled><HardDrive className="mr-2 h-4 w-4 text-primary" /> FSx...</DropdownMenuItem>
+                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-ops-danger" /> Redshift...</DropdownMenuItem>
+                          <DropdownMenuItem disabled><Database className="mr-2 h-4 w-4 text-ops-danger" /> Redshift Serverless...</DropdownMenuItem>
                         </DropdownMenuSubContent>
                       </DropdownMenuPortal>
                     </DropdownMenuSub>
@@ -450,7 +450,7 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
 
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <Copy className="mr-2 h-4 w-4 text-green-500" />
+                  <Copy className="mr-2 h-4 w-4 text-primary" />
                   <span>{t("Replication")}</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
@@ -463,14 +463,14 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
 
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <RefreshCw className="mr-2 h-4 w-4 text-green-500" />
+                  <RefreshCw className="mr-2 h-4 w-4 text-primary" />
                   <span>{t("CDP policy")}</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuSubContent>
                     {rev3?<NativeJobLinks types={['VSphereCdpPolicy','WindowsUniversalCdpPolicy','LinuxUniversalCdpPolicy']}/>:<>
-                      <DropdownMenuItem disabled><Server className="mr-2 h-4 w-4 text-blue-500" /> VMware vSphere</DropdownMenuItem>
-                      <DropdownMenuItem disabled><RefreshCw className="mr-2 h-4 w-4 text-green-500" /> Universal CDP</DropdownMenuItem></>}
+                      <DropdownMenuItem disabled><Server className="mr-2 h-4 w-4 text-ops-active" /> VMware vSphere</DropdownMenuItem>
+                      <DropdownMenuItem disabled><RefreshCw className="mr-2 h-4 w-4 text-primary" /> Universal CDP</DropdownMenuItem></>}
                   </DropdownMenuSubContent>
                 </DropdownMenuPortal>
               </DropdownMenuSub>
@@ -478,13 +478,13 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
               <DropdownMenuSeparator />
 
               <DropdownMenuItem disabled>
-                <MonitorCheck className="mr-2 h-4 w-4 text-green-500" />
+                <MonitorCheck className="mr-2 h-4 w-4 text-primary" />
                 SureBackup...
               </DropdownMenuItem>
 
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <Copy className="mr-2 h-4 w-4 text-green-500" />
+                  <Copy className="mr-2 h-4 w-4 text-primary" />
                   <span>{t("Backup copy")}…</span>
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
@@ -498,15 +498,15 @@ export function BackupJobsTable({ data, rev3, loading = false, error, onRefresh 
               </DropdownMenuSub>
 
               <DropdownMenuItem disabled>
-                <Copy className="mr-2 h-4 w-4 text-gray-500" />{t("VM copy...")}</DropdownMenuItem>
+                <Copy className="mr-2 h-4 w-4 text-muted-foreground" />{t("VM copy...")}</DropdownMenuItem>
 
               <DropdownMenuItem disabled>
-                <File className="mr-2 h-4 w-4 text-green-500" />{t("File copy...")}</DropdownMenuItem>
+                <File className="mr-2 h-4 w-4 text-primary" />{t("File copy...")}</DropdownMenuItem>
 
               <DropdownMenuSeparator />
 
               <DropdownMenuItem disabled>
-                <Filter className="mr-2 h-4 w-4 text-green-500" />{t("Add view...")}</DropdownMenuItem>
+                <Filter className="mr-2 h-4 w-4 text-primary" />{t("Add view...")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu></>}>
 <div className={styles.summary}><span>{t('{matched} of {total} jobs & policies',{matched:formatNumber(matched.length),total:formatNumber(data.length)})}</span><span>{t('{running} running · {attention} with failed or warning results',{running:formatNumber(running),attention:formatNumber(needsAttention)})}{loading&&<> · {t('Refreshing…')}</>}</span></div>

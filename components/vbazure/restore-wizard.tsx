@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -134,7 +135,7 @@ function Wizard({context}:{context:RestoreContext}) {
                 {review.validationWarnings && <div role="status" className={styles.impact} data-risk={!!review.validationWarnings.length}>
                   <ShieldCheck size={16}/>
                   <div><strong>{review.validationWarnings.length ? t('Destination check completed with warnings') : t('Veeam verified the destination')}</strong>
-                    {review.validationWarnings.map(warning=><p key={warning} className="mt-1">{warning}</p>)}
+                    {review.validationWarnings.map(warning=><p key={warning} className="mt-1">{azureMessage(t, warning)}</p>)}
                   </div>
                 </div>}
                 <dl className={styles.review}>
@@ -148,7 +149,7 @@ function Wizard({context}:{context:RestoreContext}) {
                 </dl>
                 {!uncertain && <small className={styles.muted}>{t('Review expires at {time}',{time:new Date(review.expiresAt).toISOString().slice(11,16)+' UTC'})}</small>}
               </>}
-              {error && <div role="alert" className={styles.impact} data-risk="true"><ShieldCheck size={16}/>{t(error)}</div>}
+              {error && <div role="alert" className={styles.impact} data-risk="true"><ShieldCheck size={16}/>{azureMessage(t, error)}</div>}
             </div>
           </section>
           <footer className={styles.buttons}>
@@ -193,7 +194,7 @@ function Start({object,point}:{object:string;point:string}) {
       .catch(err=>{if(!controller.signal.aborted)setError(err.message)})
     return ()=>controller.abort()
   },[object,point,retry])
-  if(error)return <div className={ops.console}><Notice error>{t(error)}</Notice>
+  if(error)return <div className={ops.console}><Notice error>{azureMessage(t, error)}</Notice>
     <div className={styles.buttons}><Button asChild variant="outline"><Link href="/vbazure/objects">{t('Protected Data')}</Link></Button>
       <Button onClick={()=>setRetry(r=>r+1)}>{t('Retry')}</Button></div></div>
   if(!context)return <DataLoading status={t('Loading restore points…')}/>

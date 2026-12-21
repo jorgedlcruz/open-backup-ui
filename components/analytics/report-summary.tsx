@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { VeeamOneReportParameter, VeeamOneChartItem } from "@/lib/types/veeam-one"
@@ -22,6 +23,8 @@ const COLORS = {
 }
 
 export function ReportSummary({ parameters, summaryData, protectedVmsChart, backupAgeChart }: ReportSummaryProps) {
+  const { t: uiText } = useI18n()
+
 
     // Transform chart data for Recharts and map colors
     const processChartData = (items: VeeamOneChartItem[]) => {
@@ -40,7 +43,7 @@ export function ReportSummary({ parameters, summaryData, protectedVmsChart, back
             {/* Parameters Section */}
             <Card>
                 <CardHeader className="pb-3">
-                    <CardTitle className="text-base">Report Parameters</CardTitle>
+                    <CardTitle className="text-base">{uiText("Report parameters")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -58,7 +61,7 @@ export function ReportSummary({ parameters, summaryData, protectedVmsChart, back
                 {/* VM Overview List */}
                 <Card className="lg:col-span-1">
                     <CardHeader>
-                        <CardTitle className="text-base">VMs Overview</CardTitle>
+                        <CardTitle className="text-base">{uiText("VMs Overview")}</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-2">
@@ -75,7 +78,7 @@ export function ReportSummary({ parameters, summaryData, protectedVmsChart, back
                 {/* Charts */}
                 <Card className="lg:col-span-1">
                     <CardHeader>
-                        <CardTitle className="text-base">Protected VMs</CardTitle>
+                        <CardTitle className="text-base">{uiText("Protected VMs")}</CardTitle>
                     </CardHeader>
                     <CardContent className="h-[250px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -102,7 +105,7 @@ export function ReportSummary({ parameters, summaryData, protectedVmsChart, back
 
                 <Card className="lg:col-span-1">
                     <CardHeader>
-                        <CardTitle className="text-base">VM Backup Status</CardTitle>
+                        <CardTitle className="text-base">{uiText("VM Backup Status")}</CardTitle>
                     </CardHeader>
                     <CardContent className="h-[250px]">
                         <ResponsiveContainer width="100%" height="100%">

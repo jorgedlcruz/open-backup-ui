@@ -80,8 +80,8 @@
   min-width: 0;
 }
 .methodGroup[data-group=machines] {grid-column: 1 / -1;}
-.methodGroup[data-group=files] {--method-accent: color-mix(in srgb,var(--primary) 53%,#62a5ed);}
-.methodGroup[data-group=apps] {--method-accent: color-mix(in srgb,var(--primary) 22%,#a08bf4);}
+.methodGroup[data-group=files] {--method-accent: color-mix(in srgb,var(--primary) 53%,var(--chart-2));}
+.methodGroup[data-group=apps] {--method-accent: color-mix(in srgb,var(--primary) 22%,var(--chart-4));}
 .groupHeading {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem;}
 .methodGroup .groupHeading h3 {font-size: .9rem; line-height: 1.4; font-weight: 650;}
 .batchHint {display: inline-flex; align-items: center; gap: .34rem; color: color-mix(in srgb,var(--muted-foreground) 75%,var(--foreground)); font-size: .75rem;}
@@ -111,8 +111,8 @@
 }
 .artTile {display: grid; place-items: center; color: var(--method-accent);}
 .methodChooser>.methodCard {--method-accent:var(--primary);--recovery-art-size:42px;min-height:5rem;}
-.methodCard[data-goal=apps] {--method-accent:color-mix(in srgb,var(--primary) 35%,#a08bf4);}
-.methodCard[data-goal=files],.methodCard[data-goal=disks] {--method-accent:color-mix(in srgb,var(--primary) 58%,#62a5ed);}
+.methodCard[data-goal=apps] {--method-accent:color-mix(in srgb,var(--primary) 35%,var(--chart-4));}
+.methodCard[data-goal=files],.methodCard[data-goal=disks] {--method-accent:color-mix(in srgb,var(--primary) 58%,var(--chart-2));}
 .methodCopy {display: grid; gap: .16rem; min-width: 0; overflow-wrap: anywhere;}
 .methodCopy strong {font-size: .9rem; line-height: 1.28; font-weight: 650;}
 .methodGroup[data-group=machines] .methodCopy strong {font-size: 1rem;}

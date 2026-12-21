@@ -242,8 +242,8 @@ body {
     --popover: var(--color-white);
     --popover-foreground: var(--base-800);
     --primary: var(--primary-400);
-    /* Viridis green for primary buttons */
-    --primary-foreground: var(--color-white);
+    /* Viridis is bright in both modes. */
+    --primary-foreground: var(--base-950);
     --secondary: var(--base-100);
     /* Neutral gray for secondary elements */
     --secondary-foreground: var(--base-800);
@@ -280,10 +280,10 @@ body {
     --sidebar-foreground: var(--base-800);
     --sidebar-primary: var(--primary-400);
     /* Viridis for active items */
-    --sidebar-primary-foreground: var(--color-white);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: var(--primary-400);
     /* Viridis for hover/accent */
-    --sidebar-accent-foreground: var(--color-white);
+    --sidebar-accent-foreground: var(--primary-foreground);
     --sidebar-border: var(--base-200);
     --sidebar-ring: var(--primary-400);
 
@@ -1171,6 +1171,10 @@ body {
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
+    --color-ops-success: var(--ops-success);
+    --color-ops-active: var(--ops-active);
+    --color-ops-warning: var(--ops-warning);
+    --color-ops-danger: var(--ops-danger);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);

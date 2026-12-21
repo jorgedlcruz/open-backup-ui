@@ -78,3 +78,25 @@ export type RecoveryProgress = {
 export function needsAccount(operation: AzureRestoreAction, mode: AzureRestoreMode) {
   return operation !== 'retrieve' && mode !== 'download'
 }
+
+/** Only retry idempotent status reads. The worker alone signals file readiness. */
+export function recoveryPollDelay(progress?: RecoveryProgress, failure?: {kind: string; status: number}) {
+  if (failure) {
+    if (failure.kind === 'access') return
+    if (failure.kind === 'network' || [408, 429].includes(failure.status) || failure.status >= 500) {
+      return failure.status === 429 ? 60_000 : 15_000
+    }
+    return
+  }
+  if (!progress || progress.saved) return
+  if (progress.fileSession?.stopping) return 2500
+  if (!progress.ended && ['running','other'].includes(progress.status)) return 6000
+}
+
+export function mountMinutes(progress: RecoveryProgress, checkedAt: number) {
+  const files = progress.fileSession
+  if (!files?.active || files.ready || files.stopping || progress.saved || progress.ended) return
+  const since = progress.log.find(entry => entry.status === 'running' && entry.at)?.at || progress.started
+  if (!since || !Number.isFinite(Date.parse(since))) return
+  return Math.max(0, Math.floor((checkedAt - Date.parse(since)) / 60_000))
+}

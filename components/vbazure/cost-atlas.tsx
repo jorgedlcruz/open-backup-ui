@@ -1,5 +1,6 @@
 'use client'
 // Open Backup UI v1.6.0
+import { azureMessage } from '@/lib/vbazure/recovery-messages'
 import { useMemo, useState } from 'react'
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useSearchParams } from 'next/navigation'
@@ -69,7 +70,7 @@ export function CostAtlas() {
             </div>
           </div>
         </>}>
-        {predictions.error ? <Notice error>{t(predictions.error)}</Notice> : live
+        {predictions.error ? <Notice error>{azureMessage(t, predictions.error)}</Notice> : live
           ? <CostPredictions estimates={live.data.estimates} filters={filters} annual={annual} comparison={comparison} clear={clear}
             selectRegion={region => updateQuery({ region: filters.regions.length === 1 && filters.regions[0] === region ? null : region })} />
           : <DataLoading status={t('Loading estimates…')} />}
@@ -77,7 +78,7 @@ export function CostAtlas() {
         {saved && !!spend.view?.days?.length && !comparison && <Notice>{t('No matching charges for these filters.')}</Notice>}
         {source && !mismatch && <ActualSpend spend={spend} forecastCurrency={filters.currency}/>}
         {live && <CostOptimization estimates={live.data.estimates} filters={filters}/>}
-        {history.error ? <Notice error>{t(history.error)}</Notice> : mismatch
+        {history.error ? <Notice error>{azureMessage(t, history.error)}</Notice> : mismatch
           ? <Notice>{t('Azure connection changed. Refresh Cost Atlas.')}</Notice> : saved
           ? <PredictionHistory data={saved} filters={filters} comparison={comparison} clear={clear} changeDays={n => updateQuery({ days: String(n) })} />
           : <DataLoading status={t('Loading estimates…')} />}

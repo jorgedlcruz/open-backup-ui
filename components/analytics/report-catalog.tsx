@@ -96,7 +96,7 @@ export function ReportCatalog({ templates, tags }: ReportCatalogProps) {
                             onChange={(e) => setSearchQuery(e.target.value)}
                         /></>} onClear={()=>{setSearchQuery('');setSelectedTags(new Set())}} filters={<FilterFields>
 <FacetedFilter
-                        title="Tags"
+                        title={uiText("Tags")}
                         options={tagOptions}
                         selectedValues={selectedTags}
                         onSelect={setSelectedTags}
@@ -113,7 +113,7 @@ export function ReportCatalog({ templates, tags }: ReportCatalogProps) {
                                     <div className="flex items-center gap-1.5 shrink-0">
                                         {template.hasWebPreview && (
                                             <Badge variant="secondary" className="text-[10px] px-1.5 h-5 bg-green-100 text-green-800 border-green-200">
-                                                Live
+                                                {uiText("Live")}
                                             </Badge>
                                         )}
                                         <div className="p-1.5 bg-primary/10 rounded-md">
@@ -154,7 +154,7 @@ export function ReportCatalog({ templates, tags }: ReportCatalogProps) {
             </div>
 {filteredTemplates.length === 0 && (
                 <div className="text-center py-12 text-muted-foreground">
-                    No reports found matching your criteria.
+                    {uiText("No reports found matching your criteria.")}
                 </div>
             )}
 </FilterWorkspace></div>

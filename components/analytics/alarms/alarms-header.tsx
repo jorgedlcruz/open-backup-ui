@@ -128,7 +128,7 @@ export function AlarmsFilterBar() {
                 {/* Search - LEFT, small */}
                 <div className="space-y-1">
                     <Label htmlFor="search-input" className="text-sm font-medium block">
-                        Search
+                        {uiText("Search")}
                     </Label>
                     <div className="relative">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -146,11 +146,11 @@ export function AlarmsFilterBar() {
                 {/* Date Range Filter */}
                 <div className="space-y-1">
                     <Label htmlFor="date-range" className="text-sm font-medium block">
-                        Date Range
+                        {uiText("Date range")}
                     </Label>
                     <Select value={dateRange} onValueChange={(v) => setDateRange(v as DateRangeKey)}>
                         <SelectTrigger id="date-range" className="w-[140px] h-9">
-                            <SelectValue placeholder="Select range" />
+                            <SelectValue placeholder={uiText("Select range")} />
                         </SelectTrigger>
                         <SelectContent>
                             {Object.entries(DATE_RANGES).map(([value, label]) => (
@@ -164,12 +164,12 @@ export function AlarmsFilterBar() {
 
                 {/* Status Multi-select Filter - LABEL ON TOP */}
                 <div className="space-y-1">
-                    <Label className="text-sm font-medium block">Status</Label>
+                    <Label className="text-sm font-medium block">{uiText("Status")}</Label>
                     <Popover>
                         <PopoverTrigger asChild>
                             <Button variant="outline" className="w-[160px] justify-between h-9">
                                 {selectedStatuses.length === 0 ? (
-                                    <span className="text-muted-foreground">All</span>
+                                    <span className="text-muted-foreground">{uiText("All")}</span>
                                 ) : selectedStatuses.length <= 2 ? (
                                     <div className="flex gap-1">
                                         {selectedStatuses.map(s => (
@@ -180,7 +180,7 @@ export function AlarmsFilterBar() {
                                     </div>
                                 ) : (
                                     <Badge variant="secondary" className="rounded-sm px-1.5">
-                                        {selectedStatuses.length} selected
+                                        {selectedStatuses.length} {uiText("selected")}
                                     </Badge>
                                 )}
                                 <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -189,7 +189,7 @@ export function AlarmsFilterBar() {
                         <PopoverContent className="w-[200px] p-0" align="start">
                             <Command>
                                 <CommandList>
-                                    <CommandEmpty>No status found.</CommandEmpty>
+                                    <CommandEmpty>{uiText("No status found.")}</CommandEmpty>
                                     <CommandGroup>
                                         {STATUSES.map((status) => {
                                             const isSelected = selectedStatuses.includes(status.value)
@@ -214,7 +214,7 @@ export function AlarmsFilterBar() {
                                                             status.color
                                                         )}
                                                     />
-                                                    {status.label}
+                                                    {uiText(status.label)}
                                                 </CommandItem>
                                             )
                                         })}
@@ -227,7 +227,7 @@ export function AlarmsFilterBar() {
                                                     onSelect={() => setSelectedStatuses([])}
                                                     className="justify-center text-center"
                                                 >
-                                                    Clear status
+                                                    {uiText("Clear status")}
                                                 </CommandItem>
                                             </CommandGroup>
                                         </>
@@ -241,7 +241,7 @@ export function AlarmsFilterBar() {
                 {/* Reset Button */}
                 {hasFilters && (
                     <Button variant="outline" onClick={handleReset} className="h-9">
-                        Reset
+                        {uiText("Reset")}
                     </Button>
                 )}
             </div>

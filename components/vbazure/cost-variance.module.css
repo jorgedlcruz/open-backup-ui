@@ -8,7 +8,7 @@
 .row { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); align-items:center; padding-block:9px }
 .row p { grid-column:2/-1 }
 .row strong { display:block; font-size:21px; letter-spacing:-.5px; font-variant-numeric:tabular-nums; font-weight:600; overflow-wrap:anywhere }
-.row strong[data-over=true] { color:var(--ops-chart-warning) }
+.row strong[data-over=true] { color:var(--ops-warning) }
 .spend summary { cursor:pointer; width:fit-content; font-size:12px }
 .scope { padding:12px 0; border-bottom:1px solid var(--border); overflow-wrap:anywhere }
 .row:has(p) { grid-template-columns:minmax(0,1fr) minmax(0,2fr) }
@@ -36,9 +36,9 @@
 .groupTable tbody th { font-weight:600 }
 .groupTable small { display:block; margin-top:2px }
 .groupTable thead i { display:inline-block; margin-inline-end:6px; width:8px; height:8px; border-radius:2px }
-.snapshot { background:var(--ops-accent) }
-.repository { background:var(--ops-chart-blue,#609cf3) }
-.worker { background:var(--ops-chart-warning,#db9940) }
+.snapshot { background:var(--chart-1) }
+.repository { background:var(--chart-2) }
+.worker { background:var(--chart-3) }
 .stack { margin-inline-start:auto; margin-top:5px; width:110px; height:5px; overflow:hidden; display:flex; background:var(--border); border-radius:3px }
 .notes { justify-content:space-between }
 @container (max-width:875px) { .figures { grid-template-columns:repeat(2,minmax(0,1fr)) } }

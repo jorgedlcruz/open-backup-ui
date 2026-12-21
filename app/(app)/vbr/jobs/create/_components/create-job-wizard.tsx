@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -16,6 +17,7 @@ import { ReviewStep } from "./review-step"
 import { VeeamInventoryItem } from "@/lib/types/veeam"
 
 export function CreateJobWizard() {
+  const { t } = useI18n()
     const router = useRouter()
     const searchParams = useSearchParams()
     const platform = searchParams.get('platform') || 'vmware'
@@ -29,7 +31,7 @@ export function CreateJobWizard() {
         schedule: ScheduleConfig;
     }>({
         name: "",
-        description: "Created via Open Backup UI",
+        description: t("Created via Open Backup UI"),
         selectedVMs: [],
         storage: {
             repositoryId: "",
@@ -68,32 +70,32 @@ export function CreateJobWizard() {
             <Card>
                 <CardHeader>
                     <CardTitle>
-                        {step === 1 && "General Settings"}
-                        {step === 2 && "Virtual Machines"}
-                        {step === 3 && "Storage"}
-                        {step === 4 && "Guest Processing & Schedule"}
-                        {step === 5 && "Review & Submit"}
+                        {step === 1 && t("General Settings")}
+                        {step === 2 && t("Virtual Machines")}
+                        {step === 3 && t("Storage")}
+                        {step === 4 && t("Guest Processing & Schedule")}
+                        {step === 5 && t("Review & Submit")}
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
                     {step === 1 && (
                         <div className="space-y-4">
                             <div className="space-y-2">
-                                <Label htmlFor="name">Job Name <span className="text-red-500">*</span></Label>
+                                <Label htmlFor="name">{t("Job Name")} <span className="text-red-500">*</span></Label>
                                 <Input
                                     id="name"
                                     value={formData.name}
                                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                    placeholder="e.g. Backup Job 1"
+                                    placeholder={t("e.g. Backup Job 1")}
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="description">Description</Label>
+                                <Label htmlFor="description">{t("Description")}</Label>
                                 <Textarea
                                     id="description"
                                     value={formData.description}
                                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                    placeholder="Optional description"
+                                    placeholder={t("Optional description")}
                                 />
                             </div>
                         </div>
@@ -128,13 +130,13 @@ export function CreateJobWizard() {
                 {step < 5 && (
                     <CardFooter className="flex justify-between border-t p-6">
                         <Button variant="outline" onClick={step === 1 ? () => router.back() : handleBack}>
-                            {step === 1 ? 'Cancel' : 'Back'}
+                            {step === 1 ? t("Cancel") : t("Back")}
                         </Button>
                         <Button
                             onClick={handleNext}
                             disabled={step === 1 && !formData.name.trim()}
                         >
-                            Next
+                            {t("Next")}
                         </Button>
                     </CardFooter>
                 )}

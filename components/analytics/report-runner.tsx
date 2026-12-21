@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { useState, useEffect } from "react"
 import { startReportSession, getReportSessionStatus } from "@/app/(app)/analytics/actions"
@@ -16,6 +17,8 @@ interface ReportRunnerProps {
 }
 
 export function ReportRunner({ taskId, reportName, defaultParameters = [] }: ReportRunnerProps) {
+  const { t: uiText } = useI18n()
+
     const [status, setStatus] = useState<"idle" | "starting" | "polling" | "ready" | "error">("idle")
     const [error, setError] = useState<string>("")
     const router = useRouter()
@@ -98,10 +101,10 @@ export function ReportRunner({ taskId, reportName, defaultParameters = [] }: Rep
         return (
             <Card className="w-full h-96 flex items-center justify-center border-destructive/50 bg-destructive/5">
                 <CardContent className="text-center">
-                    <h3 className="text-lg font-semibold text-destructive mb-2">Failed to generate report</h3>
+                    <h3 className="text-lg font-semibold text-destructive mb-2">{uiText("Failed to generate report")}</h3>
                     <p className="text-muted-foreground">{error}</p>
                     <button onClick={() => window.location.reload()} className="mt-4 underline hover:no-underline">
-                        Retry
+                        {uiText("Retry")}
                     </button>
                 </CardContent>
             </Card>
@@ -112,12 +115,12 @@ export function ReportRunner({ taskId, reportName, defaultParameters = [] }: Rep
         <div className="w-full h-[600px] flex flex-col items-center justify-center space-y-4 bg-muted/5 rounded-xl border-2 border-dashed">
             <div className="flex items-center space-x-3 text-primary">
                 <Loader2 className="h-8 w-8 animate-spin" />
-                <span className="text-xl font-medium">Generating {reportName}...</span>
+                <span className="text-xl font-medium">{uiText("Generating...")} {reportName}...</span>
             </div>
             <div className="text-sm text-muted-foreground max-w-md text-center">
-                {status === "starting" && "Initializing report session..."}
-                {status === "polling" && "Waiting for Veeam ONE to process data..."}
-                {status === "ready" && "Finalizing..."}
+                {status === "starting" && uiText("Initializing report session...")}
+                {status === "polling" && uiText("Waiting for Veeam ONE to process data...")}
+                {status === "ready" && uiText("Finalizing...")}
             </div>
         </div>
     )

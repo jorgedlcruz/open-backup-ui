@@ -37,13 +37,14 @@ function Health({ row }: { row: ProxyRow }) {
   return <div className={styles.badges}>
     {row.worker && <Badge label={t('Worker') + ' · ' + t(row.worker.status || 'Not reported')} />}
     {(row.config || row.state) && <>
-    <Badge label={row.state?.isOnline === true ? 'Online' : row.state?.isOnline === false ? 'Offline' : 'Availability unknown'} tone={row.state?.isOnline === true ? 'success' : row.state?.isOnline === false ? 'danger' : 'neutral'} />
-    <Badge label={row.state?.isDisabled === true ? 'Disabled' : row.state?.isDisabled === false ? 'Enabled' : 'Enabled state unknown'} tone={row.state?.isDisabled === true ? 'warning' : 'neutral'} />
+    <Badge label={row.state?.isOnline === true ? t("Online") : row.state?.isOnline === false ? t("Offline") : t("Availability unknown")} tone={row.state?.isOnline === true ? 'success' : row.state?.isOnline === false ? 'danger' : 'neutral'} />
+    <Badge label={row.state?.isDisabled === true ? t("Disabled") : row.state?.isDisabled === false ? t("Enabled") : t("Enabled state unknown")} tone={row.state?.isDisabled === true ? 'warning' : 'neutral'} />
     </>}
   </div>
 }
 function Updates({ row }: { row: ProxyRow }) {
-  return <Badge label={row.state?.isOutOfDate === true ? 'Update required' : row.state?.isOutOfDate === false ? 'Up to date' : 'Not reported'} tone={row.state?.isOutOfDate === true ? 'warning' : row.state?.isOutOfDate === false ? 'success' : 'neutral'} />
+  const { t } = useI18n()
+  return <Badge label={row.state?.isOutOfDate === true ? t("Update required") : row.state?.isOutOfDate === false ? t("Up to date") : t("Not reported")} tone={row.state?.isOutOfDate === true ? 'warning' : row.state?.isOutOfDate === false ? 'success' : 'neutral'} />
 }
 function Tasks({ row }: { row: ProxyRow }) {
   const { t, formatNumber } = useI18n()
@@ -73,47 +74,48 @@ const issueFilters: { value: ProxyIssue; label: string }[] = [
   { value: 'noFallback', label: 'No NBD fallback' }, { value: 'unknown', label: 'Missing evidence' },
 ]
 function ProxyDetail({ row }: { row: ProxyRow }) {
+  const { t } = useI18n()
   const settings = row.config?.server, datastores = settings?.connectedDatastores
   const issues = proxyIssues(row)
   const findings = [
-    issues.offline && 'VBR reports this proxy offline. Check its managed host and connectivity.',
-    issues.disabled && 'This proxy is disabled in VBR and is unavailable for new task assignments.',
-    issues.outdated && 'Proxy components require an update.',
-    issues.zeroTasks && 'VBR reports a concurrent task limit of zero. Review the configured limit in VBR.',
-    issues.noFallback && 'Network fallback is explicitly disabled for this transport mode. Review whether this matches your intended configuration.',
-    issues.unknown && 'Some proxy evidence is missing or conflicting. Review the unknown fields below before making changes.',
+    issues.offline && t("VBR reports this proxy offline. Check its managed host and connectivity."),
+    issues.disabled && t("This proxy is disabled in VBR and is unavailable for new task assignments."),
+    issues.outdated && t("Proxy components require an update."),
+    issues.zeroTasks && t("VBR reports a concurrent task limit of zero. Review the configured limit in VBR."),
+    issues.noFallback && t("Network fallback is explicitly disabled for this transport mode. Review whether this matches your intended configuration."),
+    issues.unknown && t("Some proxy evidence is missing or conflicting. Review the unknown fields below before making changes."),
   ].filter(Boolean) as string[]
   return <>
     {!!findings.length && <div className={styles.findings}><TriangleAlert size={18} /><ul>{findings.map(f => <li key={f}>{f}</li>)}</ul></div>}
     <div className={styles.detailGrid}>
       <Panel title="Availability & host" subtitle="Proxy state and managed-host evidence retain their separate meanings.">
         <dl className={styles.facts}>
-          <div><dt>Proxy availability / state</dt><dd><Health row={row} /></dd></div>
-          <div><dt>Proxy components</dt><dd><Updates row={row} /></dd></div>
-          <div><dt>Proxy type</dt><dd>{proxyType(row.type)}</dd></div>
-          <div><dt>Managed host</dt><dd>{row.hostId ? <Link className={ops.textLink} href={`/vbr/infrastructure/managed-servers/${encodeURIComponent(row.hostId)}`}>{row.hostName}<ArrowUpRight size={13} /></Link> : row.hostName}</dd></div>
-          <div><dt>Host type</dt><dd>{row.host?.type || 'Not reported'}{row.host?.isVBRLinuxAppliance === true && ' · VBR Linux appliance'}</dd></div>
-          <div><dt>Managed-host status</dt><dd>{row.host?.status || 'Not reported'}</dd></div>
-          <div><dt>Host updates</dt><dd>{row.host?.updatesState || 'Not reported'}</dd></div>
-          <div><dt><Trans>{"Description"}</Trans></dt><dd>{row.config?.description || row.state?.description || 'Not reported'}</dd></div>
+          <div><dt>{t("Proxy availability / state")}</dt><dd><Health row={row} /></dd></div>
+          <div><dt>{t("Proxy components")}</dt><dd><Updates row={row} /></dd></div>
+          <div><dt>{t("Proxy type")}</dt><dd>{t(proxyType(row.type))}</dd></div>
+          <div><dt>{t("Managed host")}</dt><dd>{row.hostId ? <Link className={ops.textLink} href={`/vbr/infrastructure/managed-servers/${encodeURIComponent(row.hostId)}`}>{row.hostName}<ArrowUpRight size={13} /></Link> : row.hostName}</dd></div>
+          <div><dt>{t("Host type")}</dt><dd>{row.host?.type || t("Not reported")}{row.host?.isVBRLinuxAppliance === true && " · " + t("VBR Linux appliance")}</dd></div>
+          <div><dt>{t("Managed-host status")}</dt><dd>{t(row.host?.status || 'Not reported')}</dd></div>
+          <div><dt>{t("Host updates")}</dt><dd>{t(row.host?.updatesState || 'Not reported')}</dd></div>
+          <div><dt><Trans>{"Description"}</Trans></dt><dd>{row.config?.description || row.state?.description || t("Not reported")}</dd></div>
         </dl>
       </Panel>
       <Panel title="Transport & concurrency" subtitle="Configured policy; the transport selected for an individual task may differ.">
         <dl className={styles.facts}>
-          <div><dt>Transport mode</dt><dd>{transport(row).label}</dd></div>
-          <div><dt>Network fallback</dt><dd>{networkFallback(row)}{row.type === 'ViProxy' && settings?.transportMode === 'Auto' && <small>Explicit fallback flag; automatic transport selection is separate.</small>}</dd></div>
-          <div><dt>Network transport encryption</dt><dd>{row.type === 'ViProxy' ? flag(settings?.hostToProxyEncryption) : 'Not applicable'}{row.type === 'ViProxy' && <small>Host-to-proxy TLS setting when network transport is used.</small>}</dd></div>
-          <div><dt>Concurrent task limit</dt><dd><Tasks row={row} /></dd></div>
-          <div><dt>Active tasks / utilization</dt><dd>Not exposed by proxy inventory<small>A configured limit does not measure current load or available slots.</small></dd></div>
+          <div><dt>{t("Transport mode")}</dt><dd>{t(transport(row).label)}</dd></div>
+          <div><dt>{t("Network fallback")}</dt><dd>{t(networkFallback(row))}{row.type === 'ViProxy' && settings?.transportMode === 'Auto' && <small>{t("Explicit fallback flag; automatic transport selection is separate.")}</small>}</dd></div>
+          <div><dt>{t("Network transport encryption")}</dt><dd>{row.type === 'ViProxy' ? t(flag(settings?.hostToProxyEncryption)) : t("Not applicable")}{row.type === 'ViProxy' && <small>{t("Host-to-proxy TLS setting when network transport is used.")}</small>}</dd></div>
+          <div><dt>{t("Concurrent task limit")}</dt><dd><Tasks row={row} /></dd></div>
+          <div><dt>{t("Active tasks / utilization")}</dt><dd>{t("Not exposed by proxy inventory")}<small>{t("A configured limit does not measure current load or available slots.")}</small></dd></div>
         </dl>
-        <p className={ops.panelFoot}>VMware transport modes and network settings do not apply to general-purpose or Hyper-V off-host proxies. Zero and missing task limits are never treated as unlimited.</p>
+        <p className={ops.panelFoot}>{t("VMware transport modes and network settings do not apply to general-purpose or Hyper-V off-host proxies. Zero and missing task limits are never treated as unlimited.")}</p>
       </Panel>
     </div>
     {row.type === 'ViProxy' && <Panel title="Connected datastores" subtitle="Configured direct SAN/NFS datastore access. This does not measure current connectivity.">
-      <dl className={styles.facts}><div><dt>Automatic datastore detection</dt><dd>{flag(datastores?.autoSelectEnabled)}</dd></div></dl>
-      {datastores?.datastores?.length ? <div className={ops.tableScroll}><SortableGrid rows={datastores.datastores} columns={[{id:'datastore',value:r=>r.datastore?.name || r.datastore?.objectId},{id:'host',value:r=>r.datastore?.hostName},{id:'count',value:r=>r.vmCount}]}>{(sortedDatastores)=>(<table className={ops.table}><thead><tr><th>Datastore</th><th>Inventory host</th><th>Reported VM count</th></tr></thead><tbody>{sortedDatastores.map((d, index) => <tr key={index}><td>{d.datastore?.name || d.datastore?.objectId || 'Not reported'}</td><td>{d.datastore?.hostName || 'Not reported'}</td><td>{d.vmCount != null && Number.isSafeInteger(d.vmCount) && d.vmCount >= 0 ? d.vmCount : 'Not reported'}</td></tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>{datastores?.autoSelectEnabled === true ? 'Datastores are detected automatically; no explicit datastore entries were returned.' : datastores?.datastores ? 'No explicit datastore entries were returned.' : 'Datastore configuration was not reported.'}</Empty>}
+      <dl className={styles.facts}><div><dt>{t("Automatic datastore detection")}</dt><dd>{t(flag(datastores?.autoSelectEnabled))}</dd></div></dl>
+      {datastores?.datastores?.length ? <div className={ops.tableScroll}><SortableGrid rows={datastores.datastores} columns={[{id:'datastore',value:r=>r.datastore?.name || r.datastore?.objectId},{id:'host',value:r=>r.datastore?.hostName},{id:'count',value:r=>r.vmCount}]}>{(sortedDatastores)=>(<table className={ops.table}><thead><tr><th>{t("Datastore")}</th><th>{t("Inventory host")}</th><th>{t("Reported VM count")}</th></tr></thead><tbody>{sortedDatastores.map((d, index) => <tr key={index}><td>{d.datastore?.name || d.datastore?.objectId || t("Not reported")}</td><td>{d.datastore?.hostName || t("Not reported")}</td><td>{d.vmCount != null && Number.isSafeInteger(d.vmCount) && d.vmCount >= 0 ? d.vmCount : t("Not reported")}</td></tr>)}</tbody></table>)}</SortableGrid></div> : <Empty>{datastores?.autoSelectEnabled === true ? t("Datastores are detected automatically; no explicit datastore entries were returned.") : datastores?.datastores ? t("No explicit datastore entries were returned.") : t("Datastore configuration was not reported.")}</Empty>}
     </Panel>}
-    <Panel title="Source identifiers"><dl className={styles.facts}><div><dt>Proxy ID</dt><dd><code>{row.id}</code></dd></div><div><dt>Host ID</dt><dd><code>{row.hostId || 'Not reported'}</code></dd></div>{row.hostConflict && <><div><dt>Configured host ID</dt><dd><code>{row.config?.server?.hostId}</code></dd></div><div><dt>State host ID</dt><dd><code>{row.state?.hostId}</code></dd></div></>}</dl></Panel>
+    <Panel title="Source identifiers"><dl className={styles.facts}><div><dt>{t("Proxy ID")}</dt><dd><code>{row.id}</code></dd></div><div><dt>{t("Host ID")}</dt><dd><code>{row.hostId || t("Not reported")}</code></dd></div>{row.hostConflict && <><div><dt>{t("Configured host ID")}</dt><dd><code>{row.config?.server?.hostId}</code></dd></div><div><dt>{t("State host ID")}</dt><dd><code>{row.state?.hostId}</code></dd></div></>}</dl></Panel>
   </>
 }
 export function ProxyOperations({ id }: { id?: string }) {

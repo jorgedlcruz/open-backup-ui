@@ -14,12 +14,12 @@ import { costChange, costMix, historyCsv, historySeries, type CostDay,
   type CostGroup, type ExplorerFilters, type HistorySeries } from '@/lib/vbazure/cost-explorer'
 import type { AzureCostHistory } from '@/lib/vbazure/cost-history'
 import { costCategories, costKeys } from '@/lib/vbazure/costs'
-import { hrefFor } from './presentation'
+import { costColors, hrefFor } from './presentation'
 import ops from '@/components/operations/operations.module.css'
 import ui from './azure.module.css'
 import styles from './cost-explorer.module.css'
 
-const palette = ['#327edb', '#22b19a', '#9a80de', '#e3a441', '#c96c91', '#8391a8']
+const palette = ['var(--chart-2)', 'var(--chart-1)', 'var(--chart-4)', 'var(--chart-3)', 'var(--chart-5)', 'var(--muted-foreground)']
 const states = { complete: 'Complete', missing: 'No snapshot', partial: 'Partial estimate', unmatched: 'No matching prices' }
 type Money = (value: number | null | undefined, signed?: boolean) => string
 export const historyRanges = [7, 30, 90, 365]
@@ -46,7 +46,7 @@ function Mix({ day, money }: { day: CostDay; money: Money }) {
     {keys.length ? keys.map(key => <div key={key}>
       <span>{t(costCategories[key])}</span>
       <div><i style={{ width: (day.total ? Math.min(100, 100 * (costs[key] ?? 0) / day.total) : 0) + '%',
-        background: palette[costKeys.indexOf(key)] }} /></div>
+        background: costColors[key] }} /></div>
       <strong>{money(costs[key])}</strong>
     </div>) : <p>{t('No data')}</p>}
   </div>

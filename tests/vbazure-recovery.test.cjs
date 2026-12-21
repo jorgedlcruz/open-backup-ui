@@ -15,6 +15,46 @@ require.extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText, file)
 
+test('file recovery keeps polling on transient errors and stops on terminal, saved or inaccessible sessions', () => {
+  const { recoveryPollDelay, mountMinutes } = require('../lib/vbazure/recovery.ts')
+  const active = { status:'running', started:'2026-12-21T20:03:00Z', fileSession:{active:true,ready:false},
+    log:[{status:'success',at:'2026-12-21T20:03:00Z'}, {status:'running',at:'2026-12-21T20:04:00Z'}] }
+  const now = Date.parse('2026-12-21T20:12:00Z')
+  assert.equal(mountMinutes(active,now),8)
+  assert.equal(mountMinutes({...active,fileSession:{active:true,ready:true}},now),undefined)
+  assert.equal(mountMinutes({...active,ended:'2026-12-21T20:09:00Z'},now),undefined)
+  assert.equal(recoveryPollDelay(active),6000)
+  assert.equal(recoveryPollDelay({...active,fileSession:{stopping:true}}),2500)
+  assert.equal(recoveryPollDelay({...active,saved:true}),undefined)
+  assert.equal(recoveryPollDelay({...active,status:'failed'}),undefined)
+  for(const status of [401,403,404,410]) assert.equal(recoveryPollDelay(undefined,{kind:'response',status}),undefined)
+  assert.equal(recoveryPollDelay(undefined,{kind:'access',status:0}),undefined)
+  assert.equal(recoveryPollDelay(undefined,{kind:'network',status:0}),15000)
+  assert.equal(recoveryPollDelay(undefined,{kind:'response',status:502}),15000)
+  assert.equal(recoveryPollDelay(undefined,{kind:'response',status:429}),60000)
+})
+
+test('translated recovery events preserve VM and worker identifiers and unknown upstream messages', () => {
+  const { fileEvent, mountTimeout, azureMessage } = require('../lib/vbazure/recovery-messages.ts')
+  const { translate } = require('../lib/i18n/model.ts')
+  const timeout = 'Mounting restore point failed. Error: Timeout has expired: 300000 milliseconds.'
+  assert.equal(mountTimeout(timeout),'300000')
+  assert.equal(mountTimeout('Mounting restore point'),undefined)
+  const trace = randomUUID()
+  const request = 'Azure rejected this recovery request (HTTP 400). Check the restore point, account and destination settings. Veeam reference '+trace+'.'
+  for(const file of fs.readdirSync(path.join(__dirname,'../lib/i18n/messages')).filter(f=>f.endsWith('.json'))) {
+    const messages = require('../lib/i18n/messages/'+file)
+    const t = (key, params) => translate(messages,key,params)
+    assert.match(fileEvent(t, timeout), /300000/)
+    assert.ok(fileEvent(t,'Starting File-level Recovery for {worker}').includes('{worker}'))
+    assert.ok(fileEvent(t,'Using worker VBA-001 for restore').includes('VBA-001'))
+    assert.equal(fileEvent(t,'Home'),'Home')
+    const result = azureMessage(t,request)
+    assert.ok(result.includes('400') && result.includes(trace))
+    if (file !== 'en.json') assert.ok(!result.includes('Check the restore point, account'), file)
+  }
+})
+
 // Exercise the actual route, credential-scoped Azure transport, inventory,
 // point verification, native spec builder and durable reservation. Only
 // application configuration, cookies, OAuth and network I/O are simulated.

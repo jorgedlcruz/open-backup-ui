@@ -153,7 +153,7 @@ export function DynamicTable({ sectionData, tableData }: DynamicTableProps) {
     })
 
     if (tableData.length === 0) {
-        return <div className="text-center p-8 text-muted-foreground">No data available</div>
+        return <div className="text-center p-8 text-muted-foreground">{uiText("No data")}</div>
     }
 
     return (
@@ -163,7 +163,7 @@ export function DynamicTable({ sectionData, tableData }: DynamicTableProps) {
                     value={globalFilter}
                     onChange={(event) => setGlobalFilter(event.target.value)}
                     className="max-w-sm"
-                /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={null} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+                /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={null} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
                         {table.getAllColumns()
                             .filter((column) => column.getCanHide())
                             .map((column) => {
@@ -207,7 +207,7 @@ export function DynamicTable({ sectionData, tableData }: DynamicTableProps) {
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={columns.length} className="h-24 text-center">
-                                    No results.
+                                    {uiText("No results")}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -216,7 +216,7 @@ export function DynamicTable({ sectionData, tableData }: DynamicTableProps) {
             </div>
 <div className="flex items-center justify-between py-4">
                 <div className="text-sm text-muted-foreground">
-                    Showing {table.getRowModel().rows.length} of {tableData.length} rows
+                    {uiText("Showing")} {table.getRowModel().rows.length} {uiText("of")} {tableData.length} {uiText("rows")}
                 </div>
                 <div className="space-x-2">
                     <Button
@@ -225,7 +225,7 @@ export function DynamicTable({ sectionData, tableData }: DynamicTableProps) {
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        Previous
+                        {uiText("Previous")}
                     </Button>
                     <Button
                         variant="outline"
@@ -233,7 +233,7 @@ export function DynamicTable({ sectionData, tableData }: DynamicTableProps) {
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
-                        Next
+                        {uiText("Next")}
                     </Button>
                 </div>
             </div>

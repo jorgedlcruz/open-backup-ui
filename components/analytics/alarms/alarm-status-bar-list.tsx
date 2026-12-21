@@ -1,5 +1,6 @@
 "use client"
 // Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { TriggeredAlarmItem } from "@/lib/types/veeam-one-alarms"
 import { CategoryBar } from "@/components/ui/category-bar"
@@ -11,6 +12,8 @@ interface AlarmStatusBarListProps {
 }
 
 export function AlarmStatusBarList({ data }: AlarmStatusBarListProps) {
+  const { t: uiText } = useI18n()
+
     const getCount = (status: string) => {
         return data.filter(d => d.status === status).reduce((sum, d) => sum + (d.status_Count || 0), 0);
     }
@@ -52,7 +55,7 @@ export function AlarmStatusBarList({ data }: AlarmStatusBarListProps) {
     return (
         <div className="relative w-full h-[262px] rounded-lg border p-6 text-left shadow-sm bg-card border-border">
             <dt className="text-sm font-medium text-foreground">
-                Current Alarms
+                {uiText("current alarms")}
             </dt>
             <dd className="mt-1 text-3xl font-semibold text-foreground">
                 {totalCount}
@@ -82,7 +85,7 @@ export function AlarmStatusBarList({ data }: AlarmStatusBarListProps) {
                                 aria-hidden="true"
                             />
                             <span className="text-sm text-muted-foreground">
-                                {item.label}
+                                {uiText(item.label)}
                             </span>
                         </div>
                     </li>

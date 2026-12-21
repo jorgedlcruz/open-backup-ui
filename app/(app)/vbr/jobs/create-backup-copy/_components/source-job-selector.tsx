@@ -78,7 +78,7 @@ export function SourceJobSelector({ selectedJobs, onSelectionChange }: SourceJob
                     </div>
                     <ScrollArea className="h-[300px]">
                         {error ? (
-                            <div className="p-4 text-center text-sm text-red-500">{error && backupCopyMessage(t,error)}</div>
+                            <div className="p-4 text-center text-sm text-ops-danger">{error && backupCopyMessage(t,error)}</div>
                         ) : filteredJobs.length === 0 && !loading ? (
                             <div className="text-center p-8 text-muted-foreground text-sm flex flex-col items-center">
                                 <Copy className="h-8 w-8 mb-3 opacity-20" />
@@ -96,7 +96,7 @@ export function SourceJobSelector({ selectedJobs, onSelectionChange }: SourceJob
                                         >
                                             <div className="flex items-start space-x-3">
                                                 <div className="mt-0.5">
-                                                    <Copy className={`h-4 w-4 ${isSelected ? 'text-primary' : 'text-blue-500'}`} />
+                                                    <Copy className={`h-4 w-4 ${isSelected ? 'text-primary' : 'text-ops-active'}`} />
                                                 </div>
                                                 <div>
                                                     <div className="text-sm font-medium leading-none mb-1.5">{item.name}</div>
