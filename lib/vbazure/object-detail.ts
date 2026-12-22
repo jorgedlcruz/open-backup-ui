@@ -2,13 +2,14 @@
 import { AzureSourceError, type AzureClient } from '../server/vbazure'
 import { azureRead, cached, getAzureInventory, type Pending } from './service'
 import { collectObjectDetail, type AzureObjectDetail } from './object-points'
+import { validAzureObjectId } from './links'
 
 export { readAzureRestorePoint } from './object-points'
 export type { AzureRestorePoint, AzureObjectDetail } from './object-points'
 
 const entries = new Map<string,Pending<AzureObjectDetail>>()
 export function getAzureObjectDetail(client:AzureClient, objectId:string, refresh = false):Promise<AzureObjectDetail> {
-  if (!/^[a-zA-Z]+:[\w-]{1,512}$/.test(objectId)) throw new AzureSourceError('Invalid protected object ID.',400)
+  if (!validAzureObjectId(objectId)) throw new AzureSourceError('Invalid protected object ID.',400)
   const key = JSON.stringify([client.scope, objectId])
   return cached(entries,key,async()=>{
     const inventory = await getAzureInventory(client,{refresh})

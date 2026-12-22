@@ -2,12 +2,17 @@
 
 ## 1.6.0 (unreleased)
 
-- Added full Azure policy investigations with run history, workload results and logs. Protected Data now includes full retained history and a recovery wizard with placement, confirmation and session monitoring.
-- Added a standalone Veeam Backup for Microsoft Azure connection with its own overview, classic jobs and SLA policies, protected objects and session logs.
-- Added Object Atlas for 7 or 30 days of retained points and individual Azure object sessions, with protection, resource, region and policy filters.
-- Added Backup Cost Predictions with monthly and annual estimates by workload region, policy and object, plus four Azure sources in Kiosk Builder.
-- Added SLA Radar for schedule and VM compliance, Worker Insights for regional capacity and bottlenecks, and Cost Explorer for automatic daily snapshots of predicted monthly costs by policy and region.
-- Removed the v1.5 radio from the top bar and the bundled MP3 from the application.
+- Added Veeam Backup for Microsoft Azure as a standalone data source with six Azure Lens previews and an independent default view.
+- Added Cost Atlas with a workload map, object estimates, retention reviews, daily forecast history and CSV/JSON exports. Optional Azure access matches actual month-to-date charges to forecasts for comparable days by region and policy.
+- Added read-only Azure access setup with Cloud Shell commands, subscription and resource group controls, and time-stamped VM power and IP checks.
+- Added Object Atlas, SLA Radar, Recovery Readiness and Worker Insights for per-object results, rated schedules, usable points and regional capacity.
+- Added classic and SLA-based VM policy creation, cost review, storage profiles, SLA templates, virtual network policy updates, run history and workload logs.
+- Added Azure protected objects to global search. Open a result to inspect its retained points and recovery methods.
+- Added Protected Data and Recovery Center with reviewed VM placement, file browsing, recovery carts, ZIP downloads, original-location restores and saved recovery summaries.
+- Added four Azure sources to Kiosk Builder. Expanded translations across 11 languages and applied theme colors to Azure maps and charts.
+- Removed the Documentation group from the sidebar and retired the v1.5 radio and its audio file.
+
+[Release notes and screenshots](docs/releases/v1.6.0.md)
 
 ## 1.5.0
 

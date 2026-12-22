@@ -2,7 +2,7 @@
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { createHmac, randomUUID } from 'node:crypto'
-import { workspaceConnections } from '../data-sources/model'
+import { workspaceConnections, type Source } from '../data-sources/model'
 import { tokenManager } from './token-manager'
 import { configStore } from './config-store'
 import { readCacheScope } from './read-cache-scope'
@@ -44,6 +44,16 @@ const pulseContext = cache(async () => {
 export async function pulseSources() {
   const {vbr,vbm} = await pulseContext()
   return {vbr:vbr?.view ?? null, vbm:vbm?.view ?? null}
+}
+
+// Scope session history to the selected appliance and account without sending
+// its endpoint or login to the browser. Preserve existing non-Azure history.
+export async function searchSources(azure?: Source) {
+  const sources = await pulseSources()
+  if (!azure) return sources
+  const vbazure = createHmac('sha256',ENCRYPTION_KEY)
+    .update(JSON.stringify(['search/vbazure',azure.id,azure.url,azure.username])).digest('base64url')
+  return {...sources, vbazure}
 }
 
 export async function readInitialPulseSnapshots(): Promise<PulseSnapshots> {

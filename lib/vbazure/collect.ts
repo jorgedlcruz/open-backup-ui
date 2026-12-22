@@ -248,6 +248,26 @@ function addKind(list: AzureProtection[], kind: AzureProtection) {
   if (!list.includes(kind)) list.push(kind)
 }
 
+function protectedItems(read: AzureRead, family: Family) {
+  return readAzurePages(read, '/protectedItem/' + family.key)
+}
+
+// Search needs the same object identities as Protected Objects, without
+// enumerating policies, sessions, restore points or cloud infrastructure.
+export async function collectAzureProtectedItems(read: AzureRead) {
+  return parallel(families, 3, async family => {
+    const page = await protectedItems(read, family)
+    return {
+      complete: page.complete,
+      items: page.items.map(row => ({
+        object: makeObject(row, family),
+        azureId: text(row.azureId),
+        subscriptionId: text(row.subscriptionId) || text(record(row.subscription).id),
+      })),
+    }
+  })
+}
+
 // Membership and restore points use the appliance's resource hash, not the display name.
 // The network policy is per subscription. Its restore points use subscriptionId as their key.
 async function collectFamily(read: AzureRead, family: Family, warn: (message: string) => void, costsOnly = false) {
@@ -255,7 +275,7 @@ async function collectFamily(read: AzureRead, family: Family, warn: (message: st
   const resources = new Map<string, AzureObject>()
   const policies = new Map<string, AzurePolicy>()
   const network = family.key === 'vnet'
-  const inventory = await readAzurePages(read, '/protectedItem/' + family.key)
+  const inventory = await protectedItems(read, family)
   if (!inventory.complete) warn(family.type + ' inventory is incomplete.')
   for (const row of inventory.items) {
     const item = makeObject(row, family)

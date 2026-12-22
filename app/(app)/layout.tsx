@@ -8,7 +8,7 @@ import { SectionNamesProvider } from "@/lib/context/section-names-context";
 import { catalog } from "@/lib/server/data-sources";
 import { workspaceConnections } from "@/lib/data-sources/model";
 import { cookies } from "next/headers";
-import { pulseSources } from "@/lib/server/pulse-sources";
+import { searchSources } from "@/lib/server/pulse-sources";
 import { usesVbrApplication } from "@/lib/server/selected-vbr-application";
 import { VbrApplicationAccessNotice } from "@/components/vbr-compatibility/application-access-notice";
 
@@ -18,9 +18,11 @@ export default async function AppLayout({
     children: React.ReactNode;
 }) {
     const cookieStore = await cookies();
-    const configuredPlatforms = [...new Set(catalog(cookieStore).map(source => source.type))];
+    const sources = catalog(cookieStore);
+    const configuredPlatforms = [...new Set(sources.map(source => source.type))];
     const connections = workspaceConnections(cookieStore, process.env);
-    const searchScope = JSON.stringify(await pulseSources());
+    const azure = sources.find(source => source.type === 'vbazure' && source.selected);
+    const searchScope = JSON.stringify(await searchSources(azure));
 
     return (
         <SectionNamesProvider>
@@ -31,6 +33,7 @@ export default async function AppLayout({
                         key={searchScope}
                         vbrConfigured={connections.vbr || configuredPlatforms.includes('vbr')}
                         vb365Configured={connections.vb365 || configuredPlatforms.includes('vb365')}
+                        vbAzureConfigured={!!azure}
                         sourceScope={searchScope} />
                     <div className="app-content"><AppBreadcrumbs />{children}</div>
                     {usesVbrApplication(cookieStore) && <VbrApplicationAccessNotice />}

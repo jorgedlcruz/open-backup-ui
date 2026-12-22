@@ -3,6 +3,8 @@ import type { AzureInventory } from './model'
 
 type List = 'jobs' | 'sessions' | 'objects' | 'atlas'
 
+export const validAzureObjectId = (id: string) => /^[a-zA-Z]+:[\w-]{1,512}$/.test(id)
+
 // App Router may preserve the encoded family separator in a page param.
 // Normalize only that separator before the client builds the API URL.
 export function objectIdFromRoute(segment:string) {

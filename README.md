@@ -2,29 +2,42 @@
 
 **A community operations and recovery console for Veeam environments.**
 
-See what is protected, investigate failures, plan storage and recover data from one interface. Two views in **Protection Lens** put a month of backup history on one screen. Use **Workload Atlas** to find the last restore point for a machine or trace a missed backup. Use **Job Atlas** to find the run behind a warning or failure.
+Follow a backup from its schedule to a recoverable file. Use **Workload Atlas** and **Job Atlas** for Veeam Backup & Replication, restore Microsoft 365 items, or connect directly to Veeam Backup for Microsoft Azure and compare your protection plans with actual Azure charges.
 
-[v1.6.0 in development](docs/releases/v1.6.0.md) · [v1.5.0 release notes and screenshots](docs/releases/v1.5.0.md) · [Get started](#get-started) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md)
+[v1.6.0 release notes and screenshots](docs/releases/v1.6.0.md) · [v1.5.0 release notes and screenshots](docs/releases/v1.5.0.md) · [Get started](#get-started) · [Connect an MCP client](docs/deployment.md#connect-an-mcp-client) · [Changelog](CHANGELOG.md)
 
 > [!IMPORTANT]
 > This is an independent, community-maintained project, not an official or vendor-supported product. It is provided as-is, without support obligations or SLAs. Test in a lab and review access controls before connecting production systems. Vendor names are used for identification only.
 
-## New in the v1.6.0 preview
+## New in v1.6.0
 
-**Veeam Backup for Microsoft Azure** runs as an independent data source. Choose the Azure appliance on **Connect**, enter its HTTPS address and sign in with an appliance account. You can use it without configuring VBR.
+**Veeam Backup for Microsoft Azure is now a standalone data source.** On **Connect**, select the Azure appliance and sign in with its HTTPS address and account. You can create VM policies, investigate missed backups and recover data without configuring VBR.
 
-- **Object Atlas** shows retained restore points and individual object sessions over 7 or 30 days. Filter by resource type, protection, policy or region. Open a day to inspect its evidence.
-- **Cost Atlas** maps Veeam's current estimates to workload regions and shows the history below the map. Filter both by policy or region, inspect object costs and compare monthly predictions across 7, 30, 90 or 365 days. History starts with your first daily capture.
-- **Cost optimization** ranks the policies behind the current forecast and highlights snapshot retention and long-term backups worth reviewing. Connect **Settings → Data Sources → Azure access** to add month-to-date Azure charges and compare confirmed backup groups with saved forecasts.
-- **Recovery Readiness** checks each protected object's latest directly usable point against a maximum age. Open the object or policy to investigate missing, corrupted, restricted or archived points. This assessment runs without starting a restore.
-- **SLA Radar** shows planned and achieved protection for each VM. **Worker Insights** shows regional capacity, worker wait times and quota or storage bottlenecks.
-- **Jobs & Policies** and **Sessions** connect classic and SLA-based schedules to individual runs, workload results and logs. **Protected Data** shows each resource's full retained history. Start a recovery from a point and follow its session. Add Azure licensing and protection metrics in **Kiosk Builder**.
-- **Protected Data** breaks down snapshots, backups and archive points per resource and totals retained backup file sizes. For a separate VM, choose **Restore → Virtual machine → New location**. Compare source and destination on the diagram, select the network and subnet, and review Veeam’s placement checks before starting. Switch between **Session** and **Details** to follow the run.
-- **Recovery Center** lists Azure recoveries started in Open Backup UI or directly in Veeam. Search by source or restored VM name, filter by outcome, region or recovery type, and open the session log or placement diagram. Saved summaries preserve the last known result and available VM details after the appliance retires a session.
-- **VM recovery details** compare public and private IPs and show time-stamped Azure power readings separately from the requested start option. Veeam inventory supplies available IPs. The same optional [read-only Azure connection](docs/releases/v1.6.0.md#read-only-azure-access) supports VM checks and cost reporting.
-- **File-level recovery** opens a **Files** tab alongside the **Session** log. Choose **Download only** to collect files and folders from different directories in the recovery cart and download a ZIP. Choose **Original location** with a service account to restore to the VM after reviewing paths and overwrite settings. Choose **Close session** when finished.
+### Cost Atlas puts the forecast next to actual Azure charges
 
-[Read about the Azure views and how estimates are calculated](docs/releases/v1.6.0.md)
+**Which region is costing more than expected?** In the lab below, the two regions together came in below the forecast for 19–20 December. West US 3 still spent about **$0.30 against $0.22 predicted**. Select the amber marker, filter by policy and follow the difference into the daily chart.
+
+![Cost Atlas compares the forecast with matched Azure charges for 19–20 December. West US 3 is about $0.08 over forecast while UK West is below it.](docs/releases/images/v1.6.0/cost-atlas.png)
+
+- **Plan by workload.** Break down the **$32.95 monthly estimate** into snapshots, backups, archive, network traffic and transactions. Explore the objects behind a region, project a year at the current rate or review retention and archive options by policy.
+- **Compare the same days.** Add optional [read-only Azure access](docs/releases/v1.6.0.md#read-only-azure-access) to bring in actual month-to-date, pre-tax charges from Azure Cost Management. Cost Atlas compares daily predictions and matched charges on completed UTC days in compatible currencies. It uses Azure's USD values when available, preserves the original billing values and marks approximate attribution.
+- **See what is shared.** Discover backup resources across selected subscriptions or limit billing to named resource groups. In this example, **$0.84** is shared or unassigned. Repository account costs stay visible outside the regional comparison. The map answers a different question from the full billing total.
+- **Track changes.** Save one forecast per UTC day, starting with the first observation. Compare **7, 30, 90 or 365 days** of predictions by policy or region. Export the filtered history as CSV or JSON. [How to read Cost Atlas](docs/releases/v1.6.0.md#cost-atlas)
+
+### From a missed point to a recovery
+
+**Azure Lens** has six views with previews and a per-browser default. Start with **Overview**, inspect individual sessions and retained points in **Object Atlas**, check protection periods in **SLA Radar**, and find stale or restricted points in **Recovery Readiness**. Use **Worker Insights** to check wait times and regional capacity, or make **Cost Atlas** your landing page.
+
+![VM-001 on 6 December in Object Atlas. One of the 25 sessions failed and 24 succeeded.](docs/releases/images/v1.6.0/object-atlas.png)
+
+On 6 December, one of VM-001's 25 sessions failed. Open that day for the individual records or switch to retained points to check what you can recover. **Ctrl/Cmd+K** also takes you directly from an Azure protected object to its recovery points.
+
+- In **Jobs & Policies**, create classic or SLA-based VM policies, preview cost and manage reusable SLAs, storage profiles and the network policy. Open a run to inspect workload results and logs.
+- **Protected Data** shows each object's full retained history, snapshot and backup counts, archive points and retained backup size. Browse VM files, save a recovery cart as a ZIP or review a restore back to the VM.
+- **Recovery Center** brings together 15 restore and retrieval session types. Compare VM placement, public and private IPs and observed power state with the requested startup setting. An optional Azure reader supplies current VM checks.
+- **Kiosk Builder** adds Azure license usage, protected objects, protection types and policy outcomes for shared displays.
+
+[Explore all six lenses, policy wizards, recovery workflows and upgrade steps](docs/releases/v1.6.0.md)
 
 ## Highlights from v1.5.0
 
@@ -160,6 +173,14 @@ If the worker test reports a failure uploading the image to disabled storage `lo
 
 **Reading an Atlas cell.** Each column is one UTC day. In **Restore points**, a count is the number of points VBR still retains for that workload. An empty day can follow retention expiry or a day without a scheduled run. In **Workload sessions**, the cell uses the individual object's task result. In **Job Atlas**, it uses the job run result. When several runs share a day, the cell shows the most severe result. Hover for a preview or select the cell to see every observed record. A question mark means VBR supplied insufficient evidence to determine whether there were any records.
 
+### Veeam Backup for Microsoft Azure
+
+Use the appliance independently. Search **Protected Data** across Azure VMs, Azure SQL databases, file shares, Cosmos DB, PostgreSQL Flexible Server and virtual networks. Recovery methods depend on the selected point. The two policy creation wizards target Azure VMs.
+
+- [Create a classic or SLA-based policy](docs/releases/v1.6.0.md#jobs--policies) and reuse storage profiles and service levels.
+- [Restore to a new location or recover files](docs/releases/v1.6.0.md#restore-from-a-point) and inspect the session in [Recovery Center](docs/releases/v1.6.0.md#recovery-center).
+- [Configure Azure access](docs/releases/v1.6.0.md#read-only-azure-access) for billing and VM checks. The appliance supplies forecasts, retained points and sessions independently.
+
 ### Microsoft 365 backup
 
 The dashboard combines job health, session history, backup evidence, and repository capacity. Dedicated Operations views cover:
@@ -181,7 +202,7 @@ The revamped Veeam ONE views use native CSS/SVG visuals. Some older application 
 
 ### Search, appearance, and administration
 
-Open global search with **Ctrl/Cmd+K** to find VBR and Microsoft 365 workloads, jobs, and repositories. Scope results, inspect a preview, revisit recent items, and follow labelled approximate matches.
+Open global search with **Ctrl/Cmd+K** to find VBR and Microsoft 365 workloads, jobs and repositories, as well as protected objects on the connected Azure appliance. For Azure, try a VM name, resource group, subscription, region or ID. Scope results, inspect a preview, revisit recent items, and follow labelled approximate matches.
 
 Shared grids use expandable filter groups in a left rail, **Clear all** next to **Filters**, column controls, and sorting where applicable. The phone menu opens above the page content.
 
@@ -199,7 +220,7 @@ New browser preferences start with **Glass Ocean**. Choose the compact **Operati
 
 *Explore the [Forest and Aurora previews](docs/releases/v1.0.0-gallery.md#40--glass-forest) in the visual guide.*
 
-Language selection applies to navigation and shared controls, Protection Lens widgets, jobs and policies, capacity planning, topology, ransomware review, protected data, and the migrated VBR and Microsoft 365 investigation views. Dates and numbers in these views follow the selected locale. Translation catalogs are bundled with the app and require no external translation service.
+Language selection applies to navigation and shared controls, Protection Lens widgets, jobs and policies, capacity planning, topology, ransomware review, protected data, and Azure Lens, Azure policy creation and recovery, and the migrated VBR and Microsoft 365 investigation views. Dates and numbers in these views follow the selected locale. Translation catalogs are bundled with the app and require no external translation service.
 
 ![Protection Lens in Spanish](https://raw.githubusercontent.com/jorgedlcruz/open-backup-ui/v1.2.0/docs/releases/images/v1.0.0/42-localization-spanish.webp)
 
@@ -224,7 +245,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000/connect](http://localhost:3000/connect), add a data source, connect, and continue to the dashboard. Manage sources later in **Settings → Data Sources**. This release supports one configured VBR server.
+Open [http://localhost:3000/connect](http://localhost:3000/connect), add a data source, connect, and continue to the dashboard. Manage sources later in **Settings → Data Sources**. Azure can run independently. For VBR, this release supports one configured server.
 
 Run `npm ci` after cloning or extracting the source on a new machine; dependencies are not included in the download. Ordinary `npm install` is also supported. Neither command needs `--legacy-peer-deps` or `--force`.
 
@@ -257,6 +278,7 @@ Additional `test:*` commands in `package.json` cover each platform and workspace
 | Platform | Current integration |
 | --- | --- |
 | **VBR** | Public `/api/v1` negotiates `1.3-rev0` through `1.3-rev3`. Additional inventory and job actions require a confirmed compatible revision. Explorer, recovery and unstructured-data workflows also use authenticated `/private-api/v1` Web API routes. See the [Recovery Center workflow guide](docs/recovery-center-workflows.md). |
+| **Veeam Backup for Microsoft Azure** | Appliance REST API v10 for protection and recovery. VM file browsing and ZIP downloads also use the worker interface. Optional Azure Resource Manager and Cost Management reads provide VM details and charges. |
 | **Microsoft 365 backup** | `/v8` resource routes; stored-source authentication currently uses `/v7/Token`. |
 | **Veeam ONE** | `/api/v2.3` reporting and alarm routes. |
 | **Recovery Orchestrator** | `/api/v7.21/Plans`. |
@@ -298,11 +320,13 @@ The local viewer hostname is `vbr-viewer.localhost`. For a shared viewer, set `V
 flowchart LR
     Browser[Browser: Operations, search, maps, job builder]
     App[Next.js: pages, API routes, server actions]
-    Platforms[VBR / Microsoft 365 / Veeam ONE / VRO]
-    Stores[Local configuration, profiles, capacity history]
+    Platforms[VBR / Microsoft 365 / Veeam Backup for Azure / Veeam ONE / VRO]
+    Azure[Optional Azure resource and cost APIs]
+    Stores[Configuration, profiles, capacity, forecasts and recovery summaries]
     AI[Optional AI provider]
     Browser --> App
     App --> Platforms
+    App --> Azure
     App --> Stores
     App -->|Requested summary| AI
 ```
@@ -318,6 +342,7 @@ Built with Next.js 15, React 19, TypeScript, Tailwind CSS 4, Radix/shadcn contro
 
 ## Current boundaries
 
+- Azure VM file browsing requires worker DNS and HTTPS reachability from the application server. Billing comparisons depend on posted charges and complete forecast days. [Azure integration details](docs/releases/v1.6.0.md)
 - Analytics → Dashboards, Analytics → Threat Center, and Kasten remain placeholders. The VBR Ransomware Detection workspace is implemented.
 - The Create a job menu shows which workflows are available for the connected source. Applying a VMware, Hyper-V or Universal Hypervisor API profile copies the supported settings into the job you are creating.
 - API coverage and mutation support vary by platform and job type. A successful connection does not validate every operation.
@@ -328,6 +353,7 @@ Built with Next.js 15, React 19, TypeScript, Tailwind CSS 4, Radix/shadcn contro
 
 ## Documentation and community
 
+- [v1.6.0 release notes and screenshots](docs/releases/v1.6.0.md) and [pull request description](docs/releases/v1.6.0-pull-request.md)
 - [v1.5.0 release notes and screenshots](docs/releases/v1.5.0.md) and [pull request description](docs/releases/v1.5.0-pull-request.md)
 - [v1.4.0 release notes](docs/releases/v1.4.0.md) and [MCP setup for Claude Desktop and Codex](docs/deployment.md#connect-an-mcp-client)
 - [v1.3.0 release notes and preview guide](docs/releases/v1.3.0.md)

@@ -60,11 +60,12 @@ export function cached<T>(store: Map<string, Pending<T>>, key: string, load: () 
   return entry.result
 }
 
-export function azureRead(client: AzureClient): AzureRead {
+export function azureRead(client: AzureClient, signal?: AbortSignal): AzureRead {
   return async (path, query) => {
+    signal?.throwIfAborted()
     const params = new URLSearchParams()
     for (const [key, value] of Object.entries(query ?? {})) params.set(key, String(value))
-    const response = await client.request(path + (params.size ? '?' + params.toString() : ''))
+    const response = await client.request(path + (params.size ? '?' + params.toString() : ''), signal ? {signal} : undefined)
     if (!response.ok) {
       await response.body?.cancel()
       throw new AzureSourceError('Azure appliance request failed (HTTP ' + response.status + ').', response.status)
