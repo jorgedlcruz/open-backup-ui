@@ -1,4 +1,4 @@
-/* Open Backup UI v1.5.0 */
+/* Open Backup UI v1.6.0 */
 .scanMeta, .buttons, .filters, .checkLink, .checkbox, .receipt, .receipt a, .scanMeta a {display:flex;align-items:center;gap:.55rem}
 .scanMeta, .filters, .buttons {flex-wrap:wrap}
 .scanMeta {gap:1.5rem;margin:0 0 1.25rem;color:var(--muted-foreground)}
@@ -13,8 +13,8 @@
 .filters input,.filters select,.form input:not([type="checkbox"]),.form select,.form textarea {width:100%;border:1px solid var(--border);background:var(--card);border-radius:.4rem;padding:.4rem .6rem;color:var(--foreground);font:inherit}
 .status {display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap}
 .status i {width:.48rem;height:.48rem;border-radius:50%;background:var(--muted-foreground)}
-.status[data-status="OK"] i {background:var(--status-success,#34bd89)}
-.status[data-status="Violation"] i {background:var(--status-warning,#edb458)}
+.status[data-status="OK"] i {background:var(--ops-chart-success)}
+.status[data-status="Violation"] i {background:var(--ops-chart-warning)}
 .status[data-status="Analyzing"] i {background:var(--ops-accent)}
 .form {display:grid;gap:1rem;padding:1.25rem}
 .form p{line-height:1.6}

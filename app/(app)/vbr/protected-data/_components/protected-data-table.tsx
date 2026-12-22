@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { useI18n } from '@/components/providers/i18n-provider'
 
 import { GridColumnChoice,GridViewMenu } from '@/components/operations/filter-fields'
@@ -80,7 +80,7 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
             header: "Type",
             cell: ({ row }) => (
                 <Badge variant="outline" className="font-normal capitalize">
-                    {row.getValue("type")}
+                    {uiText(row.getValue<string>("type") || "Unknown")}
                 </Badge>
             ),
         },
@@ -113,7 +113,7 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                 if (failed === true) {
                     return (
                         <Badge variant="destructive" className="gap-1">
-                            <AlertTriangle className="w-3 h-3" /> Failed
+                            <AlertTriangle className="w-3 h-3" /> {uiText("Failed")}
                         </Badge>
                     )
                 }
@@ -121,14 +121,14 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                 if (failed === false) {
                     return (
                         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 gap-1">
-                            <CheckCircle2 className="w-3 h-3" /> Protected
+                            <CheckCircle2 className="w-3 h-3" /> {uiText("Protected")}
                         </Badge>
                     )
                 }
                 return <span className="text-muted-foreground">-</span>
             },
         },
-    ], [handleWorkloadClick])
+    ], [handleWorkloadClick, uiText])
 
     const table = useReactTable({
         data,
@@ -182,14 +182,14 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                         value={globalFilter ?? ""}
                         onChange={(event) => setGlobalFilter(event.target.value)}
                         className="h-8 w-[150px] lg:w-[250px]"
-                    /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={null} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+                    /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={null} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
                         {table
                             .getAllColumns()
                             .filter((column) => column.getCanHide())
                             .map((column) => {
                                 return (
                                     <GridColumnChoice
-                                        key={column.id}
+                                        key={typeof column.columnDef.header === "string" ? uiText(column.columnDef.header) : column.id}
                                         className="capitalize"
                                         checked={column.getIsVisible()}
                                         onCheckedChange={(value) =>
@@ -204,7 +204,7 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" className="h-8 border-dashed">
                                 <SlidersHorizontal className="mr-2 h-4 w-4" />
-                                Status
+                                {uiText("Status")}
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
@@ -212,13 +212,13 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                                 checked={(table.getColumn("lastRunFailed")?.getFilterValue() as boolean) === false}
                                 onCheckedChange={(val) => table.getColumn("lastRunFailed")?.setFilterValue(val ? false : undefined)}
                             >
-                                Protected (Success)
+                                {uiText("Protected (Success)")}
                             </DropdownMenuCheckboxItem>
                             <DropdownMenuCheckboxItem
                                 checked={(table.getColumn("lastRunFailed")?.getFilterValue() as boolean) === true}
                                 onCheckedChange={(val) => table.getColumn("lastRunFailed")?.setFilterValue(val ? true : undefined)}
                             >
-                                Failed
+                                {uiText("Failed")}
                             </DropdownMenuCheckboxItem>
                         </DropdownMenuContent>
                     </DropdownMenu></>}>
@@ -260,7 +260,7 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                                     colSpan={columns.length}
                                     className="h-32 text-center text-muted-foreground"
                                 >
-                                    No protected workloads found.
+                                    {uiText("No protected workloads found.")}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -270,7 +270,7 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
 {/* Pagination */}
 <div className="flex items-center justify-end space-x-2 py-4">
                 <div className="flex-1 text-sm text-muted-foreground">
-                    {table.getFilteredRowModel().rows.length} protected workloads
+                    {table.getFilteredRowModel().rows.length} {uiText("protected workloads")}
                 </div>
                 <div className="space-x-2">
                     <Button
@@ -279,7 +279,7 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
                     >
-                        Previous
+                        {uiText("Previous")}
                     </Button>
                     <Button
                         variant="outline"
@@ -287,7 +287,7 @@ export function ProtectedDataTable({ data, loading }: DataTableProps) {
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
                     >
-                        Next
+                        {uiText("Next")}
                     </Button>
                 </div>
             </div>

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { useEffect, useId, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'

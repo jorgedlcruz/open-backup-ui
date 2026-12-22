@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { TrendingUp, TrendingDown, Activity } from "lucide-react"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
@@ -30,13 +31,6 @@ interface TransferRateChartProps {
     loading?: boolean
 }
 
-const chartConfig = {
-    rate: {
-        label: "Transfer Rate",
-        color: "hsl(var(--chart-1))",
-    },
-} satisfies ChartConfig
-
 // Format bytes to human-readable format
 function formatBytes(bytes: number): string {
     if (bytes === 0) return '0 B/s'
@@ -47,6 +41,9 @@ function formatBytes(bytes: number): string {
 }
 
 export function TransferRateChart({ data = [], loading = false }: TransferRateChartProps) {
+  const { t, formatNumber } = useI18n()
+    const chartConfig = { rate: { label: t("Transfer rate"), color: "var(--chart-1)" } } satisfies ChartConfig
+
     // Calculate statistics
     const totalTransferred = data.reduce((sum, d) => sum + d.rate, 0)
     const avgRate = data.length > 0 ? totalTransferred / data.length : 0
@@ -70,9 +67,9 @@ export function TransferRateChart({ data = [], loading = false }: TransferRateCh
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Transfer Rate - Last 24 Hours</CardTitle>
+                    <CardTitle>{t("Transfer Rate - Last 24 Hours")}</CardTitle>
                     <CardDescription>
-                        Loading transfer rate data...
+                        {t("Loading transfer rate data...")}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -90,14 +87,14 @@ export function TransferRateChart({ data = [], loading = false }: TransferRateCh
         return (
             <Card>
                 <CardHeader>
-                    <CardTitle>Transfer Rate - Last 24 Hours</CardTitle>
+                    <CardTitle>{t("Transfer Rate - Last 24 Hours")}</CardTitle>
                     <CardDescription>
-                        No transfer data available for the last 24 hours
+                        {t("No transfer data available for the last 24 hours")}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                        No data to display
+                        {t("No data to display")}
                     </div>
                 </CardContent>
             </Card>
@@ -107,9 +104,9 @@ export function TransferRateChart({ data = [], loading = false }: TransferRateCh
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Transfer Rate - Last 24 Hours</CardTitle>
+                <CardTitle>{t("Transfer Rate - Last 24 Hours")}</CardTitle>
                 <CardDescription>
-                    Showing backup transfer rates over time
+                    {t("Showing backup transfer rates over time")}
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -164,18 +161,18 @@ export function TransferRateChart({ data = [], loading = false }: TransferRateCh
                         <div className="flex items-center gap-2 leading-none font-medium">
                             {isUpTrend ? (
                                 <>
-                                    Trending up by {Math.abs(trendPercent).toFixed(1)}% <TrendingUp className="h-4 w-4" />
+                                    {t("Trending up by {percent}%", { percent: formatNumber(Math.abs(trendPercent), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })} <TrendingUp className="h-4 w-4" />
                                 </>
                             ) : (
                                 <>
-                                    Trending down by {Math.abs(trendPercent).toFixed(1)}% <TrendingDown className="h-4 w-4" />
+                                    {t("Trending down by {percent}%", { percent: formatNumber(Math.abs(trendPercent), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })} <TrendingDown className="h-4 w-4" />
                                 </>
                             )}
                         </div>
                         <div className="flex items-center gap-4 text-muted-foreground text-xs">
-                            <span>Avg: {formatBytes(avgRate)}</span>
-                            <span>Max: {formatBytes(maxRate)}</span>
-                            <span>Min: {formatBytes(minRate)}</span>
+                            <span>{t("Avg:")} {formatBytes(avgRate)}</span>
+                            <span>{t("Max:")} {formatBytes(maxRate)}</span>
+                            <span>{t("Min:")} {formatBytes(minRate)}</span>
                         </div>
                     </div>
                 </div>

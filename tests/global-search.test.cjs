@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 const fs=require('node:fs'),ts=require('typescript')
 require.extensions['.ts']=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename)
 const {test}=require('node:test'),assert=require('node:assert/strict')
@@ -19,7 +19,9 @@ test('changing the reporting interval applies to observations already in memory'
   clock+=60*60_000
   assert.equal((await read()).sequence,2)
 })
-const {searchPlatforms}=require('../lib/search/client.ts')
+const {activePlatforms,searchPath,searchPlatforms}=require('../lib/search/client.ts')
+const {loadAzureSearch}=require('../lib/search/azure.ts')
+const {resultPlatform,resultScope}=require('../lib/search/model.ts')
 const {TopologyRequestError}=require('../lib/topology/load.ts')
 const {VbmRequestError}=require('../lib/vbm-dashboard/load.ts')
 const {readCacheScope}=require('../lib/server/read-cache-scope.ts')
@@ -65,6 +67,128 @@ test('both preview routes recheck membership and refresh only the selected evide
     assert.equal(indexReads,start+2)
     await assert.rejects(request(kind+':missing'),error=>error.status===404)
   }
+})
+
+test('Azure searches only protected items across six families and opens the exact object, including capped pages',async()=>{
+  const calls=[]
+  const index=await loadAzureSearch(async(path,{Offset})=>{
+    calls.push([path,Offset])
+    const family=path.split('/').at(-1)
+    const row={id:'shared-id',name:'Prod '+family,privateData:'secret'}
+    if(family==='virtualMachines'){
+      const primary={id:'vm-a',name:'AP & DNS',azureId:'/subscriptions/abc/machines/demo',
+        subscription:{name:'Dev subscription',id:'sub-2'},resourceGroup:{name:'west-group'},regionName:'West Europe',
+        lastBackup:'2026-11-30T10:15:00Z',osType:'Linux',vmSize:'Standard_B2'}
+      return {results:[Offset ? primary : row],offset:Offset,totalCount:2,limit:1}
+    }
+    if(family==='vnet')return vbmPage([{subscriptionId:'network-id',subscriptionName:'Prod network'}])
+    if(family==='sql')row.sqlServer={name:'db-parent'}
+    return vbmPage([row,row])
+  },'Primary')
+  assert.equal(index.complete,true)
+  assert.equal(index.items.length,7)
+  assert.equal(calls.length,7)
+  assert.deepEqual(calls.map(([path])=>path).sort(),['virtualMachines','virtualMachines','sql','fileShares','cosmosDb','postgresFlexible','vnet']
+    .map(family=>'/api/v10/protectedItem/'+family).sort())
+  assert.equal(searchIndex(index,'shared-id').total,5)
+  assert.equal(searchIndex(index,'Prod',20,'jobs').total,0)
+  assert.equal(searchIndex(index,'Prod',20,'repositories').total,0)
+  const item=searchIndex(index,'ap & dns',20,'workloads').results[0]
+  assert.equal(resultPlatform(item),'vbazure')
+  assert.equal(resultScope(item),'workloads')
+  assert.equal(item.url,'/vbazure/objects/virtualMachines%3Avm-a')
+  assert.equal(item.facts.find(f=>f.label==='Last backup').kind,'date')
+  assert.equal(item.facts.find(f=>f.label==='Azure appliance').value,'Primary')
+  for(const term of ['VM-A','sub-2','dev subscription','west-group Europe','Standard_B2','/machines/demo','linux']){
+    assert.equal(searchIndex(index,term).results[0].key,item.key)
+  }
+  assert.equal(searchIndex(index,'network-id').results[0].url,'/vbazure/objects/vnet%3Anetwork-id')
+  assert.equal(searchIndex(index,'db-parent').results[0].url,'/vbazure/objects/sql%3Ashared-id')
+  assert.doesNotMatch(JSON.stringify(searchIndex(index,'Azure')),/terms|secret|privateData|machines\/demo/)
+})
+
+test('Azure partial inventory preserves valid objects, rejects broken routes and fails closed on session changes',async()=>{
+  const index=await loadAzureSearch(async path=>{
+    if(path.endsWith('/sql'))throw Error('private appliance error')
+    return vbmPage([{id:'../bad',name:'Invalid'},{id:'safe',name:'Valid'}])
+  },'Test')
+  assert.equal(index.complete,false)
+  assert.equal(index.items.length,5)
+  assert.ok(index.warnings.length)
+  assert.doesNotMatch(JSON.stringify(index),/private appliance error|Invalid/)
+  for(const status of [401,409]){
+    await assert.rejects(loadAzureSearch(async path=>{
+      if(path.endsWith('/sql'))throw Object.assign(Error('changed'),{status})
+      return vbmPage([{id:'safe'}])
+    },'Test'),error=>error.status===status)
+  }
+})
+
+test('standalone Azure uses the Azure search endpoint, and mixed search isolates its failures',async()=>{
+  const standalone=activePlatforms('all',false,false,true)
+  assert.deepEqual(standalone,['vbazure'])
+  assert.deepEqual(activePlatforms('workloads',false,false,true),standalone)
+  for(const scope of ['jobs','repositories'])assert.deepEqual(activePlatforms(scope,true,true,true),['vbr','vb365'])
+  const published=[]
+  await searchPlatforms('AP & DNS',standalone,signal(),(platform,value)=>published.push([platform,value.status]),async path=>{
+    assert.equal(path,'/api/vbazure/search?q=AP+%26+DNS&scope=workloads&refresh=1')
+    return response()
+  },'workloads',true)
+  assert.deepEqual(published,[['vbazure','ready']])
+  const mixed={}
+  await searchPlatforms('AP',activePlatforms('all',true,true,true),signal(),(platform,value)=>{mixed[platform]=value.status},async path=>{
+    if(path.startsWith('/api/vbazure/'))throw Error('offline')
+    return response()
+  })
+  assert.deepEqual(mixed,{vbr:'ready',vb365:'ready',vbazure:'error'})
+})
+
+test('Azure routes share inventory across queries and recheck recent destinations against the selected account',async t=>{
+  const Module=require('node:module'),originalLoad=Module._load
+  let scope='first',reads=0
+  const gate=deferred()
+  class AzureSourceError extends Error {}
+  const azureClient=async()=>({
+    scope,name:'Lab',
+    async request(path){
+      reads++
+      await gate.promise
+      return Response.json(vbmPage(path.startsWith('/api/v10/protectedItem/virtualMachines?')?[{id:scope,name:'Demo'}]:[]))
+    },
+  })
+  t.mock.method(Module,'_load',function(name,...rest){
+    if(name==='./vbazure'||name==='../server/vbazure')return {azureClient,AzureSourceError}
+    if(name.startsWith('@/lib/'))return require('../'+name.slice(2)+'.ts')
+    return originalLoad.call(this,name,...rest)
+  })
+  const search=require('../app/api/vbazure/search/route.ts')
+  const preview=require('../app/api/vbazure/search/preview/route.ts')
+  const request=(params,abort=signal())=>({nextUrl:new URL('https://app.test'+searchPath('vbazure')+'?'+new URLSearchParams(params)),signal:abort})
+  assert.equal((await search.GET(request({q:'a'}))).status,400)
+  assert.equal((await preview.GET(request({key:'vb365:item:demo'}))).status,400)
+  assert.equal((await search.GET(request({q:'Demo',scope:'jobs'}))).status,200)
+  assert.equal(reads,0)
+  const controller=new AbortController()
+  const pending=search.GET(request({q:'de'},controller.signal))
+  await new Promise(resolve=>setImmediate(resolve))
+  controller.abort()
+  const current=search.GET(request({q:'demo'}))
+  gate.resolve()
+  await pending
+  const result=await current
+  assert.equal(result.headers.get('Cache-Control'),'private, no-store')
+  const item=(await result.json()).results[0]
+  const [recent]=rememberResult([],item)
+  assert.equal(recentResult(recent).url,'')
+  assert.deepEqual(readRecents([{...recent,key:'vb365:item:bad'}]),[])
+  const selected=await preview.GET(request({key:recent.key}))
+  assert.equal((await selected.json()).result.url,item.url)
+  assert.equal(reads,6)
+  await search.GET(request({q:'demo',refresh:'1'}))
+  assert.equal(reads,12)
+  scope='second'
+  assert.equal((await preview.GET(request({key:recent.key}))).status,404)
+  assert.equal(reads,18)
 })
 
 test('workload copies collapse into one result with distinct job identity and safe navigation',async()=>{

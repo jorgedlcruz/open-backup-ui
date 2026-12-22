@@ -1,8 +1,9 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { useState } from "react"
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isToday, startOfWeek, endOfWeek, addWeeks, subWeeks, addDays, subDays } from "date-fns"
+import { startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths, isToday, startOfWeek, endOfWeek, addWeeks, subWeeks, addDays, subDays } from "date-fns"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Mail, Globe, Users, Database, Clock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -31,6 +32,9 @@ interface VbmRestorePointsCalendarProps {
 }
 
 export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsCalendarProps) {
+    const { t: uiText, locale } = useI18n()
+    const format = (date: Date | number, pattern: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, pattern).format(date)
+
     const [currentDate, setCurrentDate] = useState(new Date())
     const [view, setView] = useState<"month" | "week" | "day">("month")
 
@@ -55,13 +59,13 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
 
     // Helper to get header label
     const getHeaderLabel = () => {
-        if (view === "month") return format(currentDate, 'MMMM yyyy')
+        if (view === "month") return format(currentDate, { month: 'long', year: 'numeric' })
         if (view === "week") {
             const start = startOfWeek(currentDate)
             const end = endOfWeek(currentDate)
-            return `${format(start, 'MMM d')} - ${format(end, 'MMM d, yyyy')}`
+            return `${format(start, { month: 'short', day: 'numeric' })} - ${format(end, { month: 'short', day: 'numeric', year: 'numeric' })}`
         }
-        if (view === "day") return format(currentDate, 'MMMM d, yyyy')
+        if (view === "day") return format(currentDate, { dateStyle: 'long' })
         return ""
     }
 
@@ -72,12 +76,12 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
         if (item.isSharePoint) return { label: 'SharePoint', icon: Globe, className: "bg-teal-100 text-teal-800 border-teal-200 hover:border-teal-300" }
         if (item.isOneDrive) return { label: 'OneDrive', icon: Database, className: "bg-sky-100 text-sky-800 border-sky-200 hover:border-sky-300" }
         if (item.isTeams) return { label: 'Teams', icon: Users, className: "bg-indigo-100 text-indigo-800 border-indigo-200 hover:border-indigo-300" }
-        return { label: 'Unknown', icon: Database, className: "bg-gray-100 text-gray-800 border-gray-200" }
+        return { label: uiText("Unknown"), icon: Database, className: "bg-gray-100 text-gray-800 border-gray-200" }
     }
 
     const getCopyTypeBadge = (item: VBMRestorePoint) => {
-        if (item.isLongTermCopy) return <Badge variant="outline" className="text-[9px] h-4 px-1 bg-amber-50 text-amber-700 border-amber-200">Archive</Badge>
-        if (item.isCopy) return <Badge variant="outline" className="text-[9px] h-4 px-1 bg-purple-50 text-purple-700 border-purple-200">Copy</Badge>
+        if (item.isLongTermCopy) return <Badge variant="outline" className="text-[9px] h-4 px-1 bg-amber-50 text-amber-700 border-amber-200">{uiText("Archive")}</Badge>
+        if (item.isCopy) return <Badge variant="outline" className="text-[9px] h-4 px-1 bg-purple-50 text-purple-700 border-purple-200">{uiText("Copy")}</Badge>
         return null
     }
 
@@ -94,7 +98,7 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
                     <div className="flex items-center gap-1 min-w-0">
                         <config.icon className="h-3 w-3 shrink-0" />
                         <span className="font-semibold truncate text-[10px]">
-                            {format(date, 'HH:mm')}
+                            {format(date, { hour: '2-digit', minute: '2-digit' })}
                         </span>
                     </div>
                     {getCopyTypeBadge(item)}
@@ -121,7 +125,7 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <Button variant="outline" size="sm" onClick={goToToday}>
-                        Today
+                        {uiText("Today")}
                     </Button>
                     <div className="flex items-center rounded-md border bg-background">
                         <Button variant="ghost" size="icon" onClick={prev} className="rounded-r-none h-8 w-8">
@@ -144,18 +148,18 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setView("month")}>Month</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setView("week")}>Week</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setView("day")}>Day</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setView("month")}>{uiText("Month")}</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setView("week")}>{uiText("Week")}</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setView("day")}>{uiText("Day")}</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
 
             {view === "month" && (
                 <div className="grid grid-cols-7 gap-px bg-muted rounded-lg overflow-hidden border">
-                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+                    {Array.from({ length: 7 }, (_, day) => (
                         <div key={day} className="bg-muted/50 p-2 text-center text-xs font-medium text-muted-foreground">
-                            {day}
+                            {format(new Date(2023, 0, 1 + day), { weekday: "short" })}
                         </div>
                     ))}
 
@@ -186,7 +190,7 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
                                         "text-sm font-medium h-6 w-6 flex items-center justify-center rounded-full",
                                         isTodayDate ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                                     )}>
-                                        {format(date, 'd')}
+                                        {format(date, { day: 'numeric' })}
                                     </span>
                                     {points.length > 0 && (
                                         <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
@@ -208,17 +212,17 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
                                                     size="sm"
                                                     className="w-full text-xs h-7 font-medium text-muted-foreground hover:text-foreground"
                                                 >
-                                                    + {hiddenCount} more
+                                                    + {hiddenCount} {uiText("more")}
                                                 </Button>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-64 p-0" align="start">
                                                 <div className="p-3 border-b bg-muted/30">
                                                     <h4 className="font-semibold text-sm flex items-center gap-2">
                                                         <CalendarIcon className="h-4 w-4" />
-                                                        {format(date, 'MMMM d, yyyy')}
+                                                        {format(date, { dateStyle: 'long' })}
                                                     </h4>
                                                     <p className="text-xs text-muted-foreground mt-1">
-                                                        {points.length} restore points available
+                                                        {points.length} {uiText("Restore points available")}
                                                     </p>
                                                 </div>
                                                 <ScrollArea className="h-[300px] p-2">
@@ -252,19 +256,19 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
                                     "flex-1 p-2 text-center border-r last:border-r-0 bg-muted/30",
                                     isToday(date) && "bg-primary/5 text-primary"
                                 )}>
-                                    <div className="text-xs font-medium opacity-70">{format(date, 'EEE')}</div>
+                                    <div className="text-xs font-medium opacity-70">{format(date, { weekday: 'short' })}</div>
                                     <div className={cn(
                                         "text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full mx-auto mt-1",
                                         isToday(date) && "bg-primary text-primary-foreground"
                                     )}>
-                                        {format(date, 'd')}
+                                        {format(date, { day: 'numeric' })}
                                     </div>
                                 </div>
                             ))
                         ) : (
                             <div className="flex-1 p-2 text-center bg-muted/30">
-                                <div className="text-xs font-medium opacity-70">{format(currentDate, 'EEEE')}</div>
-                                <div className="text-sm font-bold">{format(currentDate, 'MMMM d, yyyy')}</div>
+                                <div className="text-xs font-medium opacity-70">{format(currentDate, { weekday: 'long' })}</div>
+                                <div className="text-sm font-bold">{format(currentDate, { dateStyle: 'long' })}</div>
                             </div>
                         )}
                     </div>
@@ -276,7 +280,7 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
                             {Array.from({ length: 24 }).map((_, hour) => (
                                 <div key={hour} className="h-24 relative border-b last:border-b-0 border-border">
                                     {hour > 0 && (
-                                        <span className="absolute -top-3 right-2 bg-background px-1 text-xs text-muted-foreground/70">{format(new Date().setHours(hour), 'h a')}</span>
+                                        <span className="absolute -top-3 right-2 bg-background px-1 text-xs text-muted-foreground/70">{format(new Date().setHours(hour), { hour: 'numeric' })}</span>
                                     )}
                                 </div>
                             ))}
@@ -309,17 +313,17 @@ export function VbmRestorePointsCalendar({ data, lookupData }: VbmRestorePointsC
                                                                 size="sm"
                                                                 className="w-full text-xs h-6 font-medium text-muted-foreground hover:text-foreground p-0"
                                                             >
-                                                                + {hiddenCount} more
+                                                                + {hiddenCount} {uiText("more")}
                                                             </Button>
                                                         </PopoverTrigger>
                                                         <PopoverContent className="w-64 p-0" align="start">
                                                             <div className="p-3 border-b bg-muted/30">
                                                                 <h4 className="font-semibold text-sm flex items-center gap-2">
                                                                     <Clock className="h-4 w-4" />
-                                                                    {format(date, 'MMMM d')} - {format(new Date().setHours(hour), 'h a')}
+                                                                    {format(date, { month: 'long', day: 'numeric' })} - {format(new Date().setHours(hour), { hour: 'numeric' })}
                                                                 </h4>
                                                                 <p className="text-xs text-muted-foreground mt-1">
-                                                                    {points.length} restore points available
+                                                                    {points.length} {uiText("Restore points available")}
                                                                 </p>
                                                             </div>
                                                             <ScrollArea className="h-[200px] p-2">

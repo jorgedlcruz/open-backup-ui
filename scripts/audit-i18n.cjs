@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 // Read-only source audit. This deliberately never imports application code or reads
 // data/, environment files, API responses, or browser/server state.
 const fs = require('node:fs')
@@ -18,7 +18,7 @@ const IMPLICIT_PROPS = {
   'components/operations/filter-facet': { FilterFacet: ['title'], FilterGroup: ['title'], FilterSelect: ['label'] },
   'components/operations/filter-fields': { FilterCondition: ['label'] },
 }
-const PRODUCTS = new Set(['Open Backup UI', 'Veeam', 'Veeam Backup & Replication', 'Veeam Backup for Microsoft 365', 'Veeam ONE', 'Veeam Recovery Orchestrator', 'Recovery Orchestrator', 'VBR', 'VBM', 'VRO', 'Microsoft 365', 'Microsoft Azure', 'VMware', 'Hyper-V', 'Nutanix AHV', 'Kasten K10', 'Amazon S3', 'Azure', 'AWS', 'OpenAI', 'Anthropic', 'Ollama', 'Google Gemini'])
+const PRODUCTS = new Set(['Open Backup UI', 'Veeam', 'Veeam Backup & Replication', 'Veeam Backup for Microsoft 365', 'Veeam Backup for Microsoft Azure', 'Veeam ONE', 'Veeam Recovery Orchestrator', 'Recovery Orchestrator', 'VBR', 'VBM', 'VRO', 'Microsoft 365', 'Microsoft Azure', 'VMware', 'Hyper-V', 'Nutanix AHV', 'Kasten K10', 'Amazon S3', 'Azure', 'AWS', 'OpenAI', 'Anthropic', 'Ollama', 'Google Gemini'])
 
 function readable(value) {
   const text = value.replace(/\s+/g, ' ').trim()

@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import {notFound} from 'next/navigation'
 import {OperationsConsole} from '@/components/operations/operations-console'
 import {isLensId,lenses} from '@/lib/lens/navigation'
@@ -10,7 +10,7 @@ import {getRequestI18n} from '@/lib/i18n/server'
 export async function generateMetadata({params}:{params:Promise<{view:string}>}){
   const {view}=await params,lens=lenses.find(item=>item.id===view)
   const {t}=await getRequestI18n()
-  return {title:lens?`${t(lens.title)} · Protection Lens`:'Protection Lens'}
+  return {title:lens?`${t(lens.title)} · ${t('Protection Lens')}`:t('Protection Lens')}
 }
 export default async function LensPage({params,searchParams}:{params:Promise<{view:string}>;searchParams:Promise<{filter?:string;repository?:string;mode?:string}>}){
   const {view}=await params

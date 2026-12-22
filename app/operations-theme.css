@@ -1,4 +1,4 @@
-/* Open Backup UI v1.5.0 */
+/* Open Backup UI v1.6.0 */
 /* Shared operational semantics. Brand accents and result colors are independent. */
 :root {
     --ops-accent: #37bd89;
@@ -19,6 +19,19 @@
     --ops-warning: #e9bd68;
     --ops-success: #5bd3a3;
     --ops-active: #79b9f0;
+}
+
+/* Resolve on the preset element (also for portaled controls), where
+   --primary and any user overrides are known. Keep status colors separate. */
+[data-theme-preset]:not([data-theme-preset^="glass-"]):not([data-theme-preset="operations"]) {
+    --ops-accent: color-mix(in srgb, var(--primary) 56%, var(--foreground));
+    --ops-action: var(--primary);
+    --ops-action-foreground: var(--primary-foreground);
+    --ops-action-hover: color-mix(in srgb, var(--primary) 90%, var(--foreground));
+}
+
+[data-theme-preset="operations"] {
+    --ops-accent: var(--primary);
 }
 
 /* Selected through the existing cookie-backed Branding & Appearance controls. */

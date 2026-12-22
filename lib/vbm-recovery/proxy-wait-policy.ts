@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export const browseProxyWaitMs = 30 * 60_000
 export const proxyPollMs = 15_000
 

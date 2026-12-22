@@ -1,6 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
-import { Trans } from "@/components/providers/i18n-provider"
+// Open Backup UI v1.6.0
+import { Trans, useI18n } from "@/components/providers/i18n-provider"
 
 import Link from 'next/link'
 import { ArrowUpRight, MoreHorizontal } from 'lucide-react'
@@ -22,7 +22,8 @@ export type ActionKind = 'rescan' | 'enable' | 'disable' | 'installAgent' | 'uni
 export type Action = { group: ProtectionGroup; entity?: DiscoveredEntity; kind: ActionKind }
 export const actionNames: Record<ActionKind,string> = {rescan:'Rescan',enable:'Enable group',disable:'Disable group',installAgent:'Install agent',uninstallAgent:'Uninstall agent'}
 export function Actions({ group, entity, onAction }: { group: ProtectionGroup; entity?: DiscoveredEntity; onAction: (action: Action) => void }) {
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${entity?.name || group.name}`}><MoreHorizontal size={17}/></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+  const { t } = useI18n()
+  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t("Actions for {name}", { name: String(entity?.name || group.name) })}><MoreHorizontal size={17}/></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
     <DropdownMenuItem onSelect={() => onAction({group,entity,kind:'rescan'})}><Trans>{"Rescan"}</Trans></DropdownMenuItem>
     {!entity && group.isDisabled === true && <DropdownMenuItem onSelect={() => onAction({group,kind:'enable'})}><Trans>{"Enable group"}</Trans></DropdownMenuItem>}
     {!entity && group.isDisabled === false && <DropdownMenuItem onSelect={() => onAction({group,kind:'disable'})}><Trans>{"Disable group"}</Trans></DropdownMenuItem>}
@@ -31,6 +32,7 @@ export function Actions({ group, entity, onAction }: { group: ProtectionGroup; e
   </DropdownMenuContent></DropdownMenu>
 }
 export function Discovery({ row }: { row: GroupRow }) {
+  const { t } = useI18n()
   const latest = row.sessions[0]
-  return <div className={styles.stack}>{latest ? <><Link className={ops.textLink} href={`/vbr/sessions/${latest.id}`}><Status value={recordStatus(latest)}/><ArrowUpRight size={13}/></Link><small>{date(latest.creationTime)}</small></> : <span className={styles.muted}>{row.historyComplete ? 'No linked run in 30 days' : 'History unavailable / partial'}</span>}</div>
+  return <div className={styles.stack}>{latest ? <><Link className={ops.textLink} href={`/vbr/sessions/${latest.id}`}><Status value={recordStatus(latest)}/><ArrowUpRight size={13}/></Link><small>{date(latest.creationTime)}</small></> : <span className={styles.muted}>{row.historyComplete ? t("No linked run in 30 days") : t("History unavailable / partial")}</span>}</div>
 }

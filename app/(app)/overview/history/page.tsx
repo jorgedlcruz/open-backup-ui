@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import type { Metadata } from 'next'
 import { getRequestI18n } from '@/lib/i18n/server'
 import { PulseHistoryDirectory } from '@/components/overview/pulse-directory'
@@ -6,7 +6,7 @@ import { pulseSources, readInitialPulseSnapshots } from '@/lib/server/pulse-sour
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getRequestI18n()
-  return { title: `${t('Backup history')} | Protection Pulse` }
+  return { title: `${t('Backup history')} | ${t('Protection Pulse')}` }
 }
 export const dynamic = 'force-dynamic'
 export default async function HistoryPage() {

@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { useState, useEffect, useCallback } from "react"
 import { SortableGrid } from '@/components/ui/sortable-grid'
@@ -35,7 +36,8 @@ interface SectionData {
 }
 
 // Colors for charts
-const CHART_COLORS = ["#22c55e", "#ef4444", "#9ca3af", "#eab308", "#3b82f6", "#f97316", "#a855f7"]
+const CHART_COLORS = ["var(--chart-2)", "var(--chart-1)", "var(--chart-4)", "var(--chart-3)", "var(--chart-5)", "var(--muted-foreground)"]
+const tooltipStyle = { backgroundColor: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }
 
 async function fetchSectionData(
     taskId: string,
@@ -69,8 +71,10 @@ function inferSectionType(sectionId: string): 'summary' | 'chart' | 'table' | 'p
 
 // Render a summary section (key-value pairs)
 function SummarySection({ data }: { data: SectionData }) {
+  const { t: uiText } = useI18n()
+
     const items = data.items as { name?: string; value?: string; indent?: number }[] || []
-    if (items.length === 0) return <p className="text-muted-foreground">No summary data</p>
+    if (items.length === 0) return <p className="text-muted-foreground">{uiText("No summary data")}</p>
 
     return (
         <div className="grid gap-3">
@@ -86,8 +90,10 @@ function SummarySection({ data }: { data: SectionData }) {
 
 // Render a chart section (auto-detect pie vs bar from data shape)
 function ChartSection({ data, sectionId }: { data: SectionData; sectionId: string }) {
+  const { t: uiText } = useI18n()
+
     const items = data.items as VeeamOneChartItem[] || []
-    if (items.length === 0) return <p className="text-muted-foreground">No chart data</p>
+    if (items.length === 0) return <p className="text-muted-foreground">{uiText("No chart data")}</p>
 
     // Detect if this is pie data (has key/value or group/value structure)
     const isPieChart = sectionId.toLowerCase().includes('pie') ||
@@ -103,12 +109,12 @@ function ChartSection({ data, sectionId }: { data: SectionData; sectionId: strin
         return (
             <ResponsiveContainer width="100%" height={280}>
                 <PieChart>
-                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value" nameKey="name">
+                    <Pie stroke="var(--popover)" data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value" nameKey="name">
                         {pieData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.color} />
                         ))}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip contentStyle={tooltipStyle} itemStyle={{ color: "var(--popover-foreground)" }} cursor={{ fill: "var(--muted)" }} />
                     <Legend verticalAlign="bottom" height={36} />
                 </PieChart>
             </ResponsiveContainer>
@@ -125,10 +131,10 @@ function ChartSection({ data, sectionId }: { data: SectionData; sectionId: strin
         <ResponsiveContainer width="100%" height={280}>
             <BarChart data={barData} margin={{ top: 5, right: 30, left: 20, bottom: 60 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-45} textAnchor="end" height={80} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Bar dataKey="value" fill="#3b82f6" />
+                <XAxis stroke="var(--muted-foreground)" dataKey="name" tick={{ fontSize: 10 }} angle={-45} textAnchor="end" height={80} />
+                <YAxis stroke="var(--muted-foreground)" tick={{ fontSize: 12 }} />
+                <Tooltip contentStyle={tooltipStyle} itemStyle={{ color: "var(--popover-foreground)" }} cursor={{ fill: "var(--muted)" }} />
+                <Bar dataKey="value" fill="var(--chart-2)" />
             </BarChart>
         </ResponsiveContainer>
     )
@@ -136,8 +142,10 @@ function ChartSection({ data, sectionId }: { data: SectionData; sectionId: strin
 
 // Render a table section
 function TableSection({ data }: { data: SectionData }) {
+  const { t: uiText } = useI18n()
+
     const items = data.items as VeeamOneTableItem[] || []
-    if (items.length === 0) return <p className="text-muted-foreground">No table data</p>
+    if (items.length === 0) return <p className="text-muted-foreground">{uiText("No table data")}</p>
 
     // Get column headers from first item
     const columns = Object.keys(items[0]).filter(k => !k.startsWith('_'))
@@ -165,7 +173,7 @@ function TableSection({ data }: { data: SectionData }) {
                 </TableBody>
             </Table>)}</SortableGrid>
             {items.length > 100 && (
-                <p className="text-center text-sm text-muted-foreground mt-2">Showing 100 of {items.length} rows</p>
+                <p className="text-center text-sm text-muted-foreground mt-2">{uiText("Showing 100 of")} {items.length} {uiText("rows")}</p>
             )}
         </div>
     )
@@ -173,13 +181,15 @@ function TableSection({ data }: { data: SectionData }) {
 
 // Render parameters
 function ParametersSection({ data }: { data: SectionData }) {
+  const { t: uiText } = useI18n()
+
     const items = data.items as VeeamOneReportParameter[] || []
     if (items.length === 0) return null
 
     return (
         <Card>
             <CardHeader className="pb-2">
-                <CardTitle className="text-base">Report Parameters</CardTitle>
+                <CardTitle className="text-base">{uiText("Report parameters")}</CardTitle>
             </CardHeader>
             <CardContent>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -196,6 +206,8 @@ function ParametersSection({ data }: { data: SectionData }) {
 }
 
 export function DynamicReportView({ taskId, sessionId, resourceId, sections }: DynamicReportViewProps) {
+  const { t: uiText } = useI18n()
+
     const [loading, setLoading] = useState(true)
     const [sectionData, setSectionData] = useState<Record<string, SectionData>>({})
 
@@ -278,7 +290,7 @@ export function DynamicReportView({ taskId, sessionId, resourceId, sections }: D
         return (
             <div className="w-full h-[400px] flex flex-col items-center justify-center space-y-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <span className="text-muted-foreground">Loading report data...</span>
+                <span className="text-muted-foreground">{uiText("Loading report data...")}</span>
             </div>
         )
     }
@@ -292,8 +304,8 @@ export function DynamicReportView({ taskId, sessionId, resourceId, sections }: D
     return (
         <Tabs defaultValue="summary" className="space-y-6">
             <TabsList>
-                <TabsTrigger value="summary">Summary</TabsTrigger>
-                <TabsTrigger value="data">Report Data</TabsTrigger>
+                <TabsTrigger value="summary">{uiText("Summary")}</TabsTrigger>
+                <TabsTrigger value="data">{uiText("Report data")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="summary" className="space-y-6">
@@ -373,7 +385,7 @@ export function DynamicReportView({ taskId, sessionId, resourceId, sections }: D
                     ))
                 ) : (
                     <div className="text-center py-12 text-muted-foreground">
-                        No detail tables available for this report
+                        {uiText("No detail tables available for this report")}
                     </div>
                 )}
             </TabsContent>

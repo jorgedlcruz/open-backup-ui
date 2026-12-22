@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useState, useEffect } from "react"
@@ -79,12 +79,12 @@ export function VirtualMachineSelector({ platform, selectedVMs, onSelectionChang
 
     const getIconForType = (type: string) => {
         switch (type) {
-            case 'VirtualMachine': return <Server className="h-4 w-4 text-blue-500" />
+            case 'VirtualMachine': return <Server className="h-4 w-4 text-ops-active" />
             case 'ClusterComputeResource':
             case 'ResourcePool': return <Layers className="h-4 w-4 text-purple-500" />
             case 'Datacenter':
             case 'Folder': return <Box className="h-4 w-4 text-orange-500" />
-            default: return <Server className="h-4 w-4 text-gray-500" />
+            default: return <Server className="h-4 w-4 text-muted-foreground" />
         }
     }
 
@@ -104,15 +104,15 @@ export function VirtualMachineSelector({ platform, selectedVMs, onSelectionChang
                 {/* Search Results */}
                 <div className="border rounded-md">
                     <div className="bg-muted px-4 py-2 font-medium text-sm border-b flex justify-between">
-                        <span>Inventory</span>
+                        <span>{uiText("Inventory")}</span>
                         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                     </div>
                     <ScrollArea className="h-[300px]">
                         {error ? (
-                            <div className="p-4 text-center text-sm text-red-500">{error}</div>
+                            <div className="p-4 text-center text-sm text-ops-danger">{uiText(error)}</div>
                         ) : inventory.length === 0 && !loading ? (
                             <div className="text-center p-4 text-muted-foreground text-sm">
-                                {searchTerm.length < 2 ? "Type to search..." : "No items found."}
+                                {searchTerm.length < 2 ? uiText("Type to search...") : uiText("No items found.")}
                             </div>
                         ) : (
                             <div className="p-2 space-y-1">
@@ -143,14 +143,14 @@ export function VirtualMachineSelector({ platform, selectedVMs, onSelectionChang
                 {/* Selected Items */}
                 <div className="border rounded-md">
                     <div className="bg-muted px-4 py-2 font-medium text-sm border-b flex justify-between items-center">
-                        <span>Selected to Backup</span>
+                        <span>{uiText("Selected to Backup")}</span>
                         <span className="bg-primary text-primary-foreground text-xs px-2 py-0.5 rounded-full">{selectedVMs.length}</span>
                     </div>
                     <ScrollArea className="h-[300px]">
                         {selectedVMs.length === 0 ? (
                             <div className="text-center p-4 text-muted-foreground text-sm flex flex-col items-center justify-center h-full">
                                 <Box className="h-8 w-8 mb-2 opacity-20" />
-                                <span>No items selected</span>
+                                <span>{uiText("No items selected")}</span>
                             </div>
                         ) : (
                             <div className="p-2 space-y-1">
@@ -166,8 +166,8 @@ export function VirtualMachineSelector({ platform, selectedVMs, onSelectionChang
                                                 <div className="text-xs text-muted-foreground">{item.type}</div>
                                             </div>
                                         </div>
-                                        <Button variant="ghost" size="sm" onClick={() => toggleSelection(item)} className="text-red-500 hover:text-red-600 hover:bg-red-50">
-                                            Remove
+                                        <Button variant="ghost" size="sm" onClick={() => toggleSelection(item)} className="text-ops-danger hover:text-ops-danger hover:bg-ops-danger/10">
+                                            {uiText("Remove")}
                                         </Button>
                                     </div>
                                 ))}

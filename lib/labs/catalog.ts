@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export type Field = {
   key: string; label: string; type: 'text' | 'number' | 'date'
   unit?: 'bytes' | 'percent' | 'seconds' | 'gb' | 'days' | 'gb-day'
@@ -29,11 +29,16 @@ export const fieldCatalog = {
   m365Licenses: [name('Entitlement'), id, field('status', 'Availability'), num('licensed', 'Licensed units'), num('consumed', 'Consumed units'), num('remaining', 'Remaining units'), num('utilization', 'Utilization', 'percent')],
   m365Protection: [name('Workload type'), id, field('status', 'Availability'), num('workloads', 'Protected workloads')],
   m365Jobs: [name('Latest result'), id, field('status', 'Job status'), num('jobs', 'Jobs')],
+  azureLicenses: [name('Entitlement'), id, field('status', 'Availability'), num('licensed', 'Licensed units'), num('consumed', 'Consumed units'), num('remaining', 'Remaining units'), num('utilization', 'Utilization', 'percent')],
+  azureObjects: [name('Object type'), id, field('status', 'Availability'), num('workloads', 'Protected objects')],
+  azureProtection: [name('Protection type'), id, field('status', 'Availability'), num('workloads', 'Protected objects')],
+  azurePolicies: [name('Latest result'), id, field('status', 'Policy status'), num('policies', 'Policies'), num('classic', 'Classic'), num('sla', 'SLA-based')],
 } satisfies Record<string, Field[]>
 export const fieldsFor = (source: keyof typeof fieldCatalog): Field[] => fieldCatalog[source]
 export function defaultColumns(source: keyof typeof fieldCatalog): string[] {
-  if (source === 'm365Licenses') return ['name', 'consumed', 'licensed', 'remaining', 'utilization']
-  if (source === 'm365Protection') return ['name', 'workloads', 'status']
+  if (source === 'm365Licenses' || source === 'azureLicenses') return ['name', 'consumed', 'licensed', 'remaining', 'utilization']
+  if (source === 'm365Protection' || source === 'azureObjects' || source === 'azureProtection') return ['name', 'workloads', 'status']
+  if (source === 'azurePolicies') return ['name', 'classic', 'sla', 'policies']
   if (source === 'm365Jobs') return ['name', 'jobs']
   if (source === 'forecast') return ['repository', 'time', 'recorded', 'projected', 'peak']
   if (source === 'runway') return ['name', 'utilization', 'growth', 'days80', 'projected30']

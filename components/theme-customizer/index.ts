@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export * from "./color-mode-selector";
 export * from "./content-layout-selector";
 export * from "./preset-selector";

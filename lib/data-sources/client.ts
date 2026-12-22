@@ -1,8 +1,8 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import type { DataSource, PlatformType } from '../context/data-sources-context'
 import { applicationRequest } from '../api/application-request'
 
-const platforms = new Set(['vbr', 'vb365', 'vro', 'veeam-one', 'one', 'kasten'])
+const platforms = new Set(['vbr', 'vb365', 'vbazure', 'vro', 'veeam-one', 'one', 'kasten'])
 export function clientSources(value: unknown, cached = false): DataSource[] {
   if (!Array.isArray(value)) throw new Error('The application did not return a data-source inventory. Please retry.')
   const rows = value.map(row => {

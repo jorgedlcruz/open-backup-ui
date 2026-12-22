@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { useCallback,useEffect,useRef,useState } from 'react'
 import { ArrowRight,ChevronDown,ChevronRight,FileKey2,KeyRound,Loader2,Search,ShieldCheck,ShoppingCart,Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -256,7 +256,7 @@ export function RecoveryCart({sessionId,workload,entries,remove,clear,onSubmitte
           </label>
           <label className={`${css.field} ${css.full}`}>{t('Microsoft 365 region')}
             <select disabled={busy||authBusy||ended} value={options.officeRegion} onChange={e=>change({officeRegion:e.target.value as RestoreOptions['officeRegion']})}>
-              {(['Worldwide','Germany','China','USDefence','USGovernment'] as const).map(region=><option key={region} value={region}>{region}</option>)}
+              {(['Worldwide','Germany','China','USDefence','USGovernment'] as const).map(region=><option key={region} value={region}>{t(region)}</option>)}
             </select>
           </label>
         </div>}

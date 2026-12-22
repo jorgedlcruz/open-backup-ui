@@ -1,5 +1,6 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { lenses } from '../lens/navigation'
+import { azureJobSections, azureLenses } from '../vbazure/navigation'
 import { pluginPlatforms } from '../inventory-catalog/platforms'
 import { recoverySessionReference } from '../vbm-recovery/presentation'
 
@@ -22,14 +23,23 @@ export const navigationLabels: Record<string,string> = {
   '/analytics/threat-center':'Threat Center', '/analytics/alarms':'Alarms Overview', '/analytics/dashboards':'Dashboards',
   '/analytics/reports':'Report Catalog', '/analytics/saved-reports':'Saved Reports',
   '/settings/licensing':'Licensing', '/settings/data-sources':'Data Sources', '/settings/branding':'Branding',
+  '/settings/data-sources/azure':'Azure access',
   '/settings/ai-settings':'AI Integrations', '/settings/mcp':'MCP', '/settings/telemetry':'Telemetry',
   '/settings/identity/users':'Users', '/settings/identity/roles':'Roles', '/settings/identity/applications':'Applications',
   '/vro':'Recovery Plans', '/k10':'Overview',
+  '/vbazure':'Azure Lens', '/vbazure/overview':'Overview', '/vbazure/atlas':'Object Atlas', '/vbazure/cost-atlas':'Cost Atlas',
+  '/vbazure/sla':'SLA Radar', '/vbazure/workers':'Worker Insights',
+  '/vbazure/jobs':'Jobs & Policies', '/vbazure/objects':'Protected Data', '/vbazure/sessions':'Sessions',
+  '/vbazure/jobs/create':'New policy',
+  ...Object.fromEntries(azureJobSections.filter(item=>item.id!=='jobs').map(item=>[item.href,item.title])),
+  '/vbazure/recovery-center':'Recovery Center',
+  '/vbazure/recovery-readiness':'Recovery Readiness',
 }
 export type Breadcrumb = { label:string; href?:string; reference?:string }
-type Section = 'vbr'|'vbm'|'analytics'|'administration'|'vro'|'k10'
-const defaults:Record<Section,string>={vbr:'Veeam Backup & Replication',vbm:'Veeam Backup for Microsoft 365',analytics:'Veeam ONE',administration:'Administration',vro:'Veeam Recovery Orchestrator',k10:'Kasten K10'}
+type Section = 'vbr'|'vbm'|'vbazure'|'analytics'|'administration'|'vro'|'k10'
+const defaults:Record<Section,string>={vbr:'Veeam Backup & Replication',vbm:'Veeam Backup for Microsoft 365',vbazure:'Veeam Backup for Microsoft Azure',analytics:'Veeam ONE',administration:'Administration',vro:'Veeam Recovery Orchestrator',k10:'Kasten K10'}
 const detailLabels:Record<string,string>={
+  '/vbazure/jobs':'Job Investigation','/vbazure/objects':'Restore Points',
   '/vbr/security-compliance':'Security check', '/vbr/inventory/active-directory':'Forest details',
   '/vbr/activity':'Session Investigation',
   '/vbr/recovery-center':'Recovery session',
@@ -49,6 +59,7 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
     const label=navigationLabels[path]
     if(!label)return []
     const trail:Breadcrumb[]=[{label:'Settings',href:'/settings'}]
+    if(path==='/settings/data-sources/azure')trail.push({label:'Data Sources',href:'/settings/data-sources'})
     if(path.startsWith('/settings/identity/'))trail.push({label:'Identity'})
     return [...trail,{label}]
   }
@@ -56,6 +67,10 @@ export function breadcrumbsForPath(pathname:string,sectionNames:Partial<Record<S
   if(!defaults[section])return []
   const trail:Breadcrumb[]=[{label:sectionNames[section] || defaults[section]}]
   const parent=(href:string)=>({label:navigationLabels[href],href})
+  if(path==='/vbazure/restore')return [...trail,parent('/vbazure/recovery-center'),{label:'Recovery'}]
+  if(path.startsWith('/vbazure/jobs/') && navigationLabels[path])return [...trail,parent('/vbazure/jobs'),{label:navigationLabels[path]}]
+  const azureLens=azureLenses.find(item=>item.href===path)
+  if(azureLens)return [...trail,parent('/vbazure'),{label:azureLens.title}]
   const lens=lenses.find(item=>item.href===path)
   if(lens)return [...trail,parent('/vbr/lens'),{label:lens.title}]
   if(path==='/vbr/lens/deployment/bottlenecks')return [...trail,parent('/vbr/lens'),{label:'Deployment insights',href:'/vbr/lens/deployment'},{label:'Bottleneck sessions'}]

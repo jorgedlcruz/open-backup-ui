@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import type {LensPreviewGallery} from '../lens/previews'
 import {cacheRefreshMs} from './cache-settings'
 

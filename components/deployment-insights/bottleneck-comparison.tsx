@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import Link from 'next/link'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, ChartBar, ChevronLeft, ChevronRight } from 'lucide-react'

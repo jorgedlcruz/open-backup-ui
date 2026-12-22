@@ -1,7 +1,8 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { getChunkedCookie, deleteChunkedCookie } from "@/lib/utils/cookie-manager"
+import { azureDisconnected, azureSelection } from "@/lib/data-sources/model"
 import { configStore } from "@/lib/server/config-store"
 import { vbrBrowserToken } from "@/lib/server/vbr-browser-token"
 
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 const platformTokenCookies = {
     vbr: "veeam_vbr_token",
     vb365: "veeam_vb365_token",
+    vbazure: "veeam_vbazure_token",
     vro: "veeam_vro_token",
     "veeam-one": "veeam_one_token",
     one: "veeam_one_token",
@@ -24,6 +26,14 @@ export async function GET() {
         const sessions: Record<string, { authenticated: boolean; url?: string }> = {}
 
         for (const [platform, cookieName] of Object.entries(platformTokenCookies)) {
+            if (platform === 'vbazure') {
+                const selected = azureSelection(cookieStore, storedSources)
+                const source = selected && configStore.getById(selected, false)
+                sessions.vbazure = source && source.platform === 'vbazure' && source.hasCredentials
+                    ? { authenticated: true, url: new URL('https://' + source.host + ':' + source.port).origin }
+                    : { authenticated: false }
+                continue
+            }
             if (platform === 'vbr') {
                 const source = configStore.getVbr()
                 const url = source && `${source.protocol}://${source.host}:${source.port}`
@@ -85,6 +95,8 @@ export async function DELETE() {
             await deleteChunkedCookie(cookieStore, cookieName)
             cookieStore.delete(`${cookieName}_url`)
         }
+        cookieStore.delete('veeam_vbazure_source_id')
+        cookieStore.set(azureDisconnected, '1', { httpOnly:true, sameSite:'lax', path:'/', maxAge:604800 })
 
         return NextResponse.json({ success: true })
     } catch (error) {

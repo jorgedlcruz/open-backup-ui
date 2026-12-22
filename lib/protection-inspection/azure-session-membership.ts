@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { belongsToScopedTaskList, isAzureVmBackupTask, isAzureVmPolicySession, taskSchema, validId, type Session, type Task } from '../investigation/model'
 import { readOperationsCollection } from '../operations/load'
 import { SearchCache } from '../search/cache'

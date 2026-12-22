@@ -1,0 +1,44 @@
+/* Open Backup UI v1.6.0 */
+.browser { container-type:inline-size }
+.heading,.heading>div,.toolbar,.crumbs,.crumbs>span,.crumbs button,.item { display:flex; align-items:center; gap:9px }
+.heading,.toolbar,.crumbs { flex-wrap:wrap }
+.browser .heading { padding-block:12px; border-bottom:1px solid var(--border) }
+.mode { font-size:var(--ops-small,12px); color:var(--muted-foreground) }
+.heading svg:first-child:not(:only-child),.crumbs svg,.item svg { flex-shrink:0 }
+.heading>div>svg,.crumbs button svg,button.item svg { color:var(--ops-accent) }
+.browser [hidden] { display:none }
+.heading .navigation { gap:3px; border:1px solid var(--border); border-radius:9px; padding:3px }
+.navigation [aria-pressed=true],.navigation [aria-expanded=true] { background:color-mix(in srgb,var(--primary) 12%,transparent); color:var(--primary) }
+.count { display:inline-grid; place-items:center; min-width:20px; padding:2px 5px; border-radius:12px; background:color-mix(in srgb,var(--primary) 16%,transparent); font-variant-numeric:tabular-nums }
+.toolbar { padding:13px 18px; gap:10px }
+.toolbar label { flex:0 1 235px; min-width:0 }
+.toolbar input { min-width:0 }
+.crumbs { flex:1 1 220px; gap:4px; min-width:0; color:var(--muted-foreground); font-size:var(--ops-small,12px) }
+.crumbs>span,.crumbs button { min-width:0; max-width:100%; gap:4px }
+.crumbs button { padding:5px; border-radius:4px }
+.crumbs button:disabled { font-weight:600; color:var(--foreground) }
+.crumbs button:enabled,button.item { cursor:pointer }
+.crumbs button:enabled:hover,button.item:hover { color:var(--ops-accent); text-decoration:underline; text-underline-offset:3px }
+.crumbs button:focus-visible,button.item:focus-visible { outline:2px solid var(--ops-accent); outline-offset:2px }
+.scroll { max-height:min(58vh,620px); overscroll-behavior:contain }
+.files { table-layout:fixed; min-width:430px; font-variant-numeric:tabular-nums }
+.files th:nth-child(2) { width:160px }
+.files th:last-child { width:100px }
+.files th:last-child,.files td:last-child { text-align:right; padding-right:21px }
+.files td { padding-block:8px; color:var(--muted-foreground); white-space:nowrap }
+.entry { display:flex; align-items:center; gap:12px }
+.entry>input,.entry>svg { width:16px; height:16px; flex:none; accent-color:var(--primary); color:var(--ops-accent) }
+.entry>input:enabled { cursor:pointer }
+.files tr[data-selected=true] { background:color-mix(in srgb,var(--primary) 7%,transparent) }
+.item { min-width:0; flex:1; padding:3px 0; text-align:left; color:var(--foreground); font-size:var(--ops-text,13px) }
+button.item { font-weight:550 }
+.item[aria-pressed] { font-weight:400 }
+.item[aria-pressed] svg { color:var(--muted-foreground) }
+.crumbs bdi,.item bdi { overflow:hidden; white-space:pre; text-overflow:ellipsis }
+.pager { padding-block:7px; font-variant-numeric:tabular-nums }
+@container (max-width:600px) {
+  .heading,.toolbar { padding:12px 14px }
+  .toolbar label { flex:1 1 calc(100% - 50px) }
+  .crumbs { flex-basis:calc(100% - 50px) }
+  .heading>div { flex-wrap:wrap }
+}

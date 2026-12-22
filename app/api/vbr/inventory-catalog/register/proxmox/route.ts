@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { proxmoxRequest, runProxmoxRegistration } from '@/lib/inventory-catalog/proxmox-registration'

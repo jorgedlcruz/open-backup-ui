@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import * as React from "react"
 import { SortableGrid } from '@/components/ui/sortable-grid'
@@ -33,8 +34,9 @@ function formatBytes(bytes: number, decimals = 2) {
 }
 
 export function SessionTasksTable({ tasks, loading }: SessionTasksTableProps) {
+  const { t } = useI18n()
     if (loading) {
-        return <div className="p-4 text-center text-muted-foreground">Loading task details...</div>
+        return <div className="p-4 text-center text-muted-foreground">{t("Loading task details...")}</div>
     }
 
     if (!tasks || tasks.length === 0) {
@@ -42,7 +44,7 @@ export function SessionTasksTable({ tasks, loading }: SessionTasksTableProps) {
             <Card className="h-full border-dashed">
                 <CardContent className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
                     <Activity className="h-12 w-12 mb-4 opacity-20" />
-                    <p>Select a session to view detailed task performance</p>
+                    <p>{t("Select a session to view detailed task performance")}</p>
                 </CardContent>
             </Card>
         )
@@ -53,18 +55,18 @@ export function SessionTasksTable({ tasks, loading }: SessionTasksTableProps) {
             <CardHeader className="pb-3 border-b">
                 <CardTitle className="text-lg font-medium flex items-center">
                     <Activity className="mr-2 h-5 w-5 text-primary" />
-                    Session Details ({tasks.length} objects)
+                    {t("Session details ({count} objects)", { count: tasks.length })}
                 </CardTitle>
             </CardHeader>
             <ScrollArea className="flex-1">
                 <SortableGrid rows={tasks} columns={[{id:'name',value:r=>r.name},{id:'status',value:r=>r.result?.result},{id:'size',value:r=>r.progress?.processedSize},{id:'rate',value:r=>r.progress?.processingRate},{id:'duration',value:r=>r.progress?.duration}]}>{(tasks)=>(<Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
-                            <TableHead>Object Name</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Size</TableHead>
-                            <TableHead className="text-right">Rate</TableHead>
-                            <TableHead className="text-right">Duration</TableHead>
+                            <TableHead>{t("Object Name")}</TableHead>
+                            <TableHead>{t("Status")}</TableHead>
+                            <TableHead className="text-right">{t("Size")}</TableHead>
+                            <TableHead className="text-right">{t("Rate")}</TableHead>
+                            <TableHead className="text-right">{t("Duration")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -88,20 +90,20 @@ export function SessionTasksTable({ tasks, loading }: SessionTasksTableProps) {
                                             </div>
                                             {task.progress.bottleneck && (
                                                 <span className="text-[10px] text-muted-foreground ml-6">
-                                                    Bottleneck: {task.progress.bottleneck}
+                                                    {t("Bottleneck:")} {t(task.progress.bottleneck)}
                                                 </span>
                                             )}
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        {task.result.result === 'Success' && <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Success</Badge>}
-                                        {task.result.result === 'Warning' && <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Warning</Badge>}
-                                        {task.result.result === 'Failed' && <Badge variant="destructive">Failed</Badge>}
-                                        {(!task.result.result || task.result.result === 'None') && <Badge variant="secondary">In Progress</Badge>}
+                                        {task.result.result === 'Success' && <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">{t("Success")}</Badge>}
+                                        {task.result.result === 'Warning' && <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">{t("Warning")}</Badge>}
+                                        {task.result.result === 'Failed' && <Badge variant="destructive">{t("Failed")}</Badge>}
+                                        {(!task.result.result || task.result.result === 'None') && <Badge variant="secondary">{t("In Progress")}</Badge>}
                                     </TableCell>
                                     <TableCell className="text-right text-xs">
                                         <div>{formatBytes(task.progress.processedSize)}</div>
-                                        <div className="text-muted-foreground text-[10px]">Read: {formatBytes(task.progress.readSize)}</div>
+                                        <div className="text-muted-foreground text-[10px]">{t("Read:")} {formatBytes(task.progress.readSize)}</div>
                                     </TableCell>
                                     <TableCell className="text-right text-xs font-mono">
                                         {task.progress.processingRate}

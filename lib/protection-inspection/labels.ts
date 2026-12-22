@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { enumLabel, type Translator } from '../i18n/presentation'
 import type { InspectionJob } from './model'
 

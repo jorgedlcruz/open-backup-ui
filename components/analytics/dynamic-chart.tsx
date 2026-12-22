@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ChartSectionData, VeeamOneChartItem } from "@/lib/types/veeam-one"
@@ -38,6 +39,8 @@ const SERIES_COLORS = [
 ]
 
 export function DynamicChart({ sectionData, chartData }: DynamicChartProps) {
+  const { t: uiText } = useI18n()
+
     const { chartType, name, fieldX, groupBy, series, yAxisLabel, colorsRefs, stacked } = sectionData
 
     if (!chartData || chartData.length === 0) {
@@ -47,7 +50,7 @@ export function DynamicChart({ sectionData, chartData }: DynamicChartProps) {
                     <CardTitle className="text-base">{name}</CardTitle>
                 </CardHeader>
                 <CardContent className="h-[250px] flex items-center justify-center text-muted-foreground">
-                    No data available
+                    {uiText("No data")}
                 </CardContent>
             </Card>
         )
@@ -259,7 +262,7 @@ export function DynamicChart({ sectionData, chartData }: DynamicChartProps) {
             default:
                 return (
                     <div className="flex items-center justify-center h-full text-muted-foreground">
-                        Chart type &quot;{chartType}&quot; not yet supported
+                        {uiText("Unsupported chart type · {type}", { type: chartType })}
                     </div>
                 )
         }

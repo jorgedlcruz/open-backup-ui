@@ -1,4 +1,5 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import type { Translator } from '../i18n/presentation'
 import { z } from 'zod'
 import { opaqueId } from '../vbm-protected/model'
 import { validId } from '../investigation/model'
@@ -42,17 +43,22 @@ export function usage(used:number|null|undefined,total:number|null|undefined) {
 export type Entitlement={key:string;platform:Platform;kind:'instances'|'sockets'|'capacity'|'users'|'license';name:string;unit:string;status:string|null|undefined;type:string|null|undefined;sourceName:string;
   usage:ReturnType<typeof usage>;expires:ReturnType<typeof deadline>;support:ReturnType<typeof deadline>|null;promo:ReturnType<typeof deadline>|null;grace:ReturnType<typeof deadline>|null;
   totalBasis:string;newCount:number|null;rental:number|null;promoCount:number|null;apiRemaining:number|null;issues:{kind:'health'|'capacity'|'expiry'|'unknown';label:string}[]}
-export function entitlements(data:Snapshot,days=90):Entitlement[] {
+export function entitlements(data:Snapshot,days=90,t?:Translator,formatDay=date):Entitlement[] {
   const rows:Entitlement[]=[],vbr=data.vbr,vbm=data.vbm
   const add=(kind:Entitlement['kind'],name:string,unit:string,used:number|null|undefined,total:number|null|undefined,expires:string|null|undefined,support?:string|null,extras?:Partial<Entitlement>)=>{
     const row:Entitlement={key:`${data.platform}:${kind}`,platform:data.platform,kind,name,unit,sourceName:data.sourceName,status:vbr?.status || vbm?.status,type:vbr?.type || vbm?.type,
       usage:usage(used,total),expires:deadline(expires,data.fetchedAt,days),support:support==null ? null:deadline(support,data.fetchedAt,days),promo:null,grace:null,totalBasis:'Reported entitlement',newCount:null,rental:null,promoCount:null,apiRemaining:null,issues:[],...extras}
-    if(['Expired','Invalid'].includes(row.status || ''))row.issues.push({kind:'health',label:`License status: ${row.status}`})
-    else if(row.status!=='Valid')row.issues.push({kind:'unknown',label:`License status: ${row.status || 'not reported'}`})
+    if(['Expired','Invalid'].includes(row.status || ''))row.issues.push({kind:'health',label:t ? t('License status: {status}', {status:t(row.status!)}) : `License status: ${row.status}`})
+    else if(row.status!=='Valid')row.issues.push({kind:'unknown',label:t ? t('License status: {status}', {status:t(row.status || 'Not reported')}) : `License status: ${row.status || 'not reported'}`})
     if(['over','full','low'].includes(row.usage.state))row.issues.push({kind:'capacity',label:row.usage.state==='over' ? 'Reported usage exceeds entitlement':row.usage.state==='full' ? 'Entitlement fully consumed':'Less than 20% headroom'})
     if(row.usage.state==='unknown')row.issues.push({kind:'unknown',label:'Usage or entitlement not reported'})
-    for(const [label,value] of [['License',row.expires],['Support',row.support],['Promo',row.promo]] as const)if(value){if(value.state==='expired' || value.state==='soon')row.issues.push({kind:'expiry',label:`${label} ${value.state==='expired' ? 'expired':`expires within ${days} days`}`});else if(value.state==='unknown')row.issues.push({kind:'unknown',label:`${label} expiration not reported`})}
-    if(row.grace && (row.expires.state==='expired' || row.status==='Expired'))row.issues.push({kind:'expiry',label:row.grace.state==='expired' ? 'Grace period ended':row.grace.state==='unknown' ? 'Grace-period end not reported':`Grace period ends ${date(row.grace.value)}`})
+    for (const [label, value] of [['License',row.expires],['Support',row.support],['Promo',row.promo]] as const) {
+      if (!value) continue
+      if (value.state === 'expired') row.issues.push({kind:'expiry',label:t ? t('{name} expired',{name:t(label)}) : label+' expired'})
+      if (value.state === 'soon') row.issues.push({kind:'expiry',label:t ? t('{name} expires within {days} days',{name:t(label),days}) : label+' expires within '+days+' days'})
+      if (value.state === 'unknown') row.issues.push({kind:'unknown',label:t ? t('{name} expiration not reported',{name:t(label)}) : label+' expiration not reported'})
+    }
+    if(row.grace && (row.expires.state==='expired' || row.status==='Expired'))row.issues.push({kind:'expiry',label:row.grace.state==='expired' ? 'Grace period ended':row.grace.state==='unknown' ? 'Grace-period end not reported':t ? t('Grace period ends {date}', {date:formatDay(row.grace.value)}) : `Grace period ends ${date(row.grace.value)}`})
     rows.push(row)
   }
   if(vbr){const i=vbr.instanceLicenseSummary,s=vbr.socketLicenseSummary,c=vbr.capacityLicenseSummary

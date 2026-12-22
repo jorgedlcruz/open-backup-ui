@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import {ChevronDown, DatabaseBackup, HardDriveDownload, MonitorPlay, Upload} from 'lucide-react'
 import {Button} from '@/components/ui/button'

@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), vm = require('node:vm'), assert = require('node:assert/strict'), { test } = require('node:test')
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (mod, file) => mod._compile(compile(file), file)
@@ -57,7 +57,10 @@ test('the builder offers only widget sources belonging to configured platforms',
   assert.deepEqual(m365, ['m365Licenses', 'm365Protection', 'm365Jobs'])
   const vbr = model.widgetSourcesFor(true, false)
   assert.ok(vbr.length > 0 && vbr.every(item => !model.isM365Source(item.id)))
-  assert.deepEqual(model.widgetSourcesFor(true, true), model.sources)
+  const azure = model.widgetSourcesFor(false, false, true).map(item => item.id)
+  assert.deepEqual(azure, ['azureLicenses', 'azureObjects', 'azureProtection', 'azurePolicies'])
+  assert.deepEqual(model.widgetSourcesFor(true, true, true), model.sources)
+  assert.ok(model.widgetSourcesFor(false, true, true).every(item => model.isM365Source(item.id) || model.isAzureSource(item.id)))
   assert.deepEqual(model.widgetSourcesFor(false, false), [])
 })
 

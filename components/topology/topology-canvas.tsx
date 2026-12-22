@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { topologyText, topologyName } from '@/lib/topology/presentation'
@@ -12,7 +12,7 @@ import type { TopologyEntity, TopologyGraph } from '@/lib/topology/model'
 
 type EntityNode = Node<{ entity: TopologyEntity; dimmed: boolean; active: boolean; onSelect: (id: string) => void }, 'entity'>
 const icons = { workload: Box, job: BriefcaseBusiness, repository: Database }
-const colors = { workload: '#38bdf8', job: '#a78bfa', repository: '#2dd4bf' }
+const colors = { workload: 'var(--ops-active)', job: 'var(--job-tone)', repository: 'var(--ops-success)' }
 
 const TopologyNode = memo(function TopologyNode({ data }: NodeProps<EntityNode>) {
   const { t: localText, formatNumber: number } = useI18n()
@@ -29,7 +29,7 @@ const TopologyNode = memo(function TopologyNode({ data }: NodeProps<EntityNode>)
           <div className="truncate text-xs text-muted-foreground">{topologyText(localText, entity.subtitle)}</div></div>
       </div>
       <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-        <span className={`size-1.5 rounded-full ${entity.health === 'attention' ? 'bg-amber-500' : entity.health === 'healthy' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+        <span className={`size-1.5 rounded-full ${entity.health === 'attention' ? 'bg-ops-warning' : entity.health === 'healthy' ? 'bg-ops-success' : 'bg-muted-foreground'}`} />
         {topologyText(localText, entity.status, number)}
       </div>
       {entity.kind !== 'repository' && <Handle type="source" position={Position.Right} />}
@@ -123,7 +123,7 @@ export default function TopologyCanvas({ graph, selectedId, highlightedIds, high
           'node.a11yDescription.keyboardDisabled': localText('Press Enter or Space to inspect this item.'),
           'edge.a11yDescription.default': localText('Backup relationship'),
         }}>
-        <Background gap={22} size={1} color={resolvedTheme === 'dark' ? '#334155' : '#cbd5e1'} />
+        <Background gap={22} size={1} color="var(--border)" />
         <Controls showInteractive={false} />
         <MiniMap nodeColor={node => colors[(node.data.entity as TopologyEntity).kind]} pannable zoomable className="!hidden sm:!block" />
       </ReactFlow>

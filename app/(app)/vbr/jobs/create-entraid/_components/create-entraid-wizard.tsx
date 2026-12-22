@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useState } from "react"
 import { useI18n } from "@/components/providers/i18n-provider"
@@ -133,7 +133,7 @@ export function CreateEntraIdWizard() {
                     {step === 1 && (
                         <div className="space-y-4">
                             <div className="space-y-2">
-                                <Label htmlFor="name">{t("Job name")}<span className="text-red-500">*</span></Label>
+                                <Label htmlFor="name">{t("Job name")}<span className="text-ops-danger">*</span></Label>
                                 <Input
                                     id="name"
                                     value={formData.name}
@@ -150,7 +150,7 @@ export function CreateEntraIdWizard() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="tenantId">{t("Entra ID tenant ID")}<span className="text-red-500">*</span></Label>
+                                <Label htmlFor="tenantId">{t("Entra ID tenant ID")}<span className="text-ops-danger">*</span></Label>
                                 <Input
                                     id="tenantId"
                                     value={formData.tenantId}
@@ -165,7 +165,7 @@ export function CreateEntraIdWizard() {
                         <div className="space-y-4">
                             {type === 'audit' && (
                                 <div className="space-y-2">
-                                    <Label htmlFor="repositoryId">{t("Backup repository ID (audit logs require storage)")}<span className="text-red-500">*</span></Label>
+                                    <Label htmlFor="repositoryId">{t("Backup repository ID (audit logs require storage)")}<span className="text-ops-danger">*</span></Label>
                                     <Input
                                         id="repositoryId"
                                         value={formData.repositoryId}
@@ -204,7 +204,7 @@ export function CreateEntraIdWizard() {
                                     {type === 'audit' && (
                                         <div>
                                             <span className="font-semibold block text-muted-foreground">{t("Repository ID")}</span>
-                                            {formData.repositoryId || <span className="text-red-500">{t("Missing")}</span>}
+                                            {formData.repositoryId || <span className="text-ops-danger">{t("Missing")}</span>}
                                         </div>
                                     )}
                                     <div>
@@ -215,7 +215,7 @@ export function CreateEntraIdWizard() {
                             </div>
 
                             {submitStatus === 'error' && (
-                                <div className="p-4 bg-red-50 text-red-600 rounded-md flex items-start border border-red-200">
+                                <div className="p-4 bg-ops-danger/10 text-ops-danger rounded-md flex items-start border border-ops-danger/30">
                                     <XCircle className="h-5 w-5 mr-2 shrink-0 mt-0.5" />
                                     <div>
                                         <p className="font-medium">{t("Job creation failed")}</p>
@@ -225,7 +225,7 @@ export function CreateEntraIdWizard() {
                             )}
 
                             {submitStatus === 'success' && (
-                                <div className="p-4 bg-green-50 text-green-600 rounded-md flex items-start border border-green-200">
+                                <div className="p-4 bg-ops-success/10 text-ops-success rounded-md flex items-start border border-ops-success/30">
                                     <CheckCircle2 className="h-5 w-5 mr-2 shrink-0 mt-0.5" />
                                     <div>
                                         <p className="font-medium">{t("Job created successfully")}</p>

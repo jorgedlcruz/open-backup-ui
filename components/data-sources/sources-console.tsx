@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { SortableGrid } from '@/components/ui/sortable-grid'
@@ -46,6 +46,9 @@ export function SourcesConsole({account}:{account?:React.ReactNode}) {
     finally { setChecking(null) }
   }
   const actions = (row: Row) => <div className={styles.rowActions}>
+    {row.type==='vbazure' && row.selected && <Button asChild size="sm" variant="outline">
+      <Link href="/settings/data-sources/azure"><ShieldCheck size={14}/>{t('Azure access')}</Link>
+    </Button>}
     <Button size="sm" variant="outline" disabled={loading || !!checking} onClick={() => void check(row)} aria-label={t('Check connection for {name}', { name: row.name })}><RefreshCw size={13} className={checking === row.id ? 'animate-spin' : ''} />{t('Check')}</Button>
     <Button size="sm" variant="outline" onClick={() => setAction({ type: 'connect', row })} aria-label={t('Connect {name}', { name: row.name })}>{t(row.selected ? 'Reconnect' : 'Connect')}</Button>
     {row.selected && <Button size="sm" variant="ghost" onClick={() => setAction({ type: 'disconnect', row })} aria-label={t('Disconnect {name}', { name: row.name })}>{t('Disconnect')}</Button>}

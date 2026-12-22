@@ -1,5 +1,5 @@
 "use client";
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { DEFAULT_THEME, THEMES } from "@/lib/themes";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -26,13 +26,13 @@ export function PresetSelector() {
 
     return (
         <div className="flex flex-col gap-3 pt-2">
-            <div className={styles.gallery} role="group" aria-label="Glass themes">
+            <div className={styles.gallery} role="group" aria-label={t("Glass themes")}>
                 {THEMES.filter(preset => preset.value.startsWith("glass-")).map(preset => (
                     <button
                         key={preset.value}
                         type="button"
                         className={styles.preset}
-                        aria-label={`Apply ${preset.name}`}
+                        aria-label={t("Apply {label}", { label: t(preset.name) })}
                         aria-pressed={theme.preset === preset.value}
                         onClick={() => handlePreset(preset.value)}
                         style={{ "--swatch-accent": preset.colors[0], "--swatch-middle": preset.colors[1], "--swatch-glow": preset.colors[2] } as CSSProperties}
@@ -48,14 +48,14 @@ export function PresetSelector() {
                             </span>
                             {theme.preset === preset.value && <span className={styles.selectedMark}><Check size={11} strokeWidth={3} /></span>}
                         </span>
-                        <span className={styles.name}>{preset.name.replace("Glass ", "")}{preset.value === DEFAULT_THEME.preset && ` · ${t("Default")}`}</span>
-                        <span className={styles.description}>{preset.value === "glass-ocean" ? "Blue & cyan" : preset.value === "glass-forest" ? "Emerald & teal" : "Violet & rose"}</span>
+                        <span className={styles.name}>{t(preset.name.replace("Glass ", ""))}{preset.value === DEFAULT_THEME.preset && ` · ${t("Default")}`}</span>
+                        <span className={styles.description}>{preset.value === "glass-ocean" ? t("Blue & cyan") : preset.value === "glass-forest" ? t("Emerald & teal") : t("Violet & rose")}</span>
                     </button>
                 ))}
             </div>
             <Select value={theme.preset} onValueChange={(value) => handlePreset(value)}>
-                <SelectTrigger className="w-full" aria-label="Theme preset">
-                    <SelectValue placeholder="Select a theme" />
+                <SelectTrigger className="w-full" aria-label={t("Theme preset")}>
+                    <SelectValue placeholder={t("Select a theme")} />
                 </SelectTrigger>
                 <SelectContent align="end">
                     {THEMES.map((theme) => (
@@ -69,7 +69,7 @@ export function PresetSelector() {
                                             style={{ backgroundColor: color }}></span>
                                     ))}
                                 </div>
-                                {theme.name}{theme.value === DEFAULT_THEME.preset && ` · ${t("Default")}`}
+                                {t(theme.name)}{theme.value === DEFAULT_THEME.preset && ` · ${t("Default")}`}
                             </div>
                         </SelectItem>
                     ))}

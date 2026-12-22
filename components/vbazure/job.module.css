@@ -1,0 +1,34 @@
+/* Open Backup UI v1.6.0 */
+.heading { margin-top:10px; overflow-wrap:anywhere }
+.scope { text-align:left; cursor:pointer }
+.nav,.summary,.top,.filters,.timelineLabels { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:var(--ops-small,12px) }
+.nav { gap:0 20px; border-bottom:1px solid var(--border); margin-bottom:20px }
+.nav button { display:flex; align-items:center; gap:7px; cursor:pointer; padding-block:15px; color:var(--muted-foreground); font-weight:550; border-bottom:2px solid transparent }
+.nav button[aria-pressed=true],.nav button:hover { color:var(--foreground); border-bottom-color:var(--ops-accent) }
+.nav label { margin-left:auto; margin-bottom:6px }
+.tabs { padding-inline:20px; margin:0 }
+.timeline { display:flex; padding:0 20px; gap:2px }
+.timeline button { flex:1; min-width:0; height:27px; border-radius:3px; cursor:pointer; background:var(--border) }
+.timeline button[aria-pressed=true], .timeline button:hover { outline:1px solid var(--foreground); outline-offset:1px }
+.timelineLabels { justify-content:space-between; padding:5px 20px 0; color:var(--muted-foreground); font-size:11px }
+.timelineLabels button { cursor:pointer; color:var(--ops-accent) }
+.summary { padding:16px 20px; border-top:1px solid var(--border); color:var(--muted-foreground); gap:10px 16px }
+.summary strong { font-weight:550; margin-left:auto; color:var(--foreground) }
+.summary i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px }
+.bar { width:100%; display:flex; gap:2px; height:7px; background:var(--border); border-radius:4px; overflow:hidden }
+.summary [data-status=success], .timeline [data-status=success] { background:var(--ops-chart-success) }
+.summary [data-status=failed], .timeline [data-status=failed] { background:var(--ops-chart-danger) }
+.summary [data-status=warning], .timeline [data-status=warning] { background:var(--ops-chart-warning) }
+.summary [data-status=running], .timeline [data-status=running] { background:var(--ops-chart-active) }
+.summary [data-status=other], .timeline [data-status=other] { background:var(--muted-foreground) }
+.filters { padding:16px 20px }
+.filters > label:first-child { flex:1; min-width:min(200px,100%) }
+.top { padding:18px 20px 0 }
+.drawer { width:min(830px,100vw)!important }
+.facts { padding:0 20px 20px; font-size:13px }
+.logHeader { padding:16px 20px 0; font-weight:550; font-size:14px; border-top:1px solid var(--border) }
+@media(max-width:600px) {
+  .nav { gap:0 12px }
+  .nav label { margin-left:0 }
+  .summary strong { margin-left:0 }
+}

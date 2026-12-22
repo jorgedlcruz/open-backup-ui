@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -52,6 +52,7 @@ export function SettingsConsole() {
 
 function LanguageSettings() {
     const { t, locale, preference, languageLoadError, setLocale, formatDate, formatNumber } = useI18n()
+    const languageNames = new Intl.DisplayNames([locale], { type: "language" })
     // Browser and Node ICU versions can differ in date punctuation. Format the
     // sample after hydration instead of making the initial HTML inconsistent.
     const [mounted, setMounted] = useState(false)
@@ -63,7 +64,7 @@ function LanguageSettings() {
                 <div className={styles.field}><label htmlFor="interface-language">{t('Language')}</label>
                     <select id="interface-language" value={preference} onChange={event => setLocale(event.target.value as LocalePreference)}>
                         <option value="auto">{t('Automatic (browser language)')}</option>
-                        {LOCALES.map(item => <option key={item.code} value={item.code} lang={item.code}>{item.nativeName} · {item.name}</option>)}
+                        {LOCALES.map(item => <option key={item.code} value={item.code} lang={item.code}>{item.nativeName} · {languageNames.of(item.code) || item.name}</option>)}
                     </select>
                 </div>
                 <div className={styles.applied} role="status"><Check size={16} /><span>{t('Active language')}: <strong lang={locale}>{selected?.nativeName}</strong></span></div>

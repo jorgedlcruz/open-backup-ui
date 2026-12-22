@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import {
   Activity, Boxes, CalendarClock, ChartArea, ChartBar, ChartLine, ChartPie,
   ClipboardCheck, DatabaseBackup, Files, Gauge, HardDrive, History, KeyRound,
@@ -29,6 +29,10 @@ const sourceIcons = {
   m365Licenses: ContactRound,
   m365Protection: Users,
   m365Jobs: ListChecks,
+  azureLicenses: KeyRound,
+  azureObjects: Boxes,
+  azureProtection: ShieldCheck,
+  azurePolicies: ListChecks,
 } satisfies Record<SourceId, LucideIcon>
 
 // Lucide's Donut represents food. Use a segmented ring in the same 24px grid

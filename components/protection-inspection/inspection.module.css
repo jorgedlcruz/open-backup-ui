@@ -1,4 +1,4 @@
-/* Open Backup UI v1.5.0 */
+/* Open Backup UI v1.6.0 */
 .reportHeader, .pageActions, .reportToolbar, .footer { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem }
 .reportHeader { justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1.15rem }
 .reportHeader h1 { font-size: clamp(1.5rem, 2.1vw, 1.875rem); font-weight: 650; line-height: 1.25; letter-spacing: -.035em; margin: 0 }

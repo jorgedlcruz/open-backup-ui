@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useI18n } from "@/components/providers/i18n-provider"
 
@@ -102,7 +102,7 @@ const featureSlides = [
 ] as const
 
 const SLIDE_DURATION = 8000
-const controlClassName = "inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a151b] motion-reduce:transition-none"
+const controlClassName = "inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none"
 
 export function FeatureCarousel() {
     const { t } = useI18n()
@@ -171,25 +171,26 @@ export function FeatureCarousel() {
                 }
             }}
         >
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_12%_10%,rgba(16,185,129,0.16),transparent_55%),radial-gradient(ellipse_at_95%_85%,rgba(56,189,248,0.10),transparent_55%),linear-gradient(145deg,#0a151b,#091117_60%,#0b2023)]" />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-transparent via-emerald-200/15 to-transparent" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0"
+                style={{ background: 'radial-gradient(ellipse at 12% 10%, color-mix(in srgb,var(--primary) 13%,transparent), transparent 55%), radial-gradient(ellipse at 95% 85%, color-mix(in srgb,var(--chart-4) 12%,transparent), transparent 55%), var(--card)' }} />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-transparent via-primary/20 to-transparent" />
 
             <div className="relative mx-auto w-full max-w-5xl">
-                <div className="mb-3 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/90">
-                    <span className="h-px w-7 bg-emerald-300/60" aria-hidden="true" />{t("Explore Open Backup UI")}</div>
+                <div className="mb-3 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.22em] text-foreground">
+                    <span className="h-px w-7 bg-primary" aria-hidden="true" />{t("Explore Open Backup UI")}</div>
 
                 <div id="connect-feature-slide" aria-live={isRotating ? "off" : "polite"} aria-atomic="true">
                     <div role="group" aria-roledescription="slide" aria-label={t("{current} of {total}: {feature}", { current: currentSlide + 1, total: featureSlides.length, feature: t(slide.label) })}>
                         <div className="min-h-32 pb-4">
-                            <h2 className="max-w-xl text-[clamp(1.75rem,2.2vw,2.5rem)] font-semibold leading-[1.12] tracking-tight text-white">
+                            <h2 className="max-w-xl text-[clamp(1.75rem,2.2vw,2.5rem)] font-semibold leading-[1.12] tracking-tight text-foreground">
                                 {t(slide.title)}
                             </h2>
-                            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300">
+                            <p className="mt-3 max-w-xl text-sm leading-6 text-foreground/85">
                                 {t(slide.description)}
                             </p>
                         </div>
 
-                        <div className="relative aspect-video max-h-[38vh] w-full overflow-hidden rounded-xl border border-white/15 bg-[#101315] shadow-[0_24px_70px_-18px_rgba(0,0,0,0.7),0_0_45px_-20px_rgba(16,185,129,0.2)]">
+                        <div className="relative aspect-video max-h-[38vh] w-full overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
                             {isDesktop && (
                                 <Image
                                     key={slide.id}
@@ -218,10 +219,10 @@ export function FeatureCarousel() {
                                 aria-controls="connect-feature-slide"
                                 onClick={() => goToSlide(index)}
                                 className={cn(
-                                    "flex min-h-12 items-center justify-center gap-2 rounded-lg border px-2 py-2.5 text-center text-[11px] font-medium leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a151b] motion-reduce:transition-none xl:text-xs",
+                                    "flex min-h-12 items-center justify-center gap-2 rounded-lg border px-2 py-2.5 text-center text-[11px] font-medium leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none xl:text-xs",
                                     selected
-                                        ? "border-emerald-300/35 bg-emerald-300/10 text-emerald-200"
-                                        : "border-white/10 bg-white/[0.025] text-slate-300 hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
+                                        ? "border-primary bg-accent text-accent-foreground"
+                                        : "border-border bg-card text-muted-foreground hover:border-primary/50 hover:bg-accent hover:text-accent-foreground"
                                 )}
                             >
                                 <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:block" aria-hidden="true" />
@@ -232,9 +233,9 @@ export function FeatureCarousel() {
                 </div>
 
                 <div className="mt-4 flex items-center justify-between">
-                    <p className="text-xs tabular-nums text-slate-400" aria-hidden="true">
-                        <span className="font-medium text-slate-200">{String(currentSlide + 1).padStart(2, "0")}</span>
-                        <span className="mx-2 text-slate-600">/</span>
+                    <p className="text-xs tabular-nums text-muted-foreground" aria-hidden="true">
+                        <span className="font-medium text-foreground">{String(currentSlide + 1).padStart(2, "0")}</span>
+                        <span className="mx-2 text-muted-foreground">/</span>
                         {String(featureSlides.length).padStart(2, "0")}
                     </p>
                     <div className="flex items-center gap-2" role="group" aria-label={t("Slideshow controls")}>

@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { useState, type FormEvent } from 'react'
@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { platforms, endpoint, type Platform, type Row, type Snapshot } from '@/lib/data-sources/model'
+import { platforms, endpoint, azureEndpoint, type Platform, type Row, type Snapshot } from '@/lib/data-sources/model'
 import { notifyJobSourceChanged } from '@/lib/job-builder/source-change'
 import { sourceMessage } from '@/lib/data-sources/presentation'
 import shared from '@/components/vbm-dashboard/vbm-dashboard.module.css'
@@ -48,9 +48,10 @@ export function SourceActionDialog({ action, vbrConfigured, onClose, onComplete 
       if (action.type === 'add') {
         if (type === 'vbr' && vbrConfigured) throw Error('Only one Veeam Backup & Replication server can be configured.')
         const host = String(form.get('host') || '').trim(), value = Number(port)
-        if (!host || /[\s/@?#]/.test(host) || !Number.isInteger(value) || value < 1 || value > 65535) throw Error('Enter a hostname or IP address and a port between 1 and 65535.')
+        if (!host || (type !== 'vbazure' && /[\s/@?#]/.test(host)) || !Number.isInteger(value) || value < 1 || value > 65535) throw Error('Enter a hostname or IP address and a port between 1 and 65535.')
         const hostname = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
-        await sourceRequest('', 'POST', { type, name: String(form.get('name') || ''), url: validatedEndpoint(`https://${hostname}:${value}`) })
+        const url = type === 'vbazure' ? azureEndpoint(host, port) : validatedEndpoint(`https://${hostname}:${value}`)
+        await sourceRequest('', 'POST', { type, name: String(form.get('name') || ''), url })
       } else if (row) {
         const path = `/${encodeURIComponent(row.id)}`
         if (action.type === 'edit') await sourceRequest(path, 'PATCH', { name: String(form.get('name') || ''), url: validatedEndpoint(String(form.get('url'))) })

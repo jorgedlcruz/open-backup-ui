@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), ts = require('typescript'), vm = require('node:vm'), assert = require('node:assert/strict'), { test } = require('node:test')
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (mod, file) => mod._compile(compile(file), file)
@@ -154,7 +154,7 @@ test('the guest hostname shares the UI port and serves only its viewer surface',
   assert.equal(kioskOriginForEditor(editor, null), guest)
   assert.equal(kioskOriginForEditor('http://192.0.2.1:3131', null), null)
   assert.equal(kioskOriginForEditor('https://console.example:8443', 'https://viewer.example:8443'), 'https://viewer.example:8443')
-  for (const path of ['/', '/connect', '/settings', '/overview/kiosk-builder', '/vbr/kiosk-builder', '/api/labs/shares', '/api/labs/m365']) {
+  for (const path of ['/', '/connect', '/settings', '/overview/kiosk-builder', '/vbr/kiosk-builder', '/api/labs/shares', '/api/labs/m365', '/api/labs/azure']) {
     assert.equal(visit(guest, path).status, 404, path)
   }
   assert.equal(visit(editor, '/connect').status, 200)
@@ -181,7 +181,7 @@ test('sharing HTTP rejects cross-origin writes and oversized streamed bodies', a
 test('management API binds publication to the saved source and owner cookie, never public input', async () => {
   const store = require('../lib/server/kiosk-shares.ts'), { NextRequest } = require('next/server')
   const savedSource = { id: 'trusted-source', platform: 'vbr', password: 'private', host: 'private.invalid', protocol: 'https', port: 9419, username: 'reader' }
-  const http = load('lib/server/kiosk-http.ts', { './config-store': { configStore: { getById: id => id === savedSource.id ? savedSource : null } } }, { process: { ...process, env: { ...process.env, KIOSK_PUBLIC_ORIGIN: 'https://kiosk.example' } } })
+  const http = load('lib/server/kiosk-http.ts', { './config-store': { configStore: { getAll: () => [savedSource], getById: id => id === savedSource.id ? savedSource : null } } }, { process: { ...process, env: { ...process.env, KIOSK_PUBLIC_ORIGIN: 'https://kiosk.example' } } })
   const stored = [], removed = [], apiStore = { ...store,
     publishShare: async (owner, source, input, id) => { const prior = id && stored.find(r => r.id === id); if (id && prior?.owner !== store.digest(owner)) throw new store.ShareError('Not found', 404); const record = { id: id ?? store.opaqueToken(), owner: store.digest(owner), sourceId: source.id, sourceBinding: source.binding, board: input.board, password: input.access === 'password' ? { hash: 'secret-hash' } : null, updatedAt: 'now' }; stored.push(record); return record },
     listShares: async (owner, sourceId) => stored.filter(r => r.owner === store.digest(owner) && r.sourceId === sourceId),
@@ -233,6 +233,105 @@ test('Microsoft 365 totals distinguish zero, missing evidence and incomplete col
   assert.equal(missing.available, false); assert.equal(missing.rows[0].consumed, null)
   const partial = await loadM365Dataset(async () => page([{ id: 'same', lastStatus: 'Failed' }, { id: 'same', lastStatus: 'Failed' }]), 'm365Jobs')
   assert.equal(partial.complete, false); assert.deepEqual(partial.rows, [{ id: 'Failed', name: 'Failed', status: 'Failed', jobs: 1 }])
+})
+
+const azureInventory = {
+  asOf: '2026-10-30T00:00:00Z', warnings: [], license: { type: 'private-license', used: 3, total: 12 },
+  objects: [
+    { name: 'private-vm', type: 'Virtual machine', protection: ['Snapshot', 'Backup', 'Backup'] },
+    { name: 'private-vm-2', type: 'Virtual machine', protection: ['Archive', 'Backup'] },
+    { name: 'private-unknown', type: 'private-type', protection: [] },
+  ],
+  policies: [
+    { name: 'private-policy', status: 'warning', mode: 'Classic' },
+    { name: 'private-sla', status: 'warning', mode: 'SLA' },
+  ],
+}
+test('Azure kiosk datasets expose counts by object, protection and policy mode with no upstream identity', () => {
+  const { azureDataset } = require('../lib/labs/azure-data.ts')
+  const data = Object.fromEntries(model.widgetSourcesFor(false, false, true).map(({ id }) => [id, azureDataset(azureInventory, id)]))
+  assert.deepEqual(presentation.prepareWidget(data.azureLicenses, fixture('azureLicenses', 'kpi')).cards[0].values,
+    { consumed: 3, licensed: 12, remaining: 9, utilization: 25 })
+  const counts = key => Object.fromEntries(data[key].rows.map(row => [row.name, row.workloads]))
+  assert.equal(counts('azureObjects')['Virtual machine'], 2)
+  assert.equal(counts('azureObjects').Other, 1)
+  assert.deepEqual(counts('azureProtection'), { Snapshot: 1, Backup: 2, Archive: 1, Continuous: 0, Unconfirmed: 1 })
+  assert.deepEqual(data.azurePolicies.rows.find(row => row.name === 'Warning'), { id: 'warning', name: 'Warning', status: 'Warning', policies: 2, classic: 1, sla: 1 })
+  const noLicense = azureDataset({ ...azureInventory, license: { used: 0 } }, 'azureLicenses')
+  assert.equal(noLicense.complete, false); assert.equal(noLicense.rows[0].consumed, 0); assert.equal(noLicense.rows[0].licensed, null)
+  const partial = azureDataset({ ...azureInventory, objects: [], warnings: ['private-host'] }, 'azureObjects')
+  assert.equal(partial.available, false); assert.equal(partial.complete, false); assert.equal(partial.rows.length, 0)
+  assert.doesNotMatch(JSON.stringify([data, partial]), /private-/)
+})
+
+test('Azure editor requests ignore source overrides and only return aggregate counts', async () => {
+  const { NextRequest } = require('next/server'), requests = []
+  const source = { id: 'saved-azure', platform: 'vbazure', hasCredentials: true }
+  const route = load('app/api/labs/azure/route.ts', {
+    '@/lib/data-sources/model': require('../lib/data-sources/model.ts'),
+    '@/lib/labs/azure-data': require('../lib/labs/azure-data.ts'),
+    '@/lib/labs/model': model,
+    '@/lib/server/kiosk-http': { json: (body, status = 200) => Response.json(body, { status }) },
+    '@/lib/server/config-store': { configStore: { getAll: () => [source] } },
+    '@/lib/server/vbazure': { azureClient: async id => { requests.push(id); return { id } } },
+    '@/lib/vbazure/service': { getAzureInventory: async () => azureInventory },
+  })
+  const get = (key, cookie = '') => route.GET(new NextRequest('https://editor.invalid/api/labs/azure?source=' + key + '&sourceId=ignored', { headers: { cookie } }))
+  assert.equal((await get('m365Jobs')).status, 400)
+  assert.equal((await get('azureObjects', 'veeam_vbazure_disconnected=1')).status, 400)
+  const result = await get('azureObjects')
+  assert.equal(result.status, 200)
+  const data = await result.json()
+  assert.equal(data.rows[0].workloads, 2)
+  assert.doesNotMatch(JSON.stringify(data), /private-|saved-azure|ignored/)
+  assert.deepEqual(requests, [source.id])
+})
+
+test('Azure-only and mixed kiosks need explicit opt-in, pin each account and coalesce guest reads', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'azure-board-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const store = load('lib/server/kiosk-shares.ts', {}, { process: { ...process, cwd: () => root } })
+  let azure = { id: 'azure-id', name: 'Appliance', platform: 'vbazure', protocol: 'https', host: 'private-host', port: 443, username: 'operator', password: 'private-auth', hasCredentials: true }
+  const tenant = { ...azure, id: 'tenant-id', platform: 'vb365', port: 4443 }
+  const config = { configStore: { getAll: () => [azure, tenant], getById: id => id === azure.id ? azure : id === tenant.id ? tenant : null } }
+  const http = load('lib/server/kiosk-http.ts', { './config-store': config, './kiosk-shares': store }, { process: { ...process, env: { KIOSK_PUBLIC_ORIGIN: 'https://guest.invalid' } } })
+  const { NextRequest } = require('next/server')
+  const request = new NextRequest('https://editor.invalid/api/labs/shares', { headers: { host: 'editor.invalid', cookie: 'veeam_vbazure_source_id=azure-id' } })
+  const primary = http.managedSource(request)
+  assert.equal(primary.id, azure.id)
+  assert.deepEqual(plain(http.azureSourceInfo(request)), { id: azure.id, name: azure.name })
+  const widgets = [{ ...fixture('azureLicenses', 'table'), columns: ['consumed'] }, { ...fixture('azureObjects', 'table'), id: 'two' }]
+  const input = store.publishSchema.parse({ board: { ...model.emptyBoard(), widgets }, theme: {}, mode: 'dark', access: 'public', azureSourceId: azure.id })
+  assert.throws(() => http.publicationSources(request, primary, { ...input, azureSourceId: undefined }), { status: 400 })
+  assert.throws(() => http.publicationSources(request, primary, { ...input, azureSourceId: 'wrong-source' }), { status: 400 })
+  const bindings = http.publicationSources(request, primary, input)
+  const owner = store.opaqueToken()
+  await assert.rejects(store.publishShare(owner, bindings, { ...input, azureSourceId: undefined }), { status: 400 })
+  const record = await store.publishShare(owner, bindings, input)
+  assert.equal(record.sourcePlatform, 'vbazure')
+  const mixed = { ...input, m365SourceId: tenant.id, board: { ...input.board, widgets: [...widgets, { ...fixture('m365Jobs'), id: 'three' }] } }
+  request.cookies.set('veeam_vb365_source_id', tenant.id)
+  const secondary = http.publicationSources(request, http.managedSource(request), mixed)
+  const shared = await store.publishShare(owner, secondary, mixed)
+  assert.equal(shared.sourcePlatform, 'vb365')
+  assert.equal(shared.azure.binding, store.sourceBinding(azure))
+  let reads = 0
+  const reader = load('lib/server/kiosk-reader.ts', {
+    './config-store': config, './kiosk-shares': store, './forecast-cache': {}, './capacity-collector': {}, './token-manager': {},
+    './vbazure': { azureClient: async id => { assert.equal(id, azure.id); return { id } } },
+    '../vbazure/service': { getAzureInventory: async client => { assert.equal(client.id, azure.id); reads++; return azureInventory } },
+  })
+  reader.shareSource(shared)
+  assert.throws(() => reader.shareSource({ ...shared, azure: undefined }), { status: 503 })
+  const result = await reader.readPublicKiosk(record)
+  assert.deepEqual(plain(result.widgets[0].presentation.rows), [{ consumed: 3 }])
+  assert.equal(result.widgets[1].presentation.rows[0].workloads, 2)
+  assert.doesNotMatch(JSON.stringify(result), /private-|azure-id|tenant-id/)
+  await reader.readPublicKiosk(record)
+  assert.equal(reads, 1)
+  azure = { ...azure, username: 'replacement' }
+  assert.throws(() => reader.readPublicKiosk(record), { status: 503 })
+  assert.throws(() => reader.shareSource(shared), { status: 503 })
 })
 
 test('publishing Microsoft 365 widgets requires an explicit match with the active saved connection', async t => {
@@ -292,7 +391,7 @@ test('a VB365-only workspace publishes, refreshes and revokes a kiosk against it
   const store = load('lib/server/kiosk-shares.ts', {}, { process: { ...process, cwd: () => root } })
   const saved = { id: 'selected-vb365', platform: 'vb365', name: 'Primary tenant', host: 'tenant.invalid', protocol: 'https', port: 4443, username: 'reader', password: 'private-value', hasCredentials: true }
   let active = saved
-  const config = { configStore: { getById: id => id === saved.id ? active : null } }
+  const config = { configStore: { getAll: () => [saved], getById: id => id === saved.id ? active : null } }
   const http = load('lib/server/kiosk-http.ts', { './config-store': config, './kiosk-shares': store }, { process: { ...process, env: { KIOSK_PUBLIC_ORIGIN: 'https://guest.invalid' } } })
   const deps = { '@/lib/server/kiosk-http': http, '@/lib/server/kiosk-shares': store }
   const collection = load('app/api/labs/shares/route.ts', deps), single = load('app/api/labs/shares/[id]/route.ts', deps)

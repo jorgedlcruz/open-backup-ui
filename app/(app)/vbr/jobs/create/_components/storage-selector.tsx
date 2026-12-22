@@ -1,4 +1,5 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 import { useState, useEffect } from "react"
 import { VeeamProxy, VeeamRepository } from "@/lib/types/veeam"
 import { veeamApi } from "@/lib/api/veeam-client"
@@ -24,6 +25,8 @@ interface StorageSelectorProps {
 }
 
 export function StorageSelector({ value, onChange }: StorageSelectorProps) {
+  const { t, formatDate } = useI18n()
+
     const [repositories, setRepositories] = useState<VeeamRepository[]>([])
     const [proxies, setProxies] = useState<VeeamProxy[]>([])
     const [loadingRepos, setLoadingRepos] = useState(true)
@@ -75,7 +78,7 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
     }
 
     if (error) {
-        return <div className="p-4 text-center text-red-500 bg-red-50 rounded-md border border-red-200">{error}</div>
+        return <div className="p-4 text-center text-ops-danger bg-ops-danger/10 rounded-md border border-ops-danger/30">{t(error)}</div>
     }
 
     return (
@@ -84,21 +87,21 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
 
                 {/* Infrastructure Selection */}
                 <div className="space-y-4">
-                    <h3 className="text-lg font-medium border-b pb-2">Infrastructure</h3>
+                    <h3 className="text-lg font-medium border-b pb-2">{t("Infrastructure")}</h3>
 
                     <div className="space-y-2">
                         <Label htmlFor="repository" className="flex items-center">
                             <HardDrive className="h-4 w-4 mr-2" />
-                            Backup Repository <span className="text-red-500 ml-1">*</span>
+                            {t("Backup Repository")} <span className="text-ops-danger ml-1">*</span>
                         </Label>
                         {loadingRepos ? (
                             <div className="flex items-center h-10 px-3 border rounded-md bg-muted/50 text-muted-foreground">
-                                <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading repositories...
+                                <Loader2 className="h-4 w-4 animate-spin mr-2" /> {t("Loading repositories...")}
                             </div>
                         ) : (
                             <Select value={value.repositoryId} onValueChange={(val) => onChange({ ...value, repositoryId: val })}>
                                 <SelectTrigger id="repository">
-                                    <SelectValue placeholder="Select Backup Repository" />
+                                    <SelectValue placeholder={t("Select Backup Repository")} />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {repositories.map(repo => (
@@ -114,19 +117,19 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
                     <div className="space-y-2">
                         <Label htmlFor="proxy" className="flex items-center">
                             <Network className="h-4 w-4 mr-2" />
-                            Backup Proxy
+                            {t("Backup Proxy")}
                         </Label>
                         {loadingProxies ? (
                             <div className="flex items-center h-10 px-3 border rounded-md bg-muted/50 text-muted-foreground">
-                                <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading proxies...
+                                <Loader2 className="h-4 w-4 animate-spin mr-2" /> {t("Loading proxies...")}
                             </div>
                         ) : (
                             <Select value={value.proxyId} onValueChange={(val) => onChange({ ...value, proxyId: val })}>
                                 <SelectTrigger id="proxy">
-                                    <SelectValue placeholder="Automatic Selection" />
+                                    <SelectValue placeholder={t("Automatic Selection")} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="auto">Automatic Selection</SelectItem>
+                                    <SelectItem value="auto">{t("Automatic Selection")}</SelectItem>
                                     {proxies.map(proxy => (
                                         <SelectItem key={proxy.id} value={proxy.id}>
                                             {proxy.name}
@@ -140,10 +143,10 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
 
                 {/* Retention and Advanced */}
                 <div className="space-y-4">
-                    <h3 className="text-lg font-medium border-b pb-2">Retention Policy</h3>
+                    <h3 className="text-lg font-medium border-b pb-2">{t("Retention Policy")}</h3>
 
                     <div className="space-y-2">
-                        <Label htmlFor="retention">Keep restore points (Days) <span className="text-red-500 ml-1">*</span></Label>
+                        <Label htmlFor="retention">{t("Keep restore points (Days)")} <span className="text-ops-danger ml-1">*</span></Label>
                         <Input
                             id="retention"
                             type="number"
@@ -155,13 +158,13 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
                     </div>
 
                     <div className="space-y-4 pt-4">
-                        <h4 className="font-medium text-sm text-muted-foreground">Advanced Settings</h4>
+                        <h4 className="font-medium text-sm text-muted-foreground">{t("Advanced Settings")}</h4>
 
                         <div className="space-y-3 p-4 border rounded-md bg-card">
                             <div className="flex items-center justify-between">
                                 <div className="space-y-0.5">
-                                    <Label>Create synthetic full backups</Label>
-                                    <p className="text-xs text-muted-foreground">Periodically synthesize full backups from increments</p>
+                                    <Label>{t("Create synthetic full backups")}</Label>
+                                    <p className="text-xs text-muted-foreground">{t("Periodically synthesize full backups from increments")}</p>
                                 </div>
                                 <Switch
                                     checked={value.syntheticFullsEnabled}
@@ -171,13 +174,13 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
 
                             {value.syntheticFullsEnabled && (
                                 <div className="flex flex-wrap gap-2 pt-2">
-                                    {daysOfWeek.map(day => (
+                                    {daysOfWeek.map((day, index) => (
                                         <div
                                             key={`synth-${day}`}
                                             onClick={() => toggleDay('synthetic', day)}
                                             className={`text-xs px-2 py-1 rounded-md cursor-pointer capitalize border transition-colors ${value.syntheticFullsDays.includes(day) ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted hover:bg-muted/80'}`}
                                         >
-                                            {day.substring(0, 3)}
+                                            {formatDate(Date.UTC(2024, 0, 7 + index), { weekday: "short", timeZone: "UTC" })}
                                         </div>
                                     ))}
                                 </div>
@@ -187,8 +190,8 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
                         <div className="space-y-3 p-4 border rounded-md bg-card">
                             <div className="flex items-center justify-between">
                                 <div className="space-y-0.5">
-                                    <Label>Create active full backups</Label>
-                                    <p className="text-xs text-muted-foreground">Periodically run a full backup</p>
+                                    <Label>{t("Create active full backups")}</Label>
+                                    <p className="text-xs text-muted-foreground">{t("Periodically run a full backup")}</p>
                                 </div>
                                 <Switch
                                     checked={value.activeFullsEnabled}
@@ -198,13 +201,13 @@ export function StorageSelector({ value, onChange }: StorageSelectorProps) {
 
                             {value.activeFullsEnabled && (
                                 <div className="flex flex-wrap gap-2 pt-2">
-                                    {daysOfWeek.map(day => (
+                                    {daysOfWeek.map((day, index) => (
                                         <div
                                             key={`active-${day}`}
                                             onClick={() => toggleDay('active', day)}
                                             className={`text-xs px-2 py-1 rounded-md cursor-pointer capitalize border transition-colors ${value.activeFullsDays.includes(day) ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted hover:bg-muted/80'}`}
                                         >
-                                            {day.substring(0, 3)}
+                                            {formatDate(Date.UTC(2024, 0, 7 + index), { weekday: "short", timeZone: "UTC" })}
                                         </div>
                                     ))}
                                 </div>

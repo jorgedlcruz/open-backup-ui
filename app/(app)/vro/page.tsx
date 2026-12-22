@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,6 +10,7 @@ import { veeamApi } from "@/lib/api/veeam-client"
 import { VRORecoveryPlan } from "@/lib/types/veeam"
 
 export default function VROPage() {
+  const { t } = useI18n()
   const [plans, setPlans] = useState<VRORecoveryPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -42,15 +44,15 @@ export default function VROPage() {
         <div className="mb-6">
           <h1 className="text-3xl font-bold tracking-tight">Veeam Recovery Orchestrator</h1>
           <p className="text-muted-foreground mt-2">
-            Monitor and manage your recovery orchestration plans
+            {t("Monitor and manage your recovery orchestration plans")}
           </p>
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-            <p className="text-red-800 font-medium">Error: {error}</p>
-            <p className="text-red-600 text-sm mt-1">
-              Please check your VRO API configuration and credentials
+          <div className="mb-6 p-4 bg-ops-danger/10 border border-ops-danger/30 rounded-lg">
+            <p className="text-ops-danger font-medium">{t("Error:")} {t(error)}</p>
+            <p className="text-ops-danger text-sm mt-1">
+              {t("Please check your VRO API configuration and credentials")}
             </p>
           </div>
         )}

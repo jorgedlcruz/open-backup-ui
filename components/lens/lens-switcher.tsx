@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import Link from 'next/link'
 import {Activity,Aperture,ArrowUpRight,CalendarDays,Check,ChevronDown,HardDrive,Layers3,ListChecks,Loader2,Star,TrendingUp,Workflow} from 'lucide-react'
@@ -195,7 +195,7 @@ export function LensSwitcher(props:SwitcherProps){
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <Button variant="outline" size="sm" className={styles.trigger} aria-label={t('Choose your Lens. Current view: {view}',{view:t(activeLens.title)})}>
-        <Aperture size={15}/><span className={styles.triggerLabel}>Lens:</span>{t(activeLens.title)}<ChevronDown size={14} className={styles.chevron}/>
+        <Aperture size={15}/><span className={styles.triggerLabel}>{t('Lens')}</span>{t(activeLens.title)}<ChevronDown size={14} className={styles.chevron}/>
       </Button>
     </PopoverTrigger>
     <PopoverContent align="end" sideOffset={10} collisionPadding={12} className={styles.content} aria-label={t('Protection Lens views')}

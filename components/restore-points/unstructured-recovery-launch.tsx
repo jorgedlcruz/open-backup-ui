@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,FolderOpen,History,LoaderCircle,Share2} from 'lucide-react'
 import {Button} from '@/components/ui/button'
@@ -53,7 +53,7 @@ export function UnstructuredRecoveryLaunch(props:WorkloadProps<Kind>){
  {options&&instant&&<div className="grid gap-3 md:grid-cols-2"><FormField label={t('Share owner')}><input className={control} value={owner} maxLength={256} placeholder={'DOMAIN\\user'} onChange={e=>setOwner(e.target.value)}/></FormField>
  <FormField label={t('Share access')}><select className={control} value={access} onChange={e=>{setAccess(e.target.value);setConfirm(false)}}>{Object.entries({DenyEveryone:'Deny everyone',AllowSelected:'Allow selected accounts',AllowEveryone:'Allow everyone'}).map(([k,v])=><option key={k} value={k}>{t(v)}</option>)}</select></FormField>
  {access==='AllowSelected'&&<FormField label={t('Accounts (one per line)')}><textarea className={control} value={users} onChange={e=>setUsers(e.target.value)}/></FormField>}</div>}
- {risky&&options&&<label className="flex items-start gap-2 rounded-lg border border-amber-400/50 p-3 text-sm"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>{t(rollback?'I confirm the rollback of this original location.':instant?'I confirm that everyone may access this published share.':'I confirm the destination and replacement settings.')}</label>}
+ {risky&&options&&<label className="flex items-start gap-2 rounded-lg border border-ops-warning/50 p-3 text-sm"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>{t(rollback?'I confirm the rollback of this original location.':instant?'I confirm that everyone may access this published share.':'I confirm the destination and replacement settings.')}</label>}
  {error&&<p role="alert">{diagnostic(error)} <button className="underline" onClick={()=>setRevision(v=>v+1)}>{t('Retry')}</button></p>}
  <LaunchFooter onBack={onBack}><Button disabled={!canStart} onClick={start}>{t(files?'Start browsing':instant?'Publish share':rollback?'Start rollback':'Start recovery')}<ArrowRight size={15}/></Button></LaunchFooter></div>
 }

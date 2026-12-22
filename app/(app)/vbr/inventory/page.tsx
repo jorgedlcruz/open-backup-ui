@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { InventoryCatalog } from '@/components/inventory-catalog/catalog'
 import { cookies } from 'next/headers'
 import { usesVbrApplication } from '@/lib/server/selected-vbr-application'

@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { useI18n } from '@/components/providers/i18n-provider'
 
 
@@ -89,7 +89,7 @@ function getTypeIcon(type: string) {
 }
 
 export function HexGridProtectionView({ data, loading }: HexGridProtectionViewProps) {
-  const { t: uiText } = useI18n()
+  const { t: uiText, locale } = useI18n()
 
     // RPO State
     const [rpoValue, setRpoValue] = useState(24)
@@ -111,16 +111,16 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
     const typeOptions = useMemo(() => {
         const types = new Set(data.map(d => d.type || d.platformName || 'Unknown'))
         return Array.from(types).map(t => ({
-            label: t,
+            label: uiText(t),
             value: t,
             icon: getTypeIcon(t)
         }))
-    }, [data])
+    }, [data, uiText])
 
     const statusOptions = [
-        { label: 'Protected', value: 'protected', icon: undefined },
-        { label: 'Unprotected', value: 'unprotected', icon: undefined },
-        { label: 'Out of Scope', value: 'outOfScope', icon: undefined },
+        { label: uiText("Protected"), value: 'protected', icon: undefined },
+        { label: uiText("Unprotected"), value: 'unprotected', icon: undefined },
+        { label: uiText("Out of Scope"), value: 'outOfScope', icon: undefined },
     ]
 
     // Filtered data
@@ -227,7 +227,7 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
     if (loading) {
         return (
             <div className="rounded-md border p-8 text-center bg-muted/20 animate-pulse">
-                Loading HexGrid...
+                {uiText("Loading HexGrid...")}
             </div>
         )
     }
@@ -250,7 +250,7 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                 {/* RPO Controls */}
                 <div className="flex items-center gap-2">
                     <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">RPO:</span>
+                    <span className="text-sm text-muted-foreground">{uiText("RPO:")}</span>
                     <Input
                         type="number"
                         value={rpoValue}
@@ -263,9 +263,9 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="minutes">Minutes</SelectItem>
-                            <SelectItem value="hours">Hours</SelectItem>
-                            <SelectItem value="days">Days</SelectItem>
+                            <SelectItem value="minutes">{uiText("Minutes")}</SelectItem>
+                            <SelectItem value="hours">{uiText("Hours")}</SelectItem>
+                            <SelectItem value="days">{uiText("Days")}</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -275,7 +275,7 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" size="sm" className="h-9">
                             <Filter className="mr-2 h-4 w-4" />
-                            Type
+                            {uiText("Type")}
                             {selectedTypes.length > 0 && (
                                 <Badge variant="secondary" className="ml-2 px-1.5 py-0.5 text-xs">
                                     {selectedTypes.length}
@@ -312,7 +312,7 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" size="sm" className="h-9">
                             <Filter className="mr-2 h-4 w-4" />
-                            Status
+                            {uiText("Status")}
                             {selectedStatuses.length > 0 && (
                                 <Badge variant="secondary" className="ml-2 px-1.5 py-0.5 text-xs">
                                     {selectedStatuses.length}
@@ -353,22 +353,22 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                             setSelectedStatuses([])
                         }}
                     >
-                        Clear filters
+                        {uiText("Clear filters")}
                     </Button>
                 )}
             </div>
 
             {/* Stats Bar */}
             <div className="flex items-center gap-4 text-sm">
-                <span className="text-muted-foreground">{stats.total} objects</span>
+                <span className="text-muted-foreground">{stats.total} {uiText("objects")}</span>
                 <Badge variant="outline" className="bg-[#0073E6]/10 text-[#0073E6] border-[#0073E6]/30">
-                    {stats.protected} Protected
+                    {stats.protected} {uiText("Protected")}
                 </Badge>
                 <Badge variant="outline" className="bg-[#D95319]/10 text-[#D95319] border-[#D95319]/30">
-                    {stats.unprotected} Unprotected
+                    {stats.unprotected} {uiText("Unprotected")}
                 </Badge>
                 <Badge variant="outline" className="bg-[#6C757D]/10 text-[#6C757D] border-[#6C757D]/30">
-                    {stats.outOfScope} Out of Scope
+                    {stats.outOfScope} {uiText("Out of Scope")}
                 </Badge>
             </div>
 
@@ -376,7 +376,7 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
             <div ref={containerRef} className="w-full rounded-md border bg-card overflow-hidden">
                 {filteredData.length === 0 ? (
                     <div className="p-8 text-center text-muted-foreground">
-                        No objects match the current filters
+                        {uiText("No objects match the current filters")}
                     </div>
                 ) : (
                     <HexGrid
@@ -423,17 +423,17 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                             {selectedHex?.name}
                         </DialogTitle>
                         <DialogDescription>
-                            Object details and protection status
+                            {uiText("Object details and protection status")}
                         </DialogDescription>
                     </DialogHeader>
                     {selectedHex && (
                         <div className="space-y-3">
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">Type</span>
-                                <span className="font-medium">{selectedHex.type || selectedHex.platformName || 'Unknown'}</span>
+                                <span className="text-muted-foreground">{uiText("Type")}</span>
+                                <span className="font-medium">{uiText(selectedHex.type || selectedHex.platformName || "Unknown")}</span>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">Status</span>
+                                <span className="text-muted-foreground">{uiText("Status")}</span>
                                 <Badge
                                     variant="outline"
                                     className={
@@ -444,21 +444,21 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                                                 : 'bg-[#6C757D]/10 text-[#6C757D] border-[#6C757D]/30'
                                     }
                                 >
-                                    {getProtectionStatus(selectedHex.lastRestorePoint, rpoThresholdHours) === 'protected' ? 'Protected' :
-                                        getProtectionStatus(selectedHex.lastRestorePoint, rpoThresholdHours) === 'unprotected' ? 'Unprotected' : 'Out of Scope'}
+                                    {getProtectionStatus(selectedHex.lastRestorePoint, rpoThresholdHours) === 'protected' ? uiText("Protected") :
+                                        getProtectionStatus(selectedHex.lastRestorePoint, rpoThresholdHours) === 'unprotected' ? uiText("Unprotected") : uiText("Out of Scope")}
                                 </Badge>
                             </div>
                             <div className="flex justify-between">
-                                <span className="text-muted-foreground">Last Protected</span>
+                                <span className="text-muted-foreground">{uiText("Last Protected")}</span>
                                 <span className="font-medium">
                                     {selectedHex.lastRestorePoint
-                                        ? new Date(selectedHex.lastRestorePoint).toLocaleString()
-                                        : 'Never'}
+                                        ? new Date(selectedHex.lastRestorePoint).toLocaleString(locale)
+                                        : uiText("Never")}
                                 </span>
                             </div>
                             {selectedHex.restorePointsCount !== undefined && (
                                 <div className="flex justify-between">
-                                    <span className="text-muted-foreground">Restore Points</span>
+                                    <span className="text-muted-foreground">{uiText("Restore Points")}</span>
                                     <span className="font-medium">{selectedHex.restorePointsCount}</span>
                                 </div>
                             )}
@@ -468,7 +468,7 @@ export function HexGridProtectionView({ data, loading }: HexGridProtectionViewPr
                                     passHref
                                 >
                                     <Button variant="ghost" size="sm" className="h-8 gap-1 text-muted-foreground hover:text-foreground">
-                                        Details
+                                        {uiText("Details")}
                                         <ArrowUpRight className="h-3.5 w-3.5" />
                                     </Button>
                                 </Link>

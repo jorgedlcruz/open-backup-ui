@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import { useI18n } from '@/components/providers/i18n-provider'
 import { enumLabel } from '@/lib/i18n/presentation'
@@ -210,7 +210,7 @@ export function CreateBackupCopyWizard() {
                     {step === 1 && (
                         <div className="space-y-4 max-w-xl">
                             <div className="space-y-2">
-                                <Label htmlFor="name">{t("Job Name")} <span className="text-red-500">*</span></Label>
+                                <Label htmlFor="name">{t("Job Name")} <span className="text-ops-danger">*</span></Label>
                                 <Input
                                     id="name"
                                     value={name}
@@ -220,7 +220,7 @@ export function CreateBackupCopyWizard() {
                                     }}
                                     placeholder={t("e.g. Backup Copy to Offsite")}
                                 />
-                                {nameError && <p className="text-sm text-red-500 mt-1">{nameError && backupCopyMessage(t,nameError)}</p>}
+                                {nameError && <p className="text-sm text-ops-danger mt-1">{nameError && backupCopyMessage(t,nameError)}</p>}
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="description">{t("Description")}</Label>
@@ -248,7 +248,7 @@ export function CreateBackupCopyWizard() {
                                 <h3 className="text-lg font-medium border-b pb-2">{t("Target Repository")}</h3>
                                 <div className="space-y-2">
                                     <Label htmlFor="repository" className="flex items-center">
-                                        <HardDrive className="h-4 w-4 mr-2" /> {t("Backup Repository")} <span className="text-red-500 ml-1">*</span>
+                                        <HardDrive className="h-4 w-4 mr-2" /> {t("Backup Repository")} <span className="text-ops-danger ml-1">*</span>
                                     </Label>
                                     {loadingRepos ? (
                                         <div className="flex items-center h-10 px-3 border rounded-md bg-muted/50 text-muted-foreground">
@@ -273,7 +273,7 @@ export function CreateBackupCopyWizard() {
                             <div className="space-y-4">
                                 <h3 className="text-lg font-medium border-b pb-2">{t("Retention Policy")}</h3>
                                 <div className="space-y-2 max-w-xs">
-                                    <Label htmlFor="retentionDays">{t("Restore points to keep (Days)")} <span className="text-red-500 ml-1">*</span></Label>
+                                    <Label htmlFor="retentionDays">{t("Restore points to keep (Days)")} <span className="text-ops-danger ml-1">*</span></Label>
                                     <Input
                                         id="retentionDays"
                                         type="number"
@@ -360,7 +360,7 @@ export function CreateBackupCopyWizard() {
                                 <div className="space-y-4">
                                     <div>
                                         <span className="font-semibold block text-muted-foreground mb-1">{t("Target Repository")}</span>
-                                        <div>{repositories.find(r => r.id === repositoryId)?.name || repositoryId || <span className="text-red-500">{t("Not selected")}</span>}</div>
+                                        <div>{repositories.find(r => r.id === repositoryId)?.name || repositoryId || <span className="text-ops-danger">{t("Not selected")}</span>}</div>
                                     </div>
                                     <div>
                                         <span className="font-semibold block text-muted-foreground mb-1">{t("Retention")}</span>
@@ -378,7 +378,7 @@ export function CreateBackupCopyWizard() {
                             </div>
 
                             {submitStatus === 'error' && (
-                                <div className="p-4 bg-red-50 text-red-600 rounded-md flex items-start border border-red-200">
+                                <div className="p-4 bg-ops-danger/10 text-ops-danger rounded-md flex items-start border border-ops-danger/30">
                                     <XCircle className="h-5 w-5 mr-2 shrink-0 mt-0.5" />
                                     <div>
                                         <p className="font-medium">{t("Job Creation Failed")}</p>
@@ -388,7 +388,7 @@ export function CreateBackupCopyWizard() {
                             )}
 
                             {submitStatus === 'success' && (
-                                <div className="p-4 bg-green-50 text-green-600 rounded-md flex items-start border border-green-200">
+                                <div className="p-4 bg-ops-success/10 text-ops-success rounded-md flex items-start border border-ops-success/30">
                                     <CheckCircle2 className="h-5 w-5 mr-2 shrink-0 mt-0.5" />
                                     <div>
                                         <p className="font-medium">{t("Job Created Successfully")}</p>
@@ -422,7 +422,6 @@ export function CreateBackupCopyWizard() {
                         <Button
                             onClick={handleSubmit}
                             disabled={isSubmitting || submitStatus === 'success'}
-                            className="bg-green-600 hover:bg-green-700"
                         >
                             {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                             {submitStatus === 'success' ? t("Created and Enabled") : t("Finish & Create")}

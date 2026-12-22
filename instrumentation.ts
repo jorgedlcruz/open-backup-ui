@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export async function register() {
   if(process.env.NEXT_RUNTIME==='nodejs'&&process.env.NEXT_PHASE!=='phase-production-build') {
     const {startCapacityCollector}=await import('./lib/server/capacity-collector')
@@ -9,5 +9,7 @@ export async function register() {
     startSessionThroughputCollector()
     const {startInspectionWarmup}=await import('./lib/server/inspection-warm-schedule')
     startInspectionWarmup()
+    const { startAzureCostCollector } = await import('./lib/server/azure-cost-collector')
+    startAzureCostCollector()
   }
 }

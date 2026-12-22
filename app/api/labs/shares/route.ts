@@ -1,12 +1,12 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { NextRequest } from 'next/server'
 import { listShares, opaqueToken, publishSchema, publishShare, ShareError } from '@/lib/server/kiosk-shares'
-import { cookieOptions, failure, json, linkInfo, managedSource, m365SourceInfo, OWNER_COOKIE, ownerCookie, publicationSources, readBody, sameOrigin } from '@/lib/server/kiosk-http'
+import { azureSourceInfo, cookieOptions, failure, json, linkInfo, managedSource, m365SourceInfo, OWNER_COOKIE, ownerCookie, publicationSources, readBody, sameOrigin } from '@/lib/server/kiosk-http'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export async function GET(request: NextRequest) {
-  try { const source = managedSource(request), owner = ownerCookie(request); return json({ shares: owner ? (await listShares(owner, source.id)).map(r => linkInfo(r, request)) : [], m365Source: m365SourceInfo(request) }) }
+  try { const source = managedSource(request), owner = ownerCookie(request); return json({ shares: owner ? (await listShares(owner, source.id)).map(r => linkInfo(r, request)) : [], m365Source: m365SourceInfo(request), azureSource: azureSourceInfo(request) }) }
   catch (error) { return failure(error) }
 }
 export async function POST(request: NextRequest) {

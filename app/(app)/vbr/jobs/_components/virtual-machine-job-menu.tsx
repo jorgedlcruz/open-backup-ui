@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import Link from 'next/link'
 import { ExternalLink, Server, type LucideIcon } from 'lucide-react'
 import { InventoryTileIcon } from '@/components/inventory-catalog/tile-icon'

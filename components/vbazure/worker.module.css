@@ -1,0 +1,52 @@
+/* Open Backup UI v1.6.0 */
+.stat { cursor:default }
+.stat:hover { border-color:var(--border) }
+.panels {
+  display:grid; grid-template-columns:minmax(0,1.45fr) minmax(350px,1fr); gap:18px;
+  margin-bottom:20px; font-size:var(--ops-small,12px); font-variant-numeric:tabular-nums;
+}
+.regions { overflow:auto; max-height:345px; padding:0 20px }
+.regionRow {
+  width:100%; display:grid; align-items:center; text-align:left;
+  grid-template-columns:minmax(100px,1.2fr) minmax(100px,1.5fr) minmax(65px,.6fr) minmax(42px,.45fr) 14px;
+  gap:12px; padding:11px 0; border-bottom:1px solid var(--border);
+}
+.head,.regionRow small,.legend,.wait span,.signals p {
+  color:var(--muted-foreground); font-size:var(--ops-caption,11px); line-height:1.5;
+}
+.regionRow small { display:block; margin-top:2px }
+.regionRow strong { font-weight:600 }
+.regionRow span { overflow-wrap:anywhere }
+.regionRow span:nth-child(3),.regionRow span:nth-child(4) { text-align:right; white-space:nowrap }
+button.regionRow { cursor:pointer }
+button.regionRow:focus-visible { outline:2px solid var(--ops-accent); outline-offset:-2px }
+button.regionRow:hover strong,button.regionRow:hover svg { color:var(--ops-accent) }
+.head { padding-top:0 }
+.legend,.legend span,.wait span,.signal { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.legend { gap:16px; margin:14px 0 17px }
+.legend span::before { content:""; width:9px; height:9px; border-radius:2px }
+.track { background:color-mix(in srgb,var(--muted-foreground) 10%,transparent); overflow:hidden; border-radius:5px }
+.track,.track i,.track b { display:block; height:12px }
+.track b,.legend span:first-child::before { background:var(--ops-chart-active) }
+.track i,.legend span:last-child::before { background:color-mix(in srgb,var(--ops-chart-active) 35%,transparent) }
+.signals { padding:0 20px 10px; overflow-wrap:anywhere }
+.wait { display:grid; grid-template-columns:1fr 1fr; margin:5px 0 22px }
+.wait > div + div { border-left:1px solid var(--border); padding-left:18px }
+.wait strong { font-size:clamp(20px,1.8vw,28px); font-weight:600; letter-spacing:-.6px; display:block; margin-top:7px }
+.signal { border-top:1px solid var(--border); padding:15px 0 }
+.signal > svg { color:var(--muted-foreground) }
+.signal > span:first-of-type { flex:1 }
+.signals p { margin-bottom:12px }
+.network { padding:16px 0; margin-top:8px; border-top:1px solid var(--border) }
+.member { width:100%; cursor:pointer; text-align:left }
+.pair { display:contents }
+@media (max-width:1150px) {
+  .panels { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:610px) {
+  .regionRow { grid-template-columns:minmax(85px,1fr) 60px 40px 14px; gap:6px }
+  .head span:nth-child(2) { display:none }
+  .track { grid-row:2; grid-column:1/-1 }
+  .regions,.signals { padding-inline:14px }
+  .wait > div + div { padding-left:12px }
+}

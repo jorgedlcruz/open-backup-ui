@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import fs from 'fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { withFileLease } from './file-lease';
@@ -24,7 +24,7 @@ export interface VBRSource {
     authMethod?: 'password' | 'application';
     password?: string; // Only used internally, never returned in list
     protocol: string;
-    platform: 'vbr' | 'vb365' | 'vro' | 'one' | 'kasten';
+    platform: 'vbr' | 'vb365' | 'vbazure' | 'vro' | 'one' | 'kasten';
     name?: string;
     hasCredentials?: boolean;
 }
@@ -203,6 +203,18 @@ export const configStore = {
             } catch { return null; }
         }
 
+        if (id === 'env-vbazure' && process.env.VBAZURE_API_URL) {
+            try {
+                const url = new URL(process.env.VBAZURE_API_URL);
+                if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/') return null;
+                return {
+                    id, platform: 'vbazure', protocol: 'https', host: url.hostname, port: Number(url.port || 443),
+                    username: process.env.VBAZURE_USERNAME || '',
+                    password: includePassword ? process.env.VBAZURE_PASSWORD : undefined,
+                    hasCredentials: !!process.env.VBAZURE_PASSWORD,
+                };
+            } catch { return null; }
+        }
         if (id === 'env-one' || id === 'env-vro') {
             const prefix = id === 'env-one' ? 'VEEAM_ONE' : 'VRO';
             const value = process.env[`${prefix}_API_URL`];

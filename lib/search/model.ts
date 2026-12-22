@@ -1,6 +1,7 @@
-// Open Backup UI v1.5.0
-export type SearchPlatform = 'vbr' | 'vb365'
-export type SearchKind = 'VBR Workload' | 'VBR Job' | 'VB365 Job' | 'VB365 Item' | 'VBR Repository' | 'VB365 Repository'
+// Open Backup UI v1.6.0
+export type SearchPlatform = 'vbr' | 'vb365' | 'vbazure'
+export const searchKinds = ['VBR Workload', 'VBR Job', 'VB365 Job', 'VB365 Item', 'VBR Repository', 'VB365 Repository', 'VBAzure Item'] as const
+export type SearchKind = typeof searchKinds[number]
 export const searchScopes = ['all', 'workloads', 'jobs', 'repositories'] as const
 export type SearchScope = typeof searchScopes[number]
 export type SearchSignal = { label: string; tone: 'success' | 'warning' | 'danger' | 'active' | 'neutral' }
@@ -13,8 +14,8 @@ export type SearchItem = SearchResult & { terms: string; detail?: { objectType: 
 export type SearchIndex = { items: SearchItem[]; warnings: string[]; complete: boolean; fetchedAt: string }
 export type SearchResponse = { results: SearchResult[]; total: number; warnings: string[]; fetchedAt: string }
 export type PreviewResponse = { result: SearchResult; warnings: string[]; complete: boolean; fetchedAt: string }
-export const platformLabels: Record<SearchPlatform, string> = { vbr: 'VBR', vb365: 'Microsoft 365' }
-export const resultPlatform = (result: Pick<SearchResult, 'type'>): SearchPlatform => result.type.startsWith('VBR ') ? 'vbr' : 'vb365'
+export const platformLabels: Record<SearchPlatform, string> = { vbr: 'VBR', vb365: 'Microsoft 365', vbazure: 'Microsoft Azure' }
+export const resultPlatform = (result: Pick<SearchResult, 'type'>): SearchPlatform => result.type.startsWith('VBR ') ? 'vbr' : result.type === 'VBAzure Item' ? 'vbazure' : 'vb365'
 export const resultScope = (result: Pick<SearchResult, 'type'>): SearchScope => result.type.endsWith('Job') ? 'jobs' : result.type.endsWith('Repository') ? 'repositories' : 'workloads'
 export const actionLabel = (result: Pick<SearchResult, 'type'>) => resultScope(result) === 'jobs' ? 'Inspect job & sessions' : resultScope(result) === 'repositories' ? 'Inspect repository' : 'Inspect recovery points'
 export function publicResult({ key, id, name, type, url, description, signal, facts, note, lazy }: SearchItem): SearchResult {

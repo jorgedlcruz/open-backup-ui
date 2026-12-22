@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { useMemo, useState } from "react"
 import { ResponsiveContainer, Sankey, Tooltip, Layer, Rectangle } from "recharts"
@@ -28,6 +29,7 @@ const COLORS = [
 ]
 
 export function ProtectedDataSankey({ data }: ProtectedDataSankeyProps) {
+  const { t } = useI18n()
     const [visibleCount, setVisibleCount] = useState(20)
     const [highlightedNames, setHighlightedNames] = useState<Set<string> | null>(null)
 
@@ -57,7 +59,7 @@ export function ProtectedDataSankey({ data }: ProtectedDataSankeyProps) {
         }))
 
         const totalNode = {
-            name: "Total Backup Size",
+            name: t("Total backup size"),
             originalName: "Total Backup Size",
             value: totalSize,
             fill: "#10b981"
@@ -97,7 +99,7 @@ export function ProtectedDataSankey({ data }: ProtectedDataSankeyProps) {
         ]
 
         return { nodes, links, totalWorkloads: sortedWorkloads.length }
-    }, [data, visibleCount])
+    }, [data, visibleCount, t])
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const onMouseEnter = (nodeData: any) => {
@@ -209,7 +211,7 @@ export function ProtectedDataSankey({ data }: ProtectedDataSankeyProps) {
     if (nodes.length === 0) {
         return (
             <Card className="h-[600px] flex items-center justify-center text-muted-foreground">
-                No storage data available for visualization.
+                {t("No storage data available for visualization.")}
             </Card>
         )
     }
@@ -235,18 +237,18 @@ export function ProtectedDataSankey({ data }: ProtectedDataSankeyProps) {
                                     if (!isLink) {
                                         return (
                                             <div className="bg-popover border text-popover-foreground px-3 py-2 rounded-md shadow-md text-sm z-50">
-                                                <span className="font-semibold block mb-1">{data.payload.originalName}</span>
+                                                <span className="font-semibold block mb-1">{data.payload.originalName === "Total Backup Size" ? t("Total backup size") : data.payload.originalName}</span>
                                                 <div className="text-muted-foreground">
-                                                    Size: <span className="text-foreground font-mono">{formatBytes(Number(data.value || 0))}</span>
+                                                    {t("Size:")} <span className="text-foreground font-mono">{formatBytes(Number(data.value || 0))}</span>
                                                 </div>
                                             </div>
                                         )
                                     } else {
                                         return (
                                             <div className="bg-popover border text-popover-foreground px-3 py-2 rounded-md shadow-md text-sm z-50">
-                                                <span className="block mb-1">{data.payload.source.originalName} → {data.payload.target.originalName}</span>
+                                                <span className="block mb-1">{data.payload.source.originalName === "Total Backup Size" ? t("Total backup size") : data.payload.source.originalName} → {data.payload.target.originalName === "Total Backup Size" ? t("Total backup size") : data.payload.target.originalName}</span>
                                                 <div className="text-muted-foreground">
-                                                    Size: <span className="font-mono text-foreground">{formatBytes(Number(data.value || 0))}</span>
+                                                    {t("Size:")} <span className="font-mono text-foreground">{formatBytes(Number(data.value || 0))}</span>
                                                 </div>
                                             </div>
                                         )
@@ -264,11 +266,11 @@ export function ProtectedDataSankey({ data }: ProtectedDataSankeyProps) {
                             onClick={() => setVisibleCount(prev => prev + 50)}
                             className="w-full max-w-xs"
                         >
-                            Load More Workloads ({visibleCount} of {totalWorkloads})
+                            {t("Load more workloads ({count} of {total})", { count: visibleCount, total: totalWorkloads })}
                         </Button>
                     ) : (
                         <div className="text-xs text-muted-foreground">
-                            Showing all {totalWorkloads} workloads
+                            {t("Showing all {count} workloads", { count: totalWorkloads })}
                         </div>
                     )}
                 </div>

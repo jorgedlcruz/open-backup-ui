@@ -1,6 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
-import { useI18n } from '@/components/providers/i18n-provider'
+// Open Backup UI v1.6.0
+import { Trans, useI18n } from '@/components/providers/i18n-provider'
 
 import { FilterFields,GridColumnChoice,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
@@ -108,15 +108,15 @@ export const columns: ColumnDef<VBMProtectedItem>[] = [
             const item = row.original;
             if (item.type === 'User') {
                 // Try to find email from mailboxes if available
-                const email = item.mailboxes?.[0]?.email || "No email"
-                return <div className="text-sm text-muted-foreground truncate max-w-[300px]" title={email}>{email}</div>
+                const email = item.mailboxes?.[0]?.email
+                return <div className="text-sm text-muted-foreground truncate max-w-[300px]" title={email || undefined}>{email || <Trans>{"No email"}</Trans>}</div>
             }
             if (item.type === 'Site') {
                 return <div className="text-sm text-muted-foreground truncate max-w-[300px]" title={item.url}>{item.url}</div>
             }
             if (item.type === 'Group') {
-                const email = item.mailboxes?.[0]?.email || "No email"
-                return <div className="text-sm text-muted-foreground truncate max-w-[300px]" title={email}>{email}</div>
+                const email = item.mailboxes?.[0]?.email
+                return <div className="text-sm text-muted-foreground truncate max-w-[300px]" title={email || undefined}>{email || <Trans>{"No email"}</Trans>}</div>
             }
             if (item.type === 'Team') {
                 return <div className="text-sm text-muted-foreground truncate max-w-[300px]" title={item.description}>{item.description}</div>
@@ -160,10 +160,10 @@ export function VBMProtectedItemsTable({ data, loading, /* organizations */ }: V
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Type</TableHead>
-                            <TableHead>Organization</TableHead>
-                            <TableHead>Details</TableHead>
+                            <TableHead>{uiText("Name")}</TableHead>
+                            <TableHead>{uiText("Type")}</TableHead>
+                            <TableHead>{uiText("Organization")}</TableHead>
+                            <TableHead>{uiText("Details")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -195,7 +195,7 @@ export function VBMProtectedItemsTable({ data, loading, /* organizations */ }: V
                         className="h-8 w-[150px] lg:w-[250px]"
                     /></>} onClear={()=>{table.resetColumnFilters();table.setGlobalFilter('')}} filters={<FilterFields>{table.getColumn("type") && <><DataTableFacetedFilter
                             column={table.getColumn("type")}
-                            title="Type"
+                            title={uiText("Type")}
                             options={[
                                 { label: "User", value: "User", icon: User },
                                 { label: "Group", value: "Group", icon: Users },
@@ -205,13 +205,13 @@ export function VBMProtectedItemsTable({ data, loading, /* organizations */ }: V
                         /></>}
 {table.getColumn("backedUpOrganizationId") && <><DataTableFacetedFilter
                             column={table.getColumn("backedUpOrganizationId")}
-                            title="Organization"
+                            title={uiText("Organization")}
                             options={uniqueOrgs.map(org => ({
                                 label: org,
                                 value: org,
                                 icon: Building2
                             }))}
-                        /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+                        /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
                         {table
                             .getAllColumns()
                             .filter((column) => typeof column.accessorFn !== "undefined" && column.getCanHide())
@@ -253,7 +253,7 @@ export function VBMProtectedItemsTable({ data, loading, /* organizations */ }: V
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={columns.length} className="h-24 text-center">
-                                    No results.
+                                    {uiText("No results")}
                                 </TableCell>
                             </TableRow>
                         )}
@@ -261,7 +261,7 @@ export function VBMProtectedItemsTable({ data, loading, /* organizations */ }: V
                 </Table>
             </div>
 <div className="text-xs text-muted-foreground">
-                Showing {table.getRowModel().rows.length} protected items
+                {uiText("Showing")} {table.getRowModel().rows.length} {uiText("protected items")}
             </div>
 </FilterWorkspace></div>
     )

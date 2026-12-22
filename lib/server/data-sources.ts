@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
@@ -6,7 +6,7 @@ import { CATALOG_BUSY, configStore, SINGLE_VBR_CONFLICT, type VBRSource } from '
 import { tokenManager } from './token-manager'
 import { applicationGrant } from './application-grant'
 import { getChunkedCookie, setChunkedCookie, deleteChunkedCookie } from '../utils/cookie-manager'
-import { connectInput, editInput, endpoint, normalizePlatform, sessionKeys, sourceId, sourceInput, unchecked, type Source, type Row, type Platform } from '../data-sources/model'
+import { azureSelection, azureDisconnected, connectInput, editInput, endpoint, normalizePlatform, sessionKeys, sourceId, sourceInput, unchecked, type Source, type Row, type Platform } from '../data-sources/model'
 import { probe, transportDiagnostic } from '../data-sources/probe'
 import { vbrLoginRevision } from '../vbr/version-response'
 import { ConnectionChecks } from '../data-sources/connection-summary'
@@ -32,15 +32,16 @@ function selected(source:Pick<Source,'id'|'type'|'url'>, jar:Jar) {
 }
 export function catalog(jar:Jar, strict=false):Source[] {
   const stored=configStore.getAll(strict), all=[...stored]
-  for(const id of ['env-vbr','env-vb365','env-one','env-vro']) {
+  for(const id of ['env-vbr','env-vb365','env-vbazure','env-one','env-vro']) {
     const source=configStore.getById(id)
     if(source && !all.some(row=>row.platform===source.platform && sourceUrl(row)===sourceUrl(source))) all.push(source)
   }
+  const azureId = azureSelection(jar, all)
   return all.map(source=>{
     const type=normalizePlatform(source.platform),url=sourceUrl(source)
     const row:Source={id:source.id,type,name:source.name || url,url,username:source.username || '',hasCredentials:!!source.hasCredentials || !!source.password,managed:source.id.startsWith('env-') ? 'environment':'saved',selected:false}
     if (type === 'vbr') row.authMethod = source.authMethod || 'password'
-    row.selected=selected(row,jar); return row
+    row.selected=type==='vbazure' ? row.hasCredentials && row.id===azureId : selected(row,jar); return row
   })
 }
 export async function sourcesForClient() {
@@ -76,9 +77,9 @@ async function check(source:Source,jar:Jar,request:NextRequest,background=false)
   if(sourceUrl(original)!==source.url || normalizePlatform(original.platform)!==source.type)throw new SourceError('Configuration changed during the check. Refresh to retry.',409)
   let token:string|null=null
   let authFailure:SourceError|null=null
-  if(!background && (source.type==='vbr' || source.type==='vb365')) token=await tokenManager.getToken(source.id)
+  if(!background && (source.type==='vbr' || source.type==='vb365' || source.type==='vbazure')) token=await tokenManager.getToken(source.id)
   else { const cached=tokenManager.peek(source.id); if(cached && cached.expiresAt>Date.now()/1000)token=cached.accessToken }
-  if(!token && original.authMethod!=='application')token=cookieToken(source, jar)
+  if(!token && source.type!=='vbazure' && original.authMethod!=='application')token=cookieToken(source, jar)
   if(!background && !token && source.hasCredentials && (source.type==='one' || source.type==='vro')) {
     try {const login=await authenticateSource(original,request);if(!sameConnection(original,resolve(source.id)))throw new SourceError('Configuration changed during authentication. Refresh to retry.',409);token=login.token;tokenManager.remember(source.id,token,login.expiresIn)}
     catch(error){if(error instanceof SourceError)authFailure=error}
@@ -138,19 +139,21 @@ export async function readSources(request:NextRequest) {
   }catch(error){return safeError(error)}
 }
 async function clearSession(source:Source,jar:Jar) {
-  if(!selected(source,jar))return
+  if(!source.selected && !selected(source,jar))return
   const keys=sessionKeys[source.type]
   jar.delete(keys.id);jar.delete(`${keys.token}_url`);await deleteChunkedCookie(jar,keys.token)
 }
 async function bindSession(source:VBRSource,token:string,jar:Jar,request:NextRequest) {
   const type=normalizePlatform(source.platform),keys=sessionKeys[type],options={httpOnly:true,secure:isSecureApplicationRequest(request),sameSite:'lax' as const,path:'/',maxAge:604800}
+  if(type==='vbazure')jar.delete(azureDisconnected)
   jar.set(keys.id,source.id,options);jar.set(`${keys.token}_url`,sourceUrl(source),options)
-  if(type==='vbr' || type==='vb365')await deleteChunkedCookie(jar,keys.token)
+  if(type==='vbr' || type==='vb365' || type==='vbazure')await deleteChunkedCookie(jar,keys.token)
   else await setChunkedCookie(jar,keys.token,token,{...options,maxAge:28800})
 }
 export async function authenticateSource(source:VBRSource,request:NextRequest) {
   const type=normalizePlatform(source.platform),path=type==='vb365' ? '/v7/Token':type==='one' ? '/api/token':type==='kasten' ? '/api/v1/auth':'/api/oauth2/token'
   if(!source.username || !source.password)throw new SourceError('Enter a username and password to connect this source.',401)
+  if(type==='vbazure' && source.protocol!=='https')throw new SourceError('Use HTTPS for the Azure appliance.')
   const application=source.authMethod==='application'
   if(application && (type!=='vbr' || source.protocol!=='https'))throw new SourceError('Application sign-in requires an HTTPS VBR source.')
   function failed(code:string,message:string,status:number,upstreamStatus?:number) {
@@ -182,6 +185,38 @@ export async function authenticateSource(source:VBRSource,request:NextRequest) {
   const expiresIn=typeof data.expires_in==='number' && Number.isFinite(data.expires_in) && data.expires_in>0 ? data.expires_in:null
   return {token,expiresIn}
 }
+
+// Connect authenticates before storing a new appliance. Subsequent sign-ins and
+// edits use the same managed-source path as Settings → Data sources.
+export async function connectAzure(request: NextRequest) {
+  try {
+    sameOrigin(request)
+    const {url, name = '', ...credentials} = await request.json()
+    const parsed = sourceInput.safeParse({type: 'vbazure', url, name})
+    const grant = connectInput.safeParse(credentials)
+    if (!parsed.success || parsed.data.url.protocol !== 'https') throw new SourceError('Use HTTPS for the Azure appliance.')
+    if (!grant.success || !('username' in grant.data)) throw new SourceError('Enter a username and password to connect this source.')
+    const address = parsed.data.url
+    const jar = await cookies()
+    function checkUnique() {
+      if (catalog(jar, true).some(row => row.type === 'vbazure' && row.url === address.url)) {
+        throw new SourceError('This platform and endpoint are already configured.', 409)
+      }
+    }
+    checkUnique()
+    const source: VBRSource = {
+      id: 'ds-' + randomUUID(), platform: 'vbazure', name: parsed.data.name || address.host,
+      host: address.host, port: address.port, protocol: address.protocol,
+      username: grant.data.username, password: grant.data.password,
+    }
+    const login = await authenticateSource(source, request)
+    await configStore.save(source, async () => checkUnique())
+    if (!tokenManager.remember(source.id, login.token, login.expiresIn, source)) throw new SourceError('This source changed during authentication. Refresh and reconnect.', 409)
+    await bindSession(source, login.token, jar, request)
+    return NextResponse.json({success:true, sourceId:source.id}, {headers})
+  } catch (error) { return safeError(error) }
+}
+
 export async function mutateSource(request:NextRequest,action:'add'|'edit'|'remove'|'connect'|'disconnect',id?:string) {
   try {
     sameOrigin(request)
@@ -189,6 +224,7 @@ export async function mutateSource(request:NextRequest,action:'add'|'edit'|'remo
     if(action==='add') {
       const parsed=sourceInput.safeParse(body);if(!parsed.success)throw new SourceError('Enter a valid platform, display name and server URL.')
       const value=parsed.data
+      if(value.type==='vbazure' && value.url.protocol!=='https')throw new SourceError('Use HTTPS for the Azure appliance.')
       const all=catalog(jar,true)
       if(value.type==='vbr' && all.some(row=>row.type==='vbr'))throw new SourceError(SINGLE_VBR_CONFLICT,409)
       if(all.some(row=>row.type===value.type && row.url===value.url.url))throw new SourceError('This platform and endpoint are already configured.',409)
@@ -196,12 +232,17 @@ export async function mutateSource(request:NextRequest,action:'add'|'edit'|'remo
       await configStore.save(source);return NextResponse.json({success:true,id:source.id},{status:201,headers})
     }
     const original=resolve(id || ''),type=normalizePlatform(original.platform),row=catalog(jar).find(row=>row.id===original.id) || {id:original.id,type,url:sourceUrl(original),selected:false} as Source
-    if(action==='disconnect') {await clearSession(row,jar);return NextResponse.json({success:true},{headers})}
+    if(action==='disconnect') {
+      await clearSession(row,jar)
+      if(type==='vbazure' && row.selected)jar.set(azureDisconnected,'1',{httpOnly:true,secure:isSecureApplicationRequest(request),sameSite:'lax',path:'/',maxAge:604800})
+      return NextResponse.json({success:true},{headers})
+    }
     if((action==='edit' || action==='remove') && original.id.startsWith('env-'))throw new SourceError('This source is managed by environment configuration. Update it on the server.',409)
     if(action==='remove') {await configStore.delete(original.id);tokenManager.forget(original.id);await clearSession(row,jar);return NextResponse.json({success:true},{headers})}
     if(action==='edit') {
       const parsed=editInput.safeParse(body);if(!parsed.success)throw new SourceError('Enter a valid display name and server URL.')
       const value=parsed.data,changed=value.url.url!==sourceUrl(original)
+      if(type==='vbazure' && value.url.protocol!=='https')throw new SourceError('Use HTTPS for the Azure appliance.')
       if(catalog(jar).some(other=>other.id!==original.id && other.type===type && other.url===value.url.url))throw new SourceError('This platform and endpoint are already configured.',409)
       await configStore.save({...original,name:value.name,host:value.url.host,port:value.url.port,protocol:value.url.protocol,...(changed ? {password:undefined,username:''}:{})},async()=>{
         if(!sameConnection(original,resolve(original.id)))throw new SourceError('Configuration changed during the check. Refresh to retry.',409)

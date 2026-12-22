@@ -1,14 +1,13 @@
-// Open Backup UI v1.5.0
-import type { SearchKind, SearchResult } from './model'
+// Open Backup UI v1.6.0
+import { resultPlatform, searchKinds, type SearchKind, type SearchResult } from './model'
 
 export type RecentResult = Pick<SearchResult, 'key' | 'name' | 'type'>
-const kinds: SearchKind[] = ['VBR Workload', 'VBR Job', 'VB365 Job', 'VB365 Item', 'VBR Repository', 'VB365 Repository']
 export function readRecents(value: unknown): RecentResult[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<string>()
   return value.flatMap(row => {
-    if (!row || typeof row.key !== 'string' || row.key.length > 8192 || typeof row.name !== 'string' || row.name.length > 2048 || !kinds.includes(row.type) || seen.has(row.key)) return []
-    if (!row.key.startsWith(row.type.startsWith('VBR ') ? 'vbr:' : 'vb365:')) return []
+    if (!row || typeof row.key !== 'string' || row.key.length > 8192 || typeof row.name !== 'string' || row.name.length > 2048 || !searchKinds.includes(row.type) || seen.has(row.key)) return []
+    if (!row.key.startsWith(resultPlatform(row) + ':')) return []
     seen.add(row.key)
     // No destination URLs, health facts, or credentials are persisted. A recent
     // result must be resolved again against the current authenticated source.

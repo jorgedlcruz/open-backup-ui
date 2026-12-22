@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { randomUUID } from 'node:crypto'
 import { isIPv4 } from 'node:net'
 import { z } from 'zod'

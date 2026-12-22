@@ -1,11 +1,11 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import * as React from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { OpenBackupLogo } from "@/components/brand/open-backup-logo"
-import { BookOpen, ChevronDown, Briefcase, Server, Shield, ShieldCheck, LayoutDashboard, PanelsTopLeft, Database, FileKey, Palette, Blocks, UserRoundCog, Building2, Bell, FileText, Star, ShieldAlert, Activity, Sparkles, Network, Aperture, Menu, X, Settings, ArrowLeft, ArrowDownCircle, Users, Plug } from "lucide-react"
+import { ChevronDown, Briefcase, Server, Shield, ShieldCheck, LayoutDashboard, PanelsTopLeft, Database, FileKey, Palette, Blocks, UserRoundCog, Building2, Bell, FileText, Star, ShieldAlert, Activity, Sparkles, Network, Aperture, Menu, X, Settings, ArrowLeft, ArrowDownCircle, Users, Plug } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import styles from "./mobile-navigation.module.css"
 import {
@@ -28,9 +28,10 @@ import {
 } from "@/components/ui/sidebar"
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible"
 import { ChevronRight, RotateCcw } from "lucide-react"
+import { azureJobSections, azureLenses, azureWorkspaces } from "@/lib/vbazure/navigation"
 import { defaultSectionNames, useSectionNames } from "@/lib/context/section-names-context"
 import { useI18n } from "@/components/providers/i18n-provider"
-import { lenses, lensForPath } from "@/lib/lens/navigation"
+import { lenses } from "@/lib/lens/navigation"
 import { navigationLabels } from "@/lib/navigation/breadcrumbs"
 import type { Platform } from "@/lib/data-sources/model"
 import { isSettingsPath, settingsReturnPath } from "@/lib/navigation/settings"
@@ -194,25 +195,6 @@ const analyticsItems = [
   },
 ]
 
-const documentationItems = [
-  {
-    title: "Veeam Backup & Replication",
-    href: "https://helpcenter.veeam.com/docs/backup/vsphere/overview.html",
-  },
-  {
-    title: "Veeam Recovery Orchestrator",
-    href: "https://helpcenter.veeam.com/docs/vro/userguide/overview.html",
-  },
-  {
-    title: "Veeam Backup for M365",
-    href: "https://helpcenter.veeam.com/docs/vbo365/guide/vbo_introduction.html",
-  },
-  {
-    title: "Kasten K10",
-    href: "https://docs.kasten.io/",
-  },
-]
-
 const settingsItems = [
   { title: "General", href: "/settings", icon: Settings },
   { title: "Data Sources", href: "/settings/data-sources", icon: Blocks },
@@ -248,7 +230,7 @@ function SettingsMenuGroup({ label, items, pathname }: { label: string; items: t
   </SidebarGroup>
 }
 
-function WorkspaceGroup({ section, label, children }: { section: Platform | "pulse" | "documentation"; label: string; children: React.ReactNode }) {
+function WorkspaceGroup({ section, label, children }: { section: Platform | "pulse"; label: string; children: React.ReactNode }) {
   const { t } = useI18n()
   const { state, isMobile } = useSidebar()
   const iconRail = !isMobile && state === "collapsed"
@@ -284,6 +266,47 @@ function WorkspaceGroup({ section, label, children }: { section: Platform | "pul
   </SidebarGroup>
 }
 
+function WorkspaceMenu({ id, label, href, items, icon: Icon, prefetch }: {
+  id: string
+  label: string
+  href: string
+  icon: typeof Aperture
+  items: readonly { id: string; title: string; href: string }[]
+  prefetch?: false
+}) {
+  const { t } = useI18n()
+  const { state, isMobile } = useSidebar()
+  const pathname = usePathname().replace(/\/$/, '')
+  // A section may include the parent collection. Keep detail routes in that
+  // collection unless a more specific child matches, such as SLAs.
+  const active = items.find(item => item.href === pathname) ??
+    items.find(item => item.href === href && pathname.startsWith(href + '/'))
+  const [open, setOpen] = React.useState(!!active)
+  React.useEffect(() => { if (active) setOpen(true) }, [active, pathname])
+  const expanded = open && (isMobile || state !== 'collapsed')
+
+  return <SidebarMenuItem>
+    <div className="relative flex items-center">
+      <SidebarMenuButton asChild isActive={!!active || pathname === href} tooltip={label} className="pr-8 group-data-[collapsible=icon]:pr-2">
+        <Link href={href} prefetch={false} aria-label={label} aria-current={active && !expanded ? (pathname===href?'page':'location') : undefined}
+          onClick={() => setOpen(true)}><Icon className="h-4 w-4"/><span>{label}</span></Link>
+      </SidebarMenuButton>
+      <button type="button" className="absolute right-1 rounded p-1 text-sidebar-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
+        aria-label={t(open ? 'Collapse {section}' : 'Expand {section}', { section: label })}
+        aria-expanded={expanded} aria-controls={id} onClick={() => setOpen(value => !value)}>
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`}/>
+      </button>
+    </div>
+    {expanded && <SidebarMenuSub id={id}>
+      {items.map(item => <SidebarMenuSubItem key={item.id}>
+        <SidebarMenuSubButton asChild isActive={active === item}>
+          <Link href={item.href} prefetch={prefetch} aria-current={active === item ? (pathname === item.href ? 'page' : 'location') : undefined}>{t(item.title)}</Link>
+        </SidebarMenuSubButton>
+      </SidebarMenuSubItem>)}
+    </SidebarMenuSub>}
+  </SidebarMenuItem>
+}
+
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   configuredPlatforms: readonly Platform[]
 }
@@ -307,9 +330,6 @@ export function AppSidebar({
   const jobsActive = pathname === '/vbr/jobs' || pathname.startsWith('/vbr/jobs/') || pathname.startsWith('/vbr/sessions/')
   const [jobsOpen, setJobsOpen] = React.useState(jobsActive)
   React.useEffect(() => { if (jobsActive) setJobsOpen(true) }, [jobsActive, pathname])
-  const activeLens = lensForPath(pathname)
-  const [lensOpen, setLensOpen] = React.useState(!!activeLens)
-  React.useEffect(() => { if (activeLens) setLensOpen(true) }, [activeLens])
   React.useEffect(() => { setOpenMobile(false) }, [pathname, setOpenMobile])
 
   function closeMobileMenu(event: React.KeyboardEvent) {
@@ -323,7 +343,7 @@ export function AppSidebar({
   const inSettings = isSettingsPath(pathname)
   const overviewActive = pathname === "/overview" || pathname === "/overview/workloads" || pathname === "/overview/history"
   const kioskActive = pathname === "/overview/kiosk-builder"
-  const kioskAvailable = configuredPlatforms.includes("vbr") || configuredPlatforms.includes("vb365")
+  const kioskAvailable = configuredPlatforms.some(platform => ['vbr', 'vb365', 'vbazure'].includes(platform))
   const [exitHref, setExitHref] = React.useState("/dashboard")
   const lastWorkspace = React.useRef<string | null>(null)
   React.useEffect(() => {
@@ -424,15 +444,7 @@ export function AppSidebar({
         {/* Veeam Backup & Replication Group */}
         {configuredPlatforms.includes("vbr") && <WorkspaceGroup section="vbr" label={sectionLabel('vbr')}>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <div className="relative flex items-center">
-                <SidebarMenuButton asChild isActive={!!activeLens || pathname === '/vbr/lens'} tooltip={t("Protection Lens")} className="pr-8 group-data-[collapsible=icon]:pr-2">
-                  <Link href="/vbr/lens" prefetch={false}><Aperture className="h-4 w-4"/><span>{t("Protection Lens")}</span></Link>
-                </SidebarMenuButton>
-                <button type="button" className="absolute right-1 rounded p-1 text-sidebar-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden" aria-label={t(lensOpen ? 'Collapse {section}' : 'Expand {section}', { section: t('Protection Lens') })} aria-expanded={lensOpen} aria-controls="sidebar-protection-lens" onClick={() => setLensOpen(!lensOpen)}><ChevronDown className={`h-4 w-4 transition-transform ${lensOpen ? '' : '-rotate-90'}`}/></button>
-              </div>
-              {lensOpen && <SidebarMenuSub id="sidebar-protection-lens">{lenses.map(lens => <SidebarMenuSubItem key={lens.id}><SidebarMenuSubButton asChild isActive={activeLens === lens.id}><Link href={lens.href} aria-current={activeLens === lens.id ? 'page' : undefined}>{t(lens.title)}</Link></SidebarMenuSubButton></SidebarMenuSubItem>)}</SidebarMenuSub>}
-            </SidebarMenuItem>
+            <WorkspaceMenu id="sidebar-protection-lens" icon={Aperture} label={t("Protection Lens")} href="/vbr/lens" items={lenses} />
             {vbrItems.map((item) => {
               if (item.href === '/vbr/jobs') {
                 return <SidebarMenuItem key={item.title}>
@@ -564,7 +576,23 @@ export function AppSidebar({
           </SidebarMenu>
         </WorkspaceGroup>}
 
-        {/* Veeam Recovery Orchestrator Group */}
+        {configuredPlatforms.includes("vbazure") && <WorkspaceGroup section="vbazure" label={sectionLabel('vbazure')}>
+          <SidebarMenu>
+            <WorkspaceMenu id="sidebar-azure-lens" icon={Aperture} label={t("Azure Lens")} href="/vbazure" items={azureLenses} prefetch={false} />
+            {azureWorkspaces.map(({id, href, title, icon: Icon}) => {
+              if (id === 'jobs') return <WorkspaceMenu key={href} id="sidebar-azure-jobs" icon={Icon} label={t(title)} href={href} items={azureJobSections} prefetch={false} />
+              const active = pathname === href || pathname.startsWith(href + '/') || (id === 'recovery' && pathname === '/vbazure/restore')
+              return <SidebarMenuItem key={href}>
+                <SidebarMenuButton asChild isActive={active} tooltip={t(title)}>
+                  <Link href={href} prefetch={false} aria-current={active ? (pathname === href ? "page" : "location") : undefined}>
+                    <Icon /><span>{t(title)}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            })}
+          </SidebarMenu>
+        </WorkspaceGroup>}
+
         {configuredPlatforms.includes("vro") && <WorkspaceGroup section="vro" label={sectionLabel('vro')}>
           <SidebarMenu>
             {vroItems.map((item) => (
@@ -616,22 +644,6 @@ export function AppSidebar({
             ))}
           </SidebarMenu>
         </WorkspaceGroup>}
-
-        {/* Documentation Group */}
-        <WorkspaceGroup section="documentation" label={sectionLabel('documentation')}>
-          <SidebarMenu>
-            {documentationItems.map((item) => (
-              <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton asChild>
-                  <a href={item.href} target="_blank" rel="noopener noreferrer">
-                    <BookOpen className="h-4 w-4" />
-                    <span>{t(item.title)}</span>
-                  </a>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </WorkspaceGroup>
         </>}
       </SidebarContent>
       <SidebarFooter className="shrink-0 border-t border-border">

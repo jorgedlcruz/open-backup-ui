@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { useEffect, useState } from "react"
 import {
@@ -89,6 +90,8 @@ export function AlarmDetailsSheet({
     currentIndex = 0,
     totalCount = 0
 }: AlarmDetailsSheetProps) {
+  const { t: uiText } = useI18n()
+
     const [template, setTemplate] = useState<AlarmTemplate | null>(null)
     const [loading, setLoading] = useState(false)
     const [resolving, setResolving] = useState(false)
@@ -135,7 +138,7 @@ export function AlarmDetailsSheet({
             <SheetContent className="w-3/4 sm:max-w-md p-0 gap-0 overflow-y-auto" side="right">
                 {/* Visually hidden title for accessibility */}
                 <VisuallyHidden>
-                    <SheetTitle>Alarm Details: {alarm.alarmName}</SheetTitle>
+                    <SheetTitle>{uiText("Alarm details")}: {alarm.alarmName}</SheetTitle>
                 </VisuallyHidden>
 
                 {/* Header */}
@@ -152,10 +155,10 @@ export function AlarmDetailsSheet({
                                 className="h-7 w-7"
                                 disabled={!hasPrevious}
                                 onClick={onNavigatePrevious}
-                                title="Previous alarm"
+                                title={uiText("Previous alarm")}
                             >
                                 <ChevronUp className="h-5 w-5" />
-                                <span className="sr-only">Previous</span>
+                                <span className="sr-only">{uiText("Previous")}</span>
                             </Button>
                             <Button
                                 variant="ghost"
@@ -163,10 +166,10 @@ export function AlarmDetailsSheet({
                                 className="h-7 w-7"
                                 disabled={!hasNext}
                                 onClick={onNavigateNext}
-                                title="Next alarm"
+                                title={uiText("Next alarm")}
                             >
                                 <ChevronDown className="h-5 w-5" />
-                                <span className="sr-only">Next</span>
+                                <span className="sr-only">{uiText("Next")}</span>
                             </Button>
                             {/* Counter indicator */}
                             {totalCount > 0 && (
@@ -177,7 +180,7 @@ export function AlarmDetailsSheet({
                             <div className="shrink-0 bg-border h-full w-[1px] mx-1"></div>
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onOpenChange(false)}>
                                 <X className="h-5 w-5" />
-                                <span className="sr-only">Close</span>
+                                <span className="sr-only">{uiText("Close")}</span>
                             </Button>
                         </div>
                     </div>
@@ -187,23 +190,23 @@ export function AlarmDetailsSheet({
                     {/* Alarm Details */}
                     <div className="space-y-0 divide-y">
                         <div className="my-1 flex w-full items-center justify-between gap-4 py-2 text-sm">
-                            <dt className="shrink-0 text-muted-foreground font-medium">Object</dt>
+                            <dt className="shrink-0 text-muted-foreground font-medium">{uiText("Object")}</dt>
                             <dd className="w-full text-right font-mono truncate" title={alarm.entityName}>{alarm.entityName}</dd>
                         </div>
                         <div className="my-1 flex w-full items-center justify-between gap-4 py-2 text-sm">
-                            <dt className="shrink-0 text-muted-foreground font-medium">Object type</dt>
+                            <dt className="shrink-0 text-muted-foreground font-medium">{uiText("Object type")}</dt>
                             <dd className="w-full text-right font-mono">{alarm.entityType}</dd>
                         </div>
                         <div className="my-1 flex w-full items-center justify-between gap-4 py-2 text-sm">
-                            <dt className="shrink-0 text-muted-foreground font-medium">Alarm name</dt>
+                            <dt className="shrink-0 text-muted-foreground font-medium">{uiText("Alarm name")}</dt>
                             <dd className="w-full text-right font-mono truncate" title={alarm.alarmName}>{alarm.alarmName}</dd>
                         </div>
                         <div className="my-1 flex w-full items-center justify-between gap-4 py-2 text-sm">
-                            <dt className="shrink-0 text-muted-foreground font-medium">Reason or Source</dt>
+                            <dt className="shrink-0 text-muted-foreground font-medium">{uiText("Reason or Source")}</dt>
                             <dd className="w-full text-right font-mono text-xs text-muted-foreground line-clamp-2" title={alarm.source}>{alarm.source || '-'}</dd>
                         </div>
                         <div className="my-1 flex w-full items-center justify-between gap-4 py-2 text-sm">
-                            <dt className="shrink-0 text-muted-foreground font-medium">Status</dt>
+                            <dt className="shrink-0 text-muted-foreground font-medium">{uiText("Status")}</dt>
                             <dd className="w-full text-right font-mono">
                                 <span className={`font-mono ${alarm.status === 'Error' ? 'text-red-500' :
                                     alarm.status === 'Warning' ? 'text-orange-500' :
@@ -214,7 +217,7 @@ export function AlarmDetailsSheet({
                             </dd>
                         </div>
                         <div className="my-1 flex w-full items-center justify-between gap-4 py-2 text-sm">
-                            <dt className="shrink-0 text-muted-foreground font-medium">Time</dt>
+                            <dt className="shrink-0 text-muted-foreground font-medium">{uiText("Time")}</dt>
                             <dd className="w-full text-right font-mono">{new Date(alarm.time || '').toLocaleString()}</dd>
                         </div>
                     </div>
@@ -222,7 +225,7 @@ export function AlarmDetailsSheet({
                     {/* Description */}
                     {alarm.description && (
                         <div className="space-y-2">
-                            <dt className="text-sm font-medium text-muted-foreground">Description</dt>
+                            <dt className="text-sm font-medium text-muted-foreground">{uiText("Description")}</dt>
                             <CopyableTextBlock html={alarm.description} />
                         </div>
                     )}
@@ -232,16 +235,16 @@ export function AlarmDetailsSheet({
                         <Popover open={resolvePopoverOpen} onOpenChange={setResolvePopoverOpen}>
                             <PopoverTrigger asChild>
                                 <Button variant="outline" className="w-full">
-                                    Resolve Alarm
+                                    {uiText("Resolve Alarm")}
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-80" align="center">
                                 <div className="space-y-4">
                                     <div className="space-y-2">
-                                        <Label htmlFor="resolve-comment" className="text-sm font-medium">Resolution Comment</Label>
+                                        <Label htmlFor="resolve-comment" className="text-sm font-medium">{uiText("Resolution Comment")}</Label>
                                         <Textarea
                                             id="resolve-comment"
-                                            placeholder="Enter reason for resolving..."
+                                            placeholder={uiText("Enter reason for resolving...")}
                                             value={comment}
                                             onChange={(e) => setComment(e.target.value)}
                                             rows={3}
@@ -255,7 +258,7 @@ export function AlarmDetailsSheet({
                                             className="flex-1"
                                             onClick={() => setResolvePopoverOpen(false)}
                                         >
-                                            Cancel
+                                            {uiText("Cancel")}
                                         </Button>
                                         <Button
                                             size="sm"
@@ -264,7 +267,7 @@ export function AlarmDetailsSheet({
                                             disabled={resolving || !comment.trim()}
                                         >
                                             {resolving && <Loader2 className="mr-2 h-3 w-3 animate-spin" />}
-                                            Resolve
+                                            {uiText("Resolve")}
                                         </Button>
                                     </div>
                                 </div>
@@ -274,7 +277,7 @@ export function AlarmDetailsSheet({
 
                     {/* Knowledge Base Section - Same style as Description */}
                     <div className="space-y-4 pt-4 border-t">
-                        <h3 className="text-sm font-medium text-muted-foreground">Knowledge Base</h3>
+                        <h3 className="text-sm font-medium text-muted-foreground">{uiText("Knowledge Base")}</h3>
 
                         {loading ? (
                             <div className="flex justify-center py-8">
@@ -284,28 +287,28 @@ export function AlarmDetailsSheet({
                             <div className="space-y-4">
                                 {template.knowledgeSummary && (
                                     <div className="space-y-2">
-                                        <dt className="text-sm font-medium text-muted-foreground">Summary</dt>
+                                        <dt className="text-sm font-medium text-muted-foreground">{uiText("Summary")}</dt>
                                         <CopyableTextBlock text={template.knowledgeSummary} />
                                     </div>
                                 )}
 
                                 {template.knowledgeCause && (
                                     <div className="space-y-2">
-                                        <dt className="text-sm font-medium text-muted-foreground">Cause</dt>
+                                        <dt className="text-sm font-medium text-muted-foreground">{uiText("Cause")}</dt>
                                         <CopyableTextBlock html={template.knowledgeCause} />
                                     </div>
                                 )}
 
                                 {template.knowledgeResolution && (
                                     <div className="space-y-2">
-                                        <dt className="text-sm font-medium text-muted-foreground">Resolution</dt>
+                                        <dt className="text-sm font-medium text-muted-foreground">{uiText("Resolution")}</dt>
                                         <CopyableTextBlock html={template.knowledgeResolution} />
                                     </div>
                                 )}
                             </div>
                         ) : (
                             <div className="text-center text-muted-foreground py-4 text-sm">
-                                No knowledge base article found.
+                                {uiText("No knowledge base article found.")}
                             </div>
                         )}
                     </div>

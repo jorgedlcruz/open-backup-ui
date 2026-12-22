@@ -1,5 +1,5 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react"
 
@@ -7,11 +7,11 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 const defaultSectionNames = {
     vbr: "Veeam Backup & Replication",
     vbm: "Veeam Backup for Microsoft 365",
+    vbazure: "Veeam Backup for Microsoft Azure",
     vro: "Veeam Recovery Orchestrator",
     analytics: "Veeam ONE",
     k10: "Kasten K10",
-    administration: "Administration",
-    documentation: "Documentation"
+    administration: "Administration"
 }
 
 export type SectionKey = keyof typeof defaultSectionNames
@@ -38,7 +38,12 @@ export function SectionNamesProvider({ children }: { children: React.ReactNode }
             const stored = localStorage.getItem(STORAGE_KEY)
             if (stored) {
                 const parsed = JSON.parse(stored)
-                setSectionNames(prev => ({ ...prev, ...parsed }))
+                // Older profiles can contain sections that no longer appear in the sidebar.
+                const names = { ...defaultSectionNames }
+                for (const key of Object.keys(names) as SectionKey[]) {
+                    if (typeof parsed?.[key] === "string") names[key] = parsed[key]
+                }
+                setSectionNames(names)
             }
         } catch (e) {
             console.error("Failed to load section names from localStorage:", e)

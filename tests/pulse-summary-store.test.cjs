@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -342,6 +342,15 @@ test('same-source account switches remount Pulse and read the new principal’s 
   t.after(()=>{delete require.cache[resolver]})
   const pulse=require(resolver)
   const first=(await pulse.pulseSources()).vbr
+  const azure={id:'azure-a',url:'https://azure.example',username:'reader'}
+  assert.deepEqual(await pulse.searchSources(),await pulse.pulseSources())
+  const search=await pulse.searchSources(azure)
+  assert.equal(search.vbr,first)
+  assert.match(search.vbazure,/^[a-zA-Z0-9_-]{43}$/)
+  assert.doesNotMatch(JSON.stringify(search),/azure-a|azure\.example|reader/)
+  for(const change of [{id:'azure-b'},{url:'https://replacement.example'},{username:'other'}]){
+    assert.notEqual((await pulse.searchSources({...azure,...change})).vbazure,search.vbazure)
+  }
   await pulse.readInitialPulseSnapshots()
   assert.match(first,/^[a-zA-Z0-9_-]{43}$/)
   session={...session,accessToken:'rolled-over-token'}

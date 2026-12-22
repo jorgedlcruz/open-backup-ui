@@ -1,0 +1,22 @@
+/* Open Backup UI v1.6.0 */
+.stack { display:grid; gap:4px; }
+.stack button { justify-self:start; }
+.success { display:flex; align-items:center; gap:8px; color:var(--ops-success); font-size:13px; overflow-wrap:anywhere; }
+.sheet[data-slot="sheet-content"] { display:flex; flex-direction:column; overflow:hidden; --accent-azure:var(--ops-accent,var(--primary)); }
+.form { display:flex; flex-direction:column; flex:1; min-height:0; }
+.body { overflow:auto; flex:1; grid-auto-rows:max-content; align-content:start; overflow-wrap:anywhere; }
+.body > * { min-width:0; }
+.block { display:grid; gap:12px; border-top:1px solid var(--border); padding-top:18px; }
+.block p { margin:0; }
+.toggle { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; cursor:pointer; }
+.toggle svg { width:17px; height:17px; color:var(--ops-accent,var(--primary)); }
+.toggle input { margin-left:auto; width:16px; height:16px; accent-color:var(--ops-accent,var(--primary)); cursor:pointer; }
+.pair,.override { display:grid; gap:12px; align-items:end; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.override { grid-template-columns:repeat(2,minmax(0,1fr)) auto; }
+.footer { display:flex; justify-content:space-between; gap:12px; border-top:1px solid var(--border); padding:16px 24px; }
+.footer > button { min-width:0; white-space:normal; height:auto; }
+@media (max-width:470px) {
+  .pair,.override { grid-template-columns:minmax(0,1fr); }
+  .override { grid-template-columns:minmax(0,1fr) auto; }
+  .override > :first-child { grid-column:1/-1; }
+}

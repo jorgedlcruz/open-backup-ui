@@ -1,5 +1,5 @@
 'use client'
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import {cloneElement,useId,type ReactElement,type ReactNode} from 'react'
 import {AlertTriangle,CalendarDays,ChevronLeft} from 'lucide-react'
 import {Button} from '@/components/ui/button'
@@ -18,7 +18,7 @@ export const flagged=(point:RestorePoint)=>['Infected','Suspicious'].includes(po
 export function ReviewPoint({point,object,reviewed,setReviewed}:{point:RestorePoint;object:RecoveryObject;reviewed:boolean;setReviewed:(value:boolean)=>void}){
  const {t,date}=useRecoveryPresentation()
  return <><div className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm"><CalendarDays size={17} className="text-primary"/><strong>{object.name}</strong><span className="text-muted-foreground">{date(point.creationTime)}</span></div>
- {flagged(point)&&<label className="flex items-center gap-2 rounded-md border border-amber-400/60 p-3 text-sm"><AlertTriangle size={16}/><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>{t('I have reviewed the reported malware status.')} · {t(point.malwareStatus!)}</label>}</>
+ {flagged(point)&&<label className="flex items-center gap-2 rounded-md border border-ops-warning/60 p-3 text-sm"><AlertTriangle size={16}/><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>{t('I have reviewed the reported malware status.')} · {t(point.malwareStatus!)}</label>}</>
 }
 export function FormField({label,children}:{label:string;children:ReactElement<{id?:string}>}){
  const id=useId()

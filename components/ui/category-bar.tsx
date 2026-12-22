@@ -1,9 +1,10 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 // Tremor CategoryBar [v0.0.2]
 
 "use client"
 
 import React from "react"
+import { useI18n } from "@/components/providers/i18n-provider"
 
 import {
     AvailableChartColors,
@@ -129,6 +130,7 @@ const CategoryBar = React.forwardRef<HTMLDivElement, CategoryBarProps>(
         },
         forwardedRef,
     ) => {
+        const { t } = useI18n()
         const markerBgColor = React.useMemo(
             () => getMarkerBgColor(marker?.value, values, colors),
             [marker, values, colors],
@@ -152,7 +154,7 @@ const CategoryBar = React.forwardRef<HTMLDivElement, CategoryBarProps>(
             <div
                 ref={forwardedRef}
                 className={cn(className)}
-                aria-label="category bar"
+                aria-label={t("Category breakdown")}
                 aria-valuenow={marker?.value}
                 {...props}
             >

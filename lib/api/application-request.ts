@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 export class ApplicationRequestError extends Error {
   declare readonly uncertain?: boolean
   constructor(message: string, public kind: 'access' | 'network' | 'response', public status = 0) {

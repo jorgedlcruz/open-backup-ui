@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { cookies } from 'next/headers'
 import { createHash } from 'node:crypto'
 import { type McpContext, type McpPlatform, isMcpReadPath } from '../mcp/catalog'
@@ -19,7 +19,7 @@ function binding(source: VBRSource) {
 export async function grantableSources() {
   const rows = catalog(await cookies(), true)
   return rows.flatMap(row => {
-    if (row.type === 'kasten' || !row.hasCredentials || !row.username) return []
+    if (row.type === 'kasten' || row.type === 'vbazure' || !row.hasCredentials || !row.username) return []
     return [{id:row.id, name:row.name, platform:row.type === 'vb365' ? 'vbm' as const : row.type}]
   })
 }

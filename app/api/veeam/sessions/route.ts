@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { fetchVbrCompatible, resolveForEndpoint } from '../../../../lib/vbr/compatible-fetch'
 // API Route for Veeam Sessions
 // This route proxies requests to the Veeam API for session data

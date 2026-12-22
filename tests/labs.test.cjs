@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 const fs = require('node:fs'), ts = require('typescript'), vm = require('node:vm'), assert = require('node:assert/strict'), { test } = require('node:test')
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
 require.extensions['.ts'] = (mod, file) => mod._compile(compile(file), file)
@@ -295,6 +295,15 @@ test('Pulse loads the configured platforms and preserves existing VBR canvases',
   assert.equal(microsoft365.props.sourceScope, 'vb365:m365-two')
   delete values.veeam_vb365_source_id
   assert.equal((await page()).props.sourceScope, 'vb365:unselected')
+  sources = [{ type: 'vbazure' }]
+  values.veeam_vbazure_source_id = 'azure-one'
+  const azure = await page()
+  assert.equal(azure.props.hasVbr, false)
+  assert.equal(azure.props.hasVb365, false)
+  assert.equal(azure.props.hasAzure, true)
+  assert.equal(azure.props.sourceScope, 'vbazure:azure-one')
+  values.veeam_vbazure_source_id = 'azure-two'
+  assert.notEqual((await page()).key, azure.key)
   for (sources of [[], [{ type: 'one' }]]) await assert.rejects(page(), { message: '/settings/data-sources' })
 })
 

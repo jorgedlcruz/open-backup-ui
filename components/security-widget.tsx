@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { useI18n } from '@/components/providers/i18n-provider'
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { ShieldCheck, AlertTriangle } from "lucide-react"
@@ -13,13 +14,14 @@ interface SecurityWidgetProps {
 }
 
 export function SecurityWidget({ items, loading }: SecurityWidgetProps) {
+  const { t } = useI18n()
 
     if (loading) {
         return (
             <Card className="col-span-1 md:col-span-2 lg:col-span-1 h-[487px] flex flex-col">
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-base font-medium">Security Score</CardTitle>
-                    <CardDescription>Analyze compliance with best practices</CardDescription>
+                    <CardTitle className="text-base font-medium">{t("Security Score")}</CardTitle>
+                    <CardDescription>{t("Analyze compliance with best practices")}</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 flex flex-col gap-6">
                     <div className="grid grid-cols-2 gap-8">
@@ -61,8 +63,8 @@ export function SecurityWidget({ items, loading }: SecurityWidgetProps) {
     return (
         <Card className="col-span-1 md:col-span-2 lg:col-span-1 h-[487px] flex flex-col">
             <CardHeader className="pb-2">
-                <CardTitle className="text-base font-medium">Security Score</CardTitle>
-                <CardDescription>Analyze compliance with best practices</CardDescription>
+                <CardTitle className="text-base font-medium">{t("Security Score")}</CardTitle>
+                <CardDescription>{t("Analyze compliance with best practices")}</CardDescription>
             </CardHeader>
             <CardContent className="flex-1 flex flex-col gap-6">
 
@@ -75,10 +77,10 @@ export function SecurityWidget({ items, loading }: SecurityWidgetProps) {
                             <ShieldCheck className="h-5 w-5 text-blue-500 opacity-80" />
                         </div>
                         <div className="flex flex-col gap-1">
-                            <span className="text-sm font-medium text-muted-foreground">Passed Checks</span>
+                            <span className="text-sm font-medium text-muted-foreground">{t("Passed Checks")}</span>
                             <div className="flex items-center text-xs text-green-600">
                                 <span className="font-medium">↑ {Math.round(passedPercent)}%</span>
-                                <span className="text-muted-foreground ml-1">coverage</span>
+                                <span className="text-muted-foreground ml-1">{t("coverage")}</span>
                             </div>
                         </div>
                         <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full mt-2 overflow-hidden">
@@ -96,10 +98,10 @@ export function SecurityWidget({ items, loading }: SecurityWidgetProps) {
                             <AlertTriangle className="h-5 w-5 text-orange-500 opacity-80" />
                         </div>
                         <div className="flex flex-col gap-1">
-                            <span className="text-sm font-medium text-muted-foreground">Attention Needed</span>
+                            <span className="text-sm font-medium text-muted-foreground">{t("Attention Needed")}</span>
                             <div className="flex items-center text-xs text-orange-600">
                                 <span className="font-medium">↓ {Math.round(issuePercent)}%</span>
-                                <span className="text-muted-foreground ml-1">of total</span>
+                                <span className="text-muted-foreground ml-1">{t("of total")}</span>
                             </div>
                         </div>
                         <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full mt-2 overflow-hidden">
@@ -114,12 +116,12 @@ export function SecurityWidget({ items, loading }: SecurityWidgetProps) {
 
                 {/* Details List */}
                 <div className="border-t pt-4 mt-2 flex-1 min-h-0 flex flex-col overflow-hidden">
-                    <h4 className="text-sm font-medium mb-3">Active Issues</h4>
+                    <h4 className="text-sm font-medium mb-3">{t("Active Issues")}</h4>
                     <ScrollArea className="flex-1 pr-4">
                         {violations.length === 0 ? (
                             <div className="flex items-center text-sm text-green-600 bg-green-50 p-3 rounded-md">
                                 <ShieldCheck className="mr-2 h-4 w-4" />
-                                All checks passed!
+                                {t("All checks passed!")}
                             </div>
                         ) : (
                             <div className="space-y-3">

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 (unreleased)
+
+- Added Veeam Backup for Microsoft Azure as a standalone data source with six Azure Lens previews and an independent default view.
+- Added Cost Atlas with a workload map, object estimates, retention reviews, daily forecast history and CSV/JSON exports. Optional Azure access matches actual month-to-date charges to forecasts for comparable days by region and policy.
+- Added read-only Azure access setup with Cloud Shell commands, subscription and resource group controls, and time-stamped VM power and IP checks.
+- Added Object Atlas, SLA Radar, Recovery Readiness and Worker Insights for per-object results, rated schedules, usable points and regional capacity.
+- Added classic and SLA-based VM policy creation, cost review, storage profiles, SLA templates, virtual network policy updates, run history and workload logs.
+- Added Azure protected objects to global search. Open a result to inspect its retained points and recovery methods.
+- Added Protected Data and Recovery Center with reviewed VM placement, file browsing, recovery carts, ZIP downloads, original-location restores and saved recovery summaries.
+- Added four Azure sources to Kiosk Builder. Expanded translations across 11 languages and applied theme colors to Azure maps and charts.
+- Removed the Documentation group from the sidebar and retired the v1.5 radio and its audio file.
+
+[Release notes and screenshots](docs/releases/v1.6.0.md)
+
 ## 1.5.0
 
 - Added **Workload Atlas** for retained restore points and individual workload sessions, and **Job Atlas** for job runs. Inspect 7 or 30 UTC days, filter for workloads with warnings or failures, and follow a cell to its restore point or exact session.

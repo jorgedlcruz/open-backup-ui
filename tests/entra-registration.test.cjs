@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
@@ -42,6 +42,7 @@ class ShareError extends Error {
 }
 const bodyReader = mocked('../lib/server/kiosk-http.ts', {
   'next/server':response,'./config-store':{},'./request-origin':origin,
+  '../data-sources/model':require('../lib/data-sources/model.ts'),
   '../labs/model':require('../lib/labs/model.ts'),'../labs/sharing':{},'./kiosk-shares':{ShareError},
 })
 function request(opts = {}) {

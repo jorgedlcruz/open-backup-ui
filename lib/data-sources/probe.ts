@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { type Health, type Platform, unchecked } from './model'
 import { canUseVbrRevision, isVbr13ServerInfo, isVbrVersionRejection, vbrRevisions } from '../vbr/version-response'
 
@@ -32,6 +32,7 @@ export function transportDiagnostic(error:unknown):{code:string;detail:string} {
 }
 
 export const probes: Record<Platform, {path:string;version:string} | null> = {
+  vbazure: {path:'/api/v10/system/about',version:'v10'},
   vbr: {path:'/api/v1/serverInfo',version:vbrRevisions[0]}, vb365: {path:'/v8/ServiceInstance',version:'v8'},
   one: {path:'/api/v2.3/vbr/backupServers?Limit=1',version:'v2.3'}, vro: {path:'/api/v7.21/Plans',version:'v7.21'}, kasten: null,
 }
@@ -75,10 +76,11 @@ export async function probe(type: Platform, read: Reader, hasToken: boolean, now
     if (type !== 'vbr' || applicationRead) raw=await response.json()
     const data = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string,unknown> : null
     // A login HTML page or unrelated JSON must not become a healthy API result.
-    const valid = applicationRead ? Array.isArray(data?.data) && data?.pagination != null : type === 'vbr' ? canUseVbrRevision(revision,data) : type === 'vb365' ? !!data && !!field(data.version) : type === 'one' ? !!data && Array.isArray(data.items) : Array.isArray(raw) || !!data && (Array.isArray(data.results) || Array.isArray(data.items) || !!data._embedded)
+    const valid = type === 'vbazure' ? !!field(data?.serverVersion)
+      : applicationRead ? Array.isArray(data?.data) && data?.pagination != null : type === 'vbr' ? canUseVbrRevision(revision,data) : type === 'vb365' ? !!data && !!field(data.version) : type === 'one' ? !!data && Array.isArray(data.items) : Array.isArray(raw) || !!data && (Array.isArray(data.results) || Array.isArray(data.items) || !!data._embedded)
     if (!valid) { health.api='unknown'; health.detail='The endpoint responded, but its API response could not be verified.'; return health }
     health.api='verified'; health.apiVersion=revision; health.authentication=hasToken ? 'verified':'unknown'
-    health.productVersion=type === 'vbr' ? field(data?.buildVersion) : type === 'vb365' ? field(data?.version) : null
+    health.productVersion=type === 'vbr' ? field(data?.buildVersion) : type === 'vb365' ? field(data?.version) : type === 'vbazure' ? field(data?.serverVersion) : null
     health.serverName=type === 'vbr' || type === 'vb365' ? field(data?.name) : null
     health.serverPlatform=type === 'vbr' ? field(data?.platform) : null
     health.detail=hasToken ? 'Authenticated read succeeded. This check does not assert backup health or access to every API resource.':'API response verified without an authenticated token; authentication remains unverified.'

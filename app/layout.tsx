@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import type { Metadata } from "next";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
@@ -15,19 +15,23 @@ import { I18nProvider } from "@/components/providers/i18n-provider";
 import { LOCALE_COOKIE, normalizePreference, resolveLocale } from "@/lib/i18n/model";
 import { loadLocaleMessages } from "@/lib/i18n/catalogs";
 import { readShare } from "@/lib/server/kiosk-shares";
+import { getRequestI18n } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Open Backup UI",
-  description: "Unified monitoring dashboard for data protection environments",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "32x32" },
-      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
-    apple: "/apple-touch-icon.png",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getRequestI18n();
+  return {
+    title: "Open Backup UI",
+    description: t("Unified monitoring dashboard for data protection environments"),
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "32x32" },
+        { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
+      apple: "/apple-touch-icon.png",
+    },
+  };
+}
 
 export default async function RootLayout({
   children,

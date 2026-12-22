@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import type { NextRequest } from 'next/server'
 import { catalogScope, inventoryCatalogCache } from '@/lib/inventory-catalog/cache'
 import { readRegisteredServerTypes } from '@/lib/inventory-catalog/extension-catalog'

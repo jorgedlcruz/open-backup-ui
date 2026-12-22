@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import contract from './rev3-contract.json'
 import type { NativeJobType } from './native-job-types'
 import type { UniversalRetention } from './model'

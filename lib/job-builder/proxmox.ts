@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { z } from 'zod'
 import { days, scheduleSchema, universalRetentionSchema, type Schedule } from './model'
 import type { ProxmoxService } from '../server/vbr-proxmox-service'

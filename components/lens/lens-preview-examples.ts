@@ -1,4 +1,4 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 // Presentation-only examples for the Lens picker. Never used for navigation or reporting.
 import type { ForecastPreview } from '@/lib/lens/forecast-preview'
 

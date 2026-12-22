@@ -1,5 +1,6 @@
 "use client"
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
+import { Trans, useI18n } from '@/components/providers/i18n-provider'
 import { FilterFields,GridColumnChoice,GridViewMenu } from '@/components/operations/filter-fields'
 import { FilterWorkspace } from '@/components/operations/filter-workspace'
 
@@ -51,31 +52,33 @@ const getStatusBadge = (status?: string) => {
       return (
         <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 gap-1">
           <CheckCircle2 className="w-3 h-3" />
-          Success
+          <Trans>{"Success"}</Trans>
         </Badge>
       )
     case 'Warning':
       return (
         <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 gap-1">
           <AlertTriangle className="w-3 h-3" />
-          Warning
+          <Trans>{"Warning"}</Trans>
         </Badge>
       )
     case 'Failed':
       return (
         <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 gap-1">
           <XCircle className="w-3 h-3" />
-          Failed
+          <Trans>{"Failed"}</Trans>
         </Badge>
       )
     default:
-      return <Badge variant="outline">{status || 'None'}</Badge>
+      return <Badge variant="outline">{status || <Trans>{"None"}</Trans>}</Badge>
   }
 }
 
 
 
 export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} }: VBMJobsTableProps) {
+  const { t: uiText } = useI18n()
+
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
@@ -131,7 +134,7 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
       header: "Last Run",
       cell: ({ row }) => {
         const date = row.getValue("lastRun") as string
-        return <div className="text-sm">{date ? new Date(date).toLocaleString() : 'Never'}</div>
+        return <div className="text-sm">{date ? new Date(date).toLocaleString() : uiText("Never")}</div>
       },
     },
     {
@@ -139,7 +142,7 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
       header: "Next Run",
       cell: ({ row }) => {
         const date = row.getValue("nextRun") as string
-        return <div className="text-sm">{date ? new Date(date).toLocaleString() : 'Not Scheduled'}</div>
+        return <div className="text-sm">{date ? new Date(date).toLocaleString() : uiText("Unscheduled")}</div>
       },
     },
     {
@@ -154,7 +157,7 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
           return (
             <Badge variant="secondary" className="bg-blue-100 text-blue-700 hover:bg-blue-100 gap-1 px-2 py-0.5 h-6">
               <PlayCircle className="w-3 h-3 animate-pulse" />
-              Running
+              {uiText("Running")}
             </Badge>
           )
         }
@@ -162,12 +165,12 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
         return isEnabled ? (
           <Badge variant="outline" className="gap-1 px-2 py-0.5 h-6">
             <Clock className="w-3 h-3" />
-            Enabled
+            {uiText("Enabled")}
           </Badge>
         ) : (
           <Badge variant="secondary" className="bg-gray-100 text-gray-500 hover:bg-gray-100 gap-1 px-2 py-0.5 h-6">
             <PauseCircle className="w-3 h-3" />
-            Disabled
+            {uiText("Disabled")}
           </Badge>
         )
       },
@@ -213,29 +216,29 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
+                <span className="sr-only">{uiText("Open menu")}</span>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuLabel>{uiText("Actions")}</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => handleAction('start')}>
-                <PlayCircle className="mr-2 h-4 w-4" /> Start
+                <PlayCircle className="mr-2 h-4 w-4" /> {uiText("Start")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleAction('stop')}>
-                <XCircle className="mr-2 h-4 w-4" /> Stop
+                <XCircle className="mr-2 h-4 w-4" /> {uiText("Stop")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => handleAction('disable')} disabled={!job.isEnabled}>
-                Disable
+                {uiText("Disable")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleAction('enable')} disabled={job.isEnabled}>
-                Enable
+                {uiText("Enable")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href={`/vbm/jobs/${job.id}/sessions`}>
-                  View Sessions
+                  {uiText("View sessions")}
                 </Link>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -243,7 +246,7 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
         )
       },
     },
-  ], [onRefresh, orgLookup])
+  ], [onRefresh, orgLookup, uiText])
 
   const table = useReactTable({
     data,
@@ -266,7 +269,7 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
   if (loading && data.length === 0) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="text-gray-500">Loading VBM jobs...</div>
+        <div className="text-gray-500">{uiText("Loading VBM jobs...")}</div>
       </div>
     )
   }
@@ -274,7 +277,7 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
   if (data.length === 0) {
     return (
       <div className="flex items-center justify-center p-8 border rounded-lg">
-        <div className="text-gray-500">No VBM jobs found</div>
+        <div className="text-gray-500">{uiText("No jobs match these filters.")}</div>
       </div>
     )
   }
@@ -283,13 +286,13 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
     <div className="w-full">
       <FilterWorkspace label="Grid filters" onClear={()=>table.resetColumnFilters()} filters={<FilterFields>{table.getColumn("organizationId") && <><DataTableFacetedFilter
             column={table.getColumn("organizationId")}
-            title="Organization"
+            title={uiText("Organization")}
             options={Array.from(new Set(data.map(item => item.organizationId))).map(id => ({
               label: orgLookup[id] || id,
               value: id,
               icon: Building2
             }))}
-          /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>Visible columns</legend>
+          /></>}</FilterFields>} actions={<><GridViewMenu><fieldset className="grid-column-fields"><legend>{uiText("Visible columns")}</legend>
             {table
               .getAllColumns()
               .filter((column) => column.getCanHide())
@@ -336,7 +339,7 @@ export function VBMJobsTable({ data, loading = false, onRefresh, orgLookup = {} 
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-24 text-center">
-                  No results.
+                  {uiText("No results")}
                 </TableCell>
               </TableRow>
             )}

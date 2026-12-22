@@ -1,15 +1,17 @@
-// Open Backup UI v1.5.0
+// Open Backup UI v1.6.0
 import { fetchVbrCompatible } from '../vbr/compatible-fetch'
 import { UnsupportedVbrRevision } from '../vbr/revision'
 import { isVbrVersionRejection } from '../vbr/version-response'
 import { configStore, type VBRSource } from './config-store'
 import { tokenManager } from './token-manager'
-import { sourceBinding, ShareError, type BoundSource, type ShareRecord } from './kiosk-shares'
+import { sourceBinding, ShareError, type BoundSource, type KioskPlatform, type ShareRecord } from './kiosk-shares'
 import { loadOperations } from '../operations/load'
 import { loadProtectedData } from '../protected-data/load'
 import { loadRansomware } from '../ransomware/load'
 import { endpoint, toDataset, type RawDataset } from '../labs/data'
-import { isCachedSource, isM365Source, type Dataset } from '../labs/model'
+import { isAzureSource, isCachedSource, isM365Source, type Dataset } from '../labs/model'
+import { azureDataset } from '../labs/azure-data'
+import type { AzureInventory } from '../vbazure/model'
 import { loadM365Dataset } from '../labs/m365-data'
 import { forecastDataset } from '../labs/forecast-data'
 import { readCachedForecastSnapshot } from './forecast-cache'
@@ -21,7 +23,7 @@ import { prepareWidget, publicWidget } from '../labs/presentation'
 import type { PublicKiosk } from '../labs/sharing'
 import type { VbrReader } from './vbr-read'
 
-function boundSource(binding: BoundSource | undefined, platform: 'vbr' | 'vb365') {
+function boundSource(binding: BoundSource | undefined, platform: KioskPlatform) {
   const source = binding && configStore.getById(binding.id)
   if (!binding || !source || source.platform !== platform || !source.password || sourceBinding(source) !== binding.binding) throw new ShareError('The published data source is unavailable.', 503)
   return source
@@ -29,11 +31,9 @@ function boundSource(binding: BoundSource | undefined, platform: 'vbr' | 'vb365'
 export function shareSource(record: ShareRecord) {
   const platform = record.sourcePlatform ?? 'vbr'
   const primary = boundSource({ id: record.sourceId, binding: record.sourceBinding }, platform)
-  if (platform === 'vb365') {
-    if (record.board.widgets.some(widget => !isM365Source(widget.source))) throw new ShareError('The published data source is unavailable.', 503)
-  } else if (record.board.widgets.some(widget => isM365Source(widget.source))) {
-    boundSource(record.m365, 'vb365')
-  }
+  if (platform !== 'vbr' && record.board.widgets.some(widget => !isM365Source(widget.source) && !isAzureSource(widget.source))) throw new ShareError('The published data source is unavailable.', 503)
+  if (platform !== 'vb365' && record.board.widgets.some(widget => isM365Source(widget.source))) boundSource(record.m365, 'vb365')
+  if (platform !== 'vbazure' && record.board.widgets.some(widget => isAzureSource(widget.source))) boundSource(record.azure, 'vbazure')
   return primary
 }
 const cache = new Map<string, { revision: string; until: number; pending: Promise<PublicKiosk> }>()
@@ -81,11 +81,23 @@ function boundReader(binding: BoundSource, platform: 'vbr' | 'vb365', signal: Ab
     return response.json()
   }
 }
+async function loadBoundAzure(binding: BoundSource) {
+  const [{ azureClient }, { getAzureInventory }] = await Promise.all([import('./vbazure'), import('../vbazure/service')])
+  const source = boundSource(binding, 'vbazure')
+  const client = await azureClient(source.id)
+  boundSource(binding, 'vbazure')
+  const inventory = await getAzureInventory(client)
+  boundSource(binding, 'vbazure')
+  return inventory
+}
+
 async function load(record: ShareRecord, source: VBRSource): Promise<PublicKiosk> {
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000)
   try {
     const primary = { id: record.sourceId, binding: record.sourceBinding }
     const read = source.platform === 'vbr' && boundReader(primary, 'vbr', controller.signal)
+    const azure = source.platform === 'vbazure' ? primary : record.azure
+    let azureInventory: Promise<AzureInventory> | undefined
     const m365 = source.platform === 'vb365' ? primary : record.m365
     const readM365 = m365 && boundReader(m365, 'vb365', controller.signal)
     const requests = new Map<string, Promise<RawDataset>>()
@@ -94,7 +106,12 @@ async function load(record: ShareRecord, source: VBRSource): Promise<PublicKiosk
       const key = endpoint(widget.source, widget.range, widget)
       let pending = requests.get(key)
       if (!pending) {
-        pending = Promise.resolve().then<RawDataset>(() => {
+        pending = Promise.resolve().then<RawDataset>(async () => {
+          if (isAzureSource(widget.source)) {
+            if (!azure) throw new ShareError('The published data source is unavailable.', 503)
+            azureInventory ??= loadBoundAzure(azure)
+            return azureDataset(await azureInventory, widget.source)
+          }
           if (isM365Source(widget.source)) {
             if (!readM365) throw new ShareError('The published data source is unavailable.', 503)
             return loadM365Dataset(readM365, widget.source)
